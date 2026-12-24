@@ -1,0 +1,371 @@
+/*
+ * demo.c -- Takes the screen, moves cells, plays a sound, keeps a number in a
+ * file and gives everything back; the same file on every platform. It shows
+ * what the kit tells it, so that a picture of it is a test, and measures.
+ */
+#include <stdlib.h>
+#include <string.h>
+#include "gk_app.h"
+#include "gk_bits1.h"
+#include "gk_data.h"
+#include "gk_file.h"
+#include "gk_font.h"
+#include "gk_input.h"
+#include "gk_name.h"
+#include "gk_screen.h"
+#include "gk_sound.h"
+#include "gk_time.h"
+
+#define CELLS  6
+#define SIDE   24
+#define LETTERS 64              /* in a line */
+#define FIELD  120              /* the first row of pixels below the text */
+#define EVENTS 4                /* the last ones shown */
+#define SETTINGS "GameKit Demo Settings"
+#define REPORT "GameKit Demo Report"
+
+enum { BLUE = 2, GOLD };        /* after GK_WHITE and GK_BLACK */
+enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_EVENTS = 4, LINE_BENCH = 9 };
+enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_QUIT = 5 };
+
+typedef struct { short x, y, dx, dy; } Mover;
+
+static const short kMenus[] = { 128, 129, 0 };
+static unsigned char sColours[256][3];
+static GkPic sPic, sBack;       /* sBack: what lies behind the cells, in 1 bit */
+static Mover sMover[CELLS];
+static unsigned char sBall[SIDE][8];
+static char sEvent[EVENTS][LETTERS + 1];
+static char sReport[600];
+static int sQuit, sDirect = 1, sSound = 1, sRedraw;
+static unsigned char sLaunches;
+
+/* ---- Text ---- */
+
+static void Add(char *line, const char *text)
+{
+    strncat(line, text, LETTERS - strlen(line));
+}
+
+static void Add_Number(char *line, const char *before, long n, const char *after)
+{
+    char digits[12];
+    int i = 11;
+    unsigned long u = (unsigned long)(n < 0 ? -n : n);
+
+    digits[i] = 0;
+    do digits[--i] = (char)('0' + u % 10); while ((u /= 10) != 0);
+    if (n < 0) digits[--i] = '-';
+    Add(line, before);
+    Add(line, digits + i);
+    Add(line, after);
+}
+
+static void Write_Line(short line, const char *text)
+{
+    short y = (short)(line * 12), w = (short)(LETTERS * 8);
+
+    GkPic_Fill(&sPic, 0, y, w, 8, GK_WHITE);
+    GkFont_Text(&sPic, 0, y, text, GK_BLACK, GK_WHITE, 1);
+    GkScreen_Touched(0, y, w, 8);
+}
+
+/* ---- The page ---- */
+
+static void Make_Ball(void)
+{
+    short x, y;
+
+    for (y = 0; y < SIDE; y++)
+        for (x = 0; x < SIDE; x++) {
+            short dx = (short)(2 * x - SIDE + 1), dy = (short)(2 * y - SIDE + 1);
+            short far = (short)(dx * dx + dy * dy);
+            unsigned char bit = (unsigned char)(0x80 >> (x & 7));
+
+            if (far > SIDE * SIDE) continue;
+            sBall[y][x >> 3] |= bit;                    /* the mask */
+            if (far > 440 || (dx > 4 && ((x ^ y) & 1))) sBall[y][4 + (x >> 3)] |= bit;
+        }
+}
+
+static void Behind(short x, short y, short w, short h)
+{
+    if (sPic.deep) {
+        GkPic_Fill(&sPic, x, y, w, h, BLUE);
+        return;
+    }
+    GkBits1_Copy(sPic.bits + (long)y * sPic.rowBytes, sPic.rowBytes,
+                 sBack.bits + (long)y * sBack.rowBytes, sBack.rowBytes,
+                 (short)(x >> 3), (short)((x + w + 7) >> 3), h);
+}
+
+static void Draw_Page(void)
+{
+    char line[LETTERS + 1] = "GameKit demo: ", name[24];
+    short i;
+
+    GkPic_Fill(&sPic, 0, 0, sPic.w, FIELD, GK_WHITE);
+    Behind(0, FIELD, sPic.w, (short)(sPic.h - FIELD));
+    GkScreen_Touched(0, 0, sPic.w, sPic.h);
+    Add_Number(line, "", sPic.w, " x ");
+    Add_Number(line, "", sPic.h, sPic.deep ? ", colours" : ", 1 bit");
+    Add(line, GkScreen_Direct() ? ", no buffer" : ", a buffer");
+    Write_Line(LINE_TITLE, line);
+    line[0] = 0;
+    Add_Number(line, "Launch ", sLaunches, ", speed class ");
+    Add_Number(line, "", GkApp_Speed(), ", owner ");
+    Add(line, GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
+    Write_Line(LINE_WHO, line);
+    Write_Line(LINE_KEYS, "Space: bell  S: sound  B: bench  D: buffer  Esc: quit");
+    for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
+    sRedraw = 0;
+}
+
+/* ---- The cells ---- */
+
+static void Start_Cells(void)
+{
+    short i;
+
+    for (i = 0; i < CELLS; i++) {
+        sMover[i].x = (short)(20 + i * 70);
+        sMover[i].y = (short)(FIELD + 10 + i * 20);
+        sMover[i].dx = (short)(i & 1 ? 3 : -2);
+        sMover[i].dy = (short)(i & 2 ? 2 : -3);
+    }
+}
+
+static void Draw_Cell(const Mover *m)
+{
+    GkCell1 c;
+
+    if (sPic.deep) {
+        GkPic_Fill(&sPic, m->x, m->y, SIDE, SIDE, GOLD);
+        GkPic_Frame(&sPic, m->x, m->y, SIDE, SIDE, GK_BLACK);
+        return;
+    }
+    c.mask = sBall[0];
+    c.bits = sBall[0] + 4;
+    c.step = 8;
+    c.w = c.h = SIDE;
+    GkBits1_Cell(&sPic, m->x, m->y, &c);
+}
+
+static void Step(Mover *m)
+{
+    m->x = (short)(m->x + m->dx);
+    m->y = (short)(m->y + m->dy);
+    if (m->x < 0 || m->x > sPic.w - SIDE) {
+        m->dx = (short)-m->dx;
+        m->x = (short)(m->x + 2 * m->dx);
+    }
+    if (m->y < FIELD || m->y > sPic.h - SIDE) {
+        m->dy = (short)-m->dy;
+        m->y = (short)(m->y + 2 * m->dy);
+    }
+}
+
+static void Frame(void)
+{
+    short i;
+
+    for (i = 0; i < CELLS; i++) {
+        Mover *m = &sMover[i];
+
+        Behind(m->x, m->y, SIDE, SIDE);
+        GkScreen_Touched(m->x, m->y, SIDE, SIDE);
+        Step(m);
+    }
+    for (i = 0; i < CELLS; i++) {
+        Draw_Cell(&sMover[i]);
+        GkScreen_Touched(sMover[i].x, sMover[i].y, SIDE, SIDE);
+    }
+    GkScreen_Show();
+}
+
+/* ---- What it measures ---- */
+
+static void Pass_Keys(void) { GkEvent e; while (GkInput_Next(&e, GK_BUSY)) {} }
+static void Pass_Mouse(void) { GkEvent e; while (GkInput_Next(&e, GK_BUSY | GK_MOUSE)) {} }
+static void Pass_Idle(void) { GkEvent e; while (GkInput_Next(&e, 0)) {} }
+static void Held_Keys(void) { GkKeys k; GkInput_Keys(k); }
+static void Is_Covered(void) { (void)GkScreen_Covered(); }
+static void Show_One(void) { GkScreen_Touched(100, 200, SIDE, SIDE); GkScreen_Show(); }
+static void Show_All(void) { GkScreen_Touched(0, 0, sPic.w, sPic.h); GkScreen_Show(); }
+
+/* How often in a second and a half */
+static long Count(void (*what)(void), unsigned long *ticks)
+{
+    unsigned long from = GkTime_Ticks();
+    long n = 0;
+
+    while (GkTime_Ticks() == from) {}           /* from the edge of a tick */
+    from++;
+    do {
+        what();
+        n++;
+        *ticks = GkTime_Ticks() - from;
+    } while (*ticks < 90);
+    return n;
+}
+
+static void Bench(void)
+{
+    static const struct { const char *name; void (*what)(void); } kWhat[] = {
+        { "input, keys", Pass_Keys }, { "input, mouse too", Pass_Mouse },
+        { "input, not busy", Pass_Idle }, { "keys held", Held_Keys },
+        { "covered?", Is_Covered }, { "show 24 x 24", Show_One },
+        { "show all", Show_All }
+    };
+    unsigned long ticks;
+    char line[LETTERS + 1] = "";
+    long n = Count(Frame, &ticks);
+    short i;
+
+    sReport[0] = 0;
+    Add_Number(line, "cells a second: ", n * CELLS * 60 / (long)ticks, "");
+    Write_Line(LINE_BENCH, line);
+    for (i = 0; i <= (short)(sizeof(kWhat) / sizeof(kWhat[0])); i++) {
+        strcat(sReport, line);
+        strcat(sReport, "\n");
+        if (i == (short)(sizeof(kWhat) / sizeof(kWhat[0]))) break;
+        n = Count(kWhat[i].what, &ticks);
+        line[0] = 0;
+        Add(line, kWhat[i].name);
+        Add_Number(line, ": ", (long)(ticks * 16626UL / (unsigned long)n), " us");
+        GkScreen_Show();
+    }
+    (void)GkFile_Write(REPORT, sReport, (long)strlen(sReport));
+    GkSound_Play(0);
+}
+
+/* ---- What happened ---- */
+
+static void Note(const GkEvent *e)
+{
+    static const char *const kWhat[] = {
+        "?", "key ", "press ", "release ", "move ", "menu ", "away", "back",
+        "redraw", "quit"
+    };
+    char line[LETTERS + 1] = "";
+    short i;
+
+    if (e->what == GK_MOVE) return;
+    Add(line, kWhat[e->what]);
+    if (e->what == GK_KEY) Add_Number(line, "", e->key, ", ");
+    if (e->what == GK_KEY) Add_Number(line, "code ", e->code, e->again ? " again" : "");
+    if (e->what == GK_MENU) Add_Number(line, "", e->menu, ", ");
+    if (e->what == GK_MENU) Add_Number(line, "", e->item, "");
+    if (e->what == GK_PRESS || e->what == GK_RELEASE) {
+        Add_Number(line, "", e->x, ", ");
+        Add_Number(line, "", e->y, "");
+    }
+    for (i = 0; i < EVENTS - 1; i++) strcpy(sEvent[i], sEvent[i + 1]);
+    strcpy(sEvent[i], line);
+    if (GkScreen_Covered()) return;
+    for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
+}
+
+/* The whole of 1 bit's background: a fine check */
+static int Make_Back(void)
+{
+    short x, y;
+
+    if (sPic.deep || sBack.bits) return 1;
+    sBack = sPic;
+    sBack.rowBytes = (short)(sPic.w / 8);
+    sBack.bits = (unsigned char *)malloc((size_t)sBack.rowBytes * (size_t)sBack.h);
+    if (!sBack.bits) return 0;
+    for (y = 0; y < sBack.h; y++)
+        for (x = 0; x < sBack.rowBytes; x++)
+            sBack.bits[y * (long)sBack.rowBytes + x] =
+                (unsigned char)(y & 3 ? 0 : (y & 4 ? 0x88 : 0x22));
+    return 1;
+}
+
+static int Open(void)
+{
+    GkScreenAsk ask;
+
+    ask.title = "GameKit Demo";
+    ask.colours = (const unsigned char (*)[3])sColours;
+    ask.direct = sDirect;
+    sRedraw = 1;
+    if (!GkScreen_Open(&ask, &sPic) || !Make_Back()) return 0;
+    GkScreen_Pointer(!GkScreen_Direct());
+    return 1;
+}
+
+static void Do(int c)
+{
+    switch (c) {
+    case ' ': GkSound_Play(0); break;
+    case 'b': Bench(); break;
+    case GK_ESC: sQuit = 1; break;
+    case 's':
+        sSound = !sSound;
+        GkSound_On(sSound);
+        GkApp_Check(129, ITEM_SOUND, sSound);
+        break;
+    case 'd':
+        sDirect = !sDirect;
+        GkScreen_Close();
+        if (!Open()) sQuit = 1;
+        break;
+    }
+}
+
+static void Take(const GkEvent *e)
+{
+    static const char kItem[] = { 0, 's', 'b', 'd', 0, GK_ESC };
+
+    Note(e);
+    if (e->what == GK_KEY) Do(e->key);
+    if (e->what == GK_MENU && e->menu == 129) Do(kItem[e->item]);
+    if (e->what == GK_BACK || e->what == GK_REDRAW) sRedraw = 1;
+    if (e->what == GK_BACK || e->what == GK_MENU)   /* shown for the other */
+        GkScreen_Pointer(!GkScreen_Direct());
+    if (e->what == GK_QUIT) sQuit = 1;
+}
+
+static void Make_Colours(void)
+{
+    static const unsigned char kFirst[4][3] = {
+        { 255, 255, 255 }, { 0, 0, 0 }, { 40, 70, 140 }, { 240, 190, 60 }
+    };
+    int i;
+
+    for (i = 4; i < 255; i++) sColours[i][1] = (unsigned char)i;
+    memcpy(sColours, kFirst, sizeof(kFirst));
+}
+
+int main(int argc, char **argv)
+{
+    static const unsigned char kRank[1] = { 1 };
+    GkEvent e;
+
+    (void)argc;
+    (void)argv;
+    if (!GkApp_Start(32768L, kMenus)) return 1;
+    GkFile_Open("GameKit Demo", GK_TYPE('G', 'K', 'd', 'm'));
+    (void)GkFile_Read(SETTINGS, &sLaunches, 1);
+    sLaunches++;
+    (void)GkFile_Write(SETTINGS, &sLaunches, 1);
+    Make_Colours();
+    Make_Ball();
+    Start_Cells();
+    sQuit = !Open();
+    GkSound_Open(1000, kRank, 1);
+    while (!sQuit) {
+        int covered = GkScreen_Covered();
+
+        while (GkInput_Next(&e, covered ? 0 : GK_BUSY | GK_MOUSE)) Take(&e);
+        if (sQuit || GkScreen_Covered()) continue;
+        if (sRedraw) Draw_Page();
+        Frame();
+    }
+    GkSound_Close();
+    GkScreen_Close();
+    GkApp_End();
+    return 0;
+}

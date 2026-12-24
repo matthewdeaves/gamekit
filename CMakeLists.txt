@@ -57,6 +57,7 @@ endif()
 
 if(GK_OWN)
     enable_testing()
+    include(cmake/demo.cmake)
     if(GK_PLATFORM STREQUAL "mac")
         include(cmake/simulated.cmake)
     else()
