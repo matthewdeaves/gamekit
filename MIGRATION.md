@@ -58,6 +58,7 @@ calls from them, all in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and
 | `Alert` and dialogs | `GkFull_MenuBar(1)`, the dialog, `GkFull_MenuBar(0)`, `SetPort(GkMac_Window())`, draw all |
 | Sounds must have their header at byte 20 and 11127 Hz | true of `tools/sounds.c` in three games, not of FuseBots' |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down |
+| `GkScreen_Open` that fails has put everything back by itself | say why, in a dialog, and leave |
 | GameKit logs nothing | log what a call returns |
 | `GkFile` uses the Preferences folder where there is one | a file that lay beside the program is not found again |
 
@@ -276,6 +277,35 @@ Traps:
 
 ## Not in this list
 
-The pretended network of the tests, the comparison of pictures and the
-simulator for the 68000 are in several games still. They come to GameKit next,
-under `tools/` and a test library; keep yours until then.
+The simulator for the 68000 (`tools/sim68k`) is copied by the games still. The
+one here has small functions and counts the same cycles; take it over when the
+game's own is next touched.
+
+## Tests and benches, any time
+
+These need no step before them, and no bench after them but a look at the report.
+
+| Game | Goes | Comes |
+|---|---|---|
+| Crown and Tusk | in `tests/test_net.c` `Packet`, `Put_Packet`, `Deliver`, the dice; in `tools/render.c` `Shot`; in `tests/test_view.c` `Differing` | `gk_help`: `GkNet`, `GkLook_Save`, `GkLook_Differ` with the field as area |
+| Deep Ping | `tests/pretend_net.h` but for what it checks of each message; `Pixel` and `Differ` in `tests/test_view.c`; `Save` in `tools/render.c` | the same |
+| all four | the lines, the files and the page of their `bench.c`: `Write_To`, `Show_Report`, `Wait_Key`; `WriteReport` to `WaitForKey` in FuseBots; `Write`, `Show` in PeerChess | `GkReport_Line`, `GkReport_Save`, `GkReport_Show` |
+
+- `GkNet` gives messages out one by one: the loop that calls the session stays in
+  the test, and so do questions like "is this still a secret?".
+- `GkNet_Link` with 0 loses what is under way. Tell both sessions yourself.
+- Seeds give other games than before: a test that names one (Deep Ping) has to
+  find a new one.
+- `GkReport_Show` needs `gk_screen` and `gk_input`. PeerChess and FuseBots, with
+  windows of their own, take `Line` and `Save` and keep their page.
+- `GkFile_Text` writes beside the program, as the benches did, not in the
+  Preferences folder.
+
+## Changes
+
+A game writes the commit it was built with into its CLAUDE.md. Whoever changes a
+call here says so in this list.
+
+| Version | What a game must know |
+|---|---|
+| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment |

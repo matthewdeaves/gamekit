@@ -75,6 +75,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_sound` | short sounds, the more important one wins |
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |
+| `gk_report` | what a timing build found, on the screen and in a file |
 | `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac` | a Mac only: the stack, the menu bar, the window for dialogs |
 
 What the calls cost on a 68000 is in `tests/cycles.txt` (processor cycles, a
@@ -88,9 +89,13 @@ target_link_libraries(MyGame gk_platform)       # or gk_core alone
 ```
 
 For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
-looked for, and there is only `gk_core`. A game never edits its copy: a fix is
-made here. [MIGRATION.md](MIGRATION.md) says what each of our games deletes and
-calls instead. No game is on GameKit yet.
+looked for, and there is only `gk_core`. For a game's own tests on a PC there is
+`gk_help`, never linked into a game: `tests/help/gk_net.h`, a network that loses
+and delays, and `gk_look.h`, which compares and saves pictures.
+
+A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
+says what each of our games deletes and calls instead, and lists the changes of
+each version. No game is on GameKit yet.
 
 ## Building and testing
 
@@ -102,7 +107,7 @@ tools/check.sh pc sanitize      #   the tests on Linux, without and with sanitiz
 tools/check.sh 68k              #   the plain part on a simulated 68000; the cycles
 tools/check.sh ppc              #   that it builds for a PowerPC
 tools/box.sh pc cmake --build out/pc --target health    # sizes, dead code, copies
-tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a change?
+tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a change? 15 minutes
 ```
 
 The demo is then `out/68k/GameKitDemo.bin`, `out/ppc/GameKitDemo.bin` and

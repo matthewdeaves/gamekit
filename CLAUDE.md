@@ -22,8 +22,8 @@ games come to it.
 8. **One C source for every machine.** What differs is behind the headers of
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
-10. **Under 3,000 lines** for the plain part and the Mac (now 2,640), **under
-    1,000** for SDL2 (now 600). Past that, something here is a game.
+10. **Under 3,000 lines** for the plain part and the Mac (now 2,830), **under
+    1,000** for SDL2 (now 620). Past that, something here is a game.
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.
@@ -37,8 +37,10 @@ numbers.
 - On a 68k Mac never call a Toolbox routine that returns a struct: see
   `gk_sound.c`.
 - Complexity 15, 80 lines, 7 parameters, no dead code, no copies: target
-  `health`. Four in five changes to the code must make a test fail: target
-  `mutants`. Standard tools only; shell as short glue; no Python.
+  `health`. Four in five changes to the code must make a test fail, in the plain
+  part, the Mac's and SDL's each: target `mutants`. One that lives gets a test,
+  or its code goes, or a `mull-ignore` with the reason why nothing differs.
+- Standard tools only; shell as short glue; no Python.
 - A routine that got slower shows in `tests/cycles.txt`. The PC never runs the
   68000's assembler: `tools/check.sh 68k` does.
 - What a real or emulated Mac taught is said where the code is: read the
