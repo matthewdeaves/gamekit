@@ -1,0 +1,207 @@
+/* test_mac_sound.c -- Sounds on a Mac with Sound Manager 3 and, as OLD_MAC,
+ * on one that has only the Sound Driver. Data over pretended resources. */
+#include <string.h>
+#include "check.h"
+#include "gk_data.h"
+#include "gk_sound.h"
+#include "gk_time.h"
+#include "toolbox.h"
+
+struct SndChannel { int commands, quiet, plays, open; Ptr last; };
+
+static struct SndChannel sChannel[4];
+static int sChannels, sMostChannels = 4, sKills, sWrites, sLoaded;
+static ParamBlockRec *sRequest;
+static unsigned long sNow = 100;
+
+#define SAMPLES 1112            /* a tenth of a second: 6 ticks */
+typedef union { int align; char b[42 + SAMPLES]; } Sound;
+static Sound sSound[4];
+static Ptr sMaster[4];
+
+unsigned long GkTime_Ticks(void) { return sNow; }
+
+/* ---- Resources 1000 to 1003; 1002 is cut short ---- */
+
+Handle GetResource(ResType type, short id)
+{
+    CHECK(type == 'snd ');
+    if (id < 1000 || id > 1003) return NULL;
+    sLoaded++;
+    sMaster[id - 1000] = sSound[id - 1000].b;
+    return &sMaster[id - 1000];
+}
+
+void ReleaseResource(Handle h) { CHECK(h != NULL); sLoaded--; }
+
+Handle RecoverHandle(Ptr p)
+{
+    int i;
+
+    for (i = 0; i < 4; i++)
+        if (p == sSound[i].b) return &sMaster[i];
+    return NULL;
+}
+
+void HNoPurge(Handle h) { (void)h; }
+void MoveHHi(Handle h) { (void)h; }
+void HLock(Handle h) { (void)h; }
+void HUnlock(Handle h) { (void)h; }
+long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)sizeof(Sound); }
+
+/* ---- The Sound Manager and the driver ---- */
+
+UniversalProcPtr NGetTrapAddress(unsigned short trap, int type)
+{
+    static char here, missing;
+
+    CHECK(type == ToolTrap);
+#ifdef OLD_MAC
+    (void)trap;
+    (void)here;
+    return &missing;
+#else
+    return trap == _SoundDispatch ? &here : &missing;
+#endif
+}
+
+#ifdef OLD_MAC
+long Version_Long(void) { return 0; }
+#endif
+
+NumVersion SndSoundManagerVersion(void)
+{
+    NumVersion v = { 3, 0 };
+
+    return v;
+}
+
+OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, void *callback)
+{
+    CHECK(*c == NULL && synth == sampledSynth && init == initMono && !callback);
+    if (sChannels == sMostChannels) return -1;
+    *c = &sChannel[sChannels++];
+    (*c)->open = 1;
+    return noErr;
+}
+
+OSErr SndDisposeChannel(SndChannelPtr c, Boolean now)
+{
+    CHECK(c->open && now);
+    c->open = 0;
+    sChannels--;
+    return noErr;
+}
+
+OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what)
+{
+    CHECK(c->open);
+    if (what->cmd == bufferCmd) {
+        c->plays++;
+        c->last = (Ptr)what->param2;
+    }
+    if (what->cmd == quietCmd) c->quiet++;
+    return noErr;
+}
+
+OSErr PBWriteAsync(ParamBlockRec *p)
+{
+    CHECK(p->ioParam.ioResult == 0 && p->ioParam.ioRefNum == -4);
+    sRequest = p;
+    p->ioParam.ioResult = 1;
+    sWrites++;
+    return noErr;
+}
+
+OSErr KillIO(short driver)
+{
+    CHECK(driver == -4);
+    sKills++;
+    sRequest->ioParam.ioResult = -27;
+    return noErr;
+}
+
+/* ---- */
+
+static const unsigned char kRank[5] = { 1, 5, 9, 3, 9 };
+
+static void Open(void)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) *(int *)(sSound[i].b + 24) = SAMPLES;
+    GkSound_Open(1000, kRank, 5);
+    CHECK(sLoaded == 3);                /* the short one is not kept */
+}
+
+#ifdef OLD_MAC
+static void Play(void)
+{
+    const char *at = sSound[1].b + 36;
+    const short *form = (const short *)at;
+
+    CHECK(sChannels == 0);
+    GkSound_Play(1);
+    CHECK(sWrites == 1 && sKills == 0);
+    CHECK(sRequest->ioParam.ioBuffer == at);
+    CHECK(form[0] == 0 && form[1] == 0 && form[2] == (short)0x8000);
+    CHECK(sRequest->ioParam.ioReqCount == SAMPLES + 6);
+    GkSound_Play(0);                    /* matters less */
+    CHECK(sWrites == 1);
+    sNow += 6;
+    GkSound_Play(1);                    /* the same again cuts it off */
+    CHECK(sWrites == 2 && sKills == 1);
+    sRequest->ioParam.ioResult = 0;
+    sNow += 7;
+    GkSound_Play(0);
+    CHECK(sWrites == 3 && sKills == 1);
+    GkSound_On(0);
+    CHECK(sKills == 2);
+    GkSound_On(1);
+    GkSound_Play(0);
+    GkSound_Close();
+    CHECK(sKills == 3 && sLoaded == 0);
+}
+#else
+static void Play(void)
+{
+    CHECK(sChannels == 3);
+    GkSound_Play(1);
+    CHECK(sChannel[0].plays == 1 && sChannel[0].last == sSound[1].b + 20);
+    GkSound_Play(3);
+    GkSound_Play(3);
+    CHECK(sChannel[1].plays == 1 && sChannel[2].plays == 1);
+    GkSound_Play(0);
+    CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 3);
+    sNow += 5;
+    GkSound_Play(0);
+    CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 3);
+    sNow += 1;
+    GkSound_Play(0);
+    CHECK(sChannel[0].plays == 2 && sChannel[0].last == sSound[0].b + 20);
+    GkSound_Play(2);                    /* no data; not in the list */
+    GkSound_Play(4);
+    GkSound_Play(5);
+    CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 4);
+    GkSound_On(0);
+    CHECK(sChannel[0].quiet == 3 && sChannel[2].quiet == 2);
+    GkSound_Play(1);
+    CHECK(sChannel[0].plays == 2);
+    GkSound_On(1);
+    GkSound_Play(1);
+    CHECK(sChannel[0].plays == 3);
+    GkSound_Close();
+    CHECK(sChannels == 0 && sLoaded == 0 && sWrites == 0);
+    sMostChannels = 0;                  /* no channel to be had: silent */
+    GkSound_Open(1000, kRank, 5);
+    GkSound_Play(1);
+    CHECK(sLoaded == 0 && sChannel[0].plays == 3);
+}
+#endif
+
+TESTS(Mac_Sound)
+{
+    Open();
+    Play();
+    GkData_Free(NULL);
+}
