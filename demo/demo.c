@@ -35,7 +35,7 @@ static const short kMenus[] = { 128, 129, 0 };
 static unsigned char sColours[256][3];
 static GkPic sPic, sBack;       /* sBack: what lies behind the cells, in 1 bit */
 static Mover sMover[CELLS];
-static unsigned char sBall[SIDE][8];
+static short sBall[SIDE][4];    /* 4 bytes of mask, 4 of ink; as short: even */
 static char sEvent[EVENTS][LETTERS + 1];
 static char sBench[BENCHES + 1][LETTERS + 1];
 static int sQuit, sDirect = 1, sSound = 1, sRedraw;
@@ -82,10 +82,11 @@ static void Make_Ball(void)
             short dx = (short)(2 * x - SIDE + 1), dy = (short)(2 * y - SIDE + 1);
             short far = (short)(dx * dx + dy * dy);
             unsigned char bit = (unsigned char)(0x80 >> (x & 7));
+            unsigned char *at = (unsigned char *)sBall[y] + (x >> 3);
 
             if (far > SIDE * SIDE) continue;
-            sBall[y][x >> 3] |= bit;                    /* the mask */
-            if (far > 440 || (dx > 4 && ((x ^ y) & 1))) sBall[y][4 + (x >> 3)] |= bit;
+            *at |= bit;
+            if (far > 440 || (dx > 4 && ((x ^ y) & 1))) at[4] |= bit;
         }
 }
 
@@ -146,8 +147,8 @@ static void Draw_Cell(const Mover *m)
         GkPic_Frame(&sPic, m->x, m->y, SIDE, SIDE, GK_BLACK);
         return;
     }
-    c.mask = sBall[0];
-    c.bits = sBall[0] + 4;
+    c.mask = (const unsigned char *)sBall;
+    c.bits = c.mask + 4;
     c.step = 8;
     c.w = c.h = SIDE;
     GkBits1_Cell(&sPic, m->x, m->y, &c);
