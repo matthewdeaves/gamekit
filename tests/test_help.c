@@ -178,6 +178,31 @@ static void Files(void)
     CHECK(!GkLook_Save(&p, kRgb, "no such folder/look.ppm"));
 }
 
+/* The last of 16 machines hears poorly, and tells well; then it stands still. */
+static void Poor_And_Still(void)
+{
+    const int last = GK_NET_NODES - 1;
+    int i, there = 0, back = 0, n;
+
+    GkNet_Open(&sNet, 1, 0, 3);
+    GkNet_Link(&sNet, 0, (short)last, 1);
+    GkNet_Loss(&sNet, 0, (short)last, 60);
+    for (i = 0; i < 1000; i++) {
+        Send(0, last, 1, 1);
+        Send(last, 0, 2, 1);
+    }
+    for (sNet.now = 9; (n = Number(GkNet_Next(&sNet))) >= 0;) there += n == 1, back += n == 2;
+    CHECK(there > 500 && there < 780 && back == 1000);  /* 40 % and what came twice */
+    GkNet_Loss(&sNet, 0, (short)last, 0);
+    GkNet_Still(&sNet, (short)last, 1);
+    Send(0, last, 3, 1);
+    Send(last, 0, 4, 1);
+    sNet.now += 50;
+    CHECK(Number(GkNet_Next(&sNet)) == 4 && !GkNet_Next(&sNet));
+    GkNet_Still(&sNet, (short)last, 0);
+    CHECK(Number(GkNet_Next(&sNet)) == 3 && !GkNet_Next(&sNet));
+}
+
 TESTS(Help)
 {
     Delayed();
@@ -187,4 +212,5 @@ TESTS(Help)
     Differences(0);
     Differences(1);
     Files();
+    Poor_And_Still();
 }

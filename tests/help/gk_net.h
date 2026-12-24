@@ -1,5 +1,5 @@
 /*
- * gk_net.h -- A network inside one test program: up to 8 machines, each with
+ * gk_net.h -- A network inside one test program: up to 16 machines, each with
  * its own session. It delays everything, loses and repeats what a datagram
  * may, brings it out of order, and keeps the rest whole and in order: what
  * PeerTalk promises. The same seed gives the same network. For tests only.
@@ -13,7 +13,7 @@
 #ifndef GK_NET_H
 #define GK_NET_H
 
-#define GK_NET_NODES 8
+#define GK_NET_NODES 16
 #define GK_NET_MOST  4000               /* on their way at once */
 #define GK_NET_BYTES 1500               /* the longest message */
 
@@ -31,6 +31,8 @@ typedef struct {
     int overflow;                       /* one too long or too many: check it */
     unsigned long dice;
     unsigned char linked[GK_NET_NODES][GK_NET_NODES];
+    unsigned char loses[GK_NET_NODES][GK_NET_NODES];    /* percent; 0: as `loss` */
+    unsigned char still[GK_NET_NODES];
     unsigned long last[GK_NET_NODES][GK_NET_NODES];     /* the latest reliable one */
     GkPacket packet[GK_NET_MOST + 1];   /* in the order sent; one more: given out */
 } GkNet;
@@ -40,6 +42,14 @@ void GkNet_Open(GkNet *net, unsigned long delay, short loss, unsigned long seed)
 
 /* on 0: what is on its way between the two is lost. */
 void GkNet_Link(GkNet *net, short a, short b, int on);
+
+/* A poor link: from one to the other, this way alone, so much is lost and not
+ * net.loss; 0: as all others. */
+void GkNet_Loss(GkNet *net, short from, short to, short percent);
+
+/* on: the machine takes nothing, as while its menu is held down. Then it all
+ * comes at once. */
+void GkNet_Still(GkNet *net, short node, int on);
 
 /* fast: it may be lost, come twice, or up to twice as late. */
 void GkNet_Send(GkNet *net, short from, short to, short type,

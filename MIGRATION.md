@@ -328,3 +328,5 @@ call here says so in this list.
   only the making stays, not the header and the text for Rez.
 - `cmake/sim68k.cmake` and `tools/sim68k` are for the games too: their copies
   can go. `check.h` is in `tests/help`.
+- `GkNet` has 16 machines, a link may lose more than others, one way alone
+  (`GkNet_Loss`), and a machine may stand still (`GkNet_Still`).

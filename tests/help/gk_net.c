@@ -36,6 +36,16 @@ void GkNet_Link(GkNet *net, short a, short b, int on)
     }
 }
 
+void GkNet_Loss(GkNet *net, short from, short to, short percent)
+{
+    net->loses[from][to] = (unsigned char)percent;
+}
+
+void GkNet_Still(GkNet *net, short node, int on)
+{
+    net->still[node] = (unsigned char)(on != 0);
+}
+
 static void Put(GkNet *net, const GkPacket *head, const void *bytes)
 {
     GkPacket *p;
@@ -53,6 +63,7 @@ void GkNet_Send(GkNet *net, short from, short to, short type,
                 const void *bytes, short len, int fast)
 {
     static GkPacket p;
+    unsigned long loss;
 
     if (!net->linked[from][to]) return;
     p.from = from;
@@ -66,10 +77,11 @@ void GkNet_Send(GkNet *net, short from, short to, short type,
         Put(net, &p, bytes);
         return;
     }
-    if (Roll(net, 100) < (unsigned long)net->loss) return;
+    loss = (unsigned long)(net->loses[from][to] ? net->loses[from][to] : net->loss);
+    if (Roll(net, 100) < loss) return;
     p.due += Roll(net, net->delay + 1);
     Put(net, &p, bytes);
-    if (Roll(net, 100) >= (unsigned long)net->loss) return;
+    if (Roll(net, 100) >= loss) return;
     p.due += net->delay;
     Put(net, &p, bytes);
 }
@@ -80,7 +92,7 @@ const GkPacket *GkNet_Next(GkNet *net)
     short i, first = -1;
 
     for (i = 0; i < net->waiting; i++)
-        if (net->packet[i].due <= net->now
+        if (net->packet[i].due <= net->now && !net->still[net->packet[i].to]
             && (first < 0 || net->packet[i].due < net->packet[first].due)) first = i;
     if (first < 0) return 0;
     *out = net->packet[first];
