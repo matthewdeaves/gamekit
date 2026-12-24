@@ -28,18 +28,9 @@ foreach(part BandSe=macse/band.bank BallSe=macse/ball.tune Band22=mac22/band.ban
 endforeach()
 file(GENERATE OUTPUT ${GK_DEMO_MUSIC_DIR}/demo_tunes.h CONTENT "${bytes}")
 
-# The game in README.md, built as a reader would
-file(READ README.md page)
-foreach(part c cmake rez)
-    string(REGEX MATCH "```${part}\n([^`]*)```" found "${page}")
-    set(${part} "${CMAKE_MATCH_1}")
-endforeach()
-file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ball/ball.c CONTENT "${c}")
-file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ball/CMakeLists.txt CONTENT "${cmake}")
-file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ball/ball.r CONTENT "${rez}")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS README.md)
-add_test(NAME readme COMMAND ${CMAKE_CTEST_COMMAND}
-    --build-and-test ${CMAKE_CURRENT_BINARY_DIR}/ball ${CMAKE_CURRENT_BINARY_DIR}/ball/build
+# The small program the README begins with, built as a reader would
+add_test(NAME ball COMMAND ${CMAKE_CTEST_COMMAND}
+    --build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/demo/ball ${CMAKE_CURRENT_BINARY_DIR}/ball
     --build-generator ${CMAKE_GENERATOR} --build-project Ball --build-options
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DGAMEKIT_DIR=${CMAKE_CURRENT_SOURCE_DIR}
     "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror")

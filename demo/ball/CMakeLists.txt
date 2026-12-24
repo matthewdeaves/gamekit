@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.15)
+project(Ball C)
+set(GAMEKIT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../.. CACHE PATH "GameKit's folder")
+add_subdirectory(${GAMEKIT_DIR} ${CMAKE_BINARY_DIR}/gamekit)
+if(COMMAND add_application)             # Retro68: a Mac program
+    add_application(Ball ball.c ball.r CREATOR Ball)
+else()
+    add_executable(Ball ball.c)
+endif()
+target_link_libraries(Ball gk_platform)
