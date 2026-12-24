@@ -33,7 +33,7 @@ function(gk_simulated name source)
     add_custom_target(${name}_elf ALL DEPENDS ${elf})
 endfunction()
 
-foreach(name bits1 pic font wire name dirty)
+foreach(name bits1 pic font wire name dirty voice)
     gk_simulated(test_${name} tests/test_${name}.c)
     add_test(NAME ${name}_on_68000 COMMAND ${GK_SIM} test_${name}.elf)
     set_tests_properties(${name}_on_68000 PROPERTIES
