@@ -32,21 +32,33 @@ long GkFile_Read(const char *name, void *bytes, long size)
     return (long)n;
 }
 
+static int Fill(const char *path, const void *bytes, long size)
+{
+    FILE *f = fopen(path, "wb");
+    int ok;
+
+    if (!f) return 0;
+    ok = fwrite(bytes, 1, (size_t)size, f) == (size_t)size;
+    return fclose(f) == 0 && ok;
+}
+
 /* Into a new file, which then takes the old one's place: whoever stops in the
  * middle keeps the old one. */
 int GkFile_Write(const char *name, const void *bytes, long size)
 {
     char path[PATH], fresh[PATH];
-    FILE *f;
-    int ok;
 
     SDL_snprintf(path, sizeof(path), "%s%s", sFolder, name);
     SDL_snprintf(fresh, sizeof(fresh), "%s%s.new", sFolder, name);
-    f = fopen(fresh, "wb");
-    if (!f) return 0;
-    ok = fwrite(bytes, 1, (size_t)size, f) == (size_t)size;
-    ok = fclose(f) == 0 && ok;
-    if (ok && rename(fresh, path) == 0) return 1;
+    if (Fill(fresh, bytes, size) && rename(fresh, path) == 0) return 1;
     remove(fresh);
     return 0;
+}
+
+int GkFile_Text(const char *name, const char *text, long size, int make)
+{
+    FILE *f = make ? NULL : fopen(name, "rb");
+
+    if (f) fclose(f);
+    return (make || f) && Fill(name, text, size);
 }

@@ -8,7 +8,6 @@
 #include "gk_time.h"
 #include "toolbox.h"
 
-struct Window { int unused; };
 struct Menu { short id; };
 
 #define APPLE 128
@@ -21,6 +20,7 @@ static EventRecord sQueue[20];
 static short sWaiting, sTaken;  /* in sQueue */
 static int sAsked, sUpdates, sOpened, sDeskClicks, sCovered, sDirect, sAway;
 static int sLit, sPorts, sShown, sBegun, sEnded;
+static int sRound;              /* the queue ends where it began */
 static UInt32 sSlept;
 static unsigned long sNow = 1000;
 static Point sMouse;
@@ -53,6 +53,7 @@ QHdr *GetEvQHdr(void)
         list[n].evtQWhat = sQueue[i].what;
         list[n].qLink = i + 1 < sWaiting ? &list[n + 1] : NULL;
     }
+    if (n && sRound) list[n - 1].qLink = list;
     head.qHead = n ? list : NULL;
     return &head;
 }
@@ -239,6 +240,9 @@ static void Seldom(void)
     CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
     Post(updateEvt, 0, 0);
     CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
+    sRound = 1;                         /* a queue in disorder has an end too */
+    CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
+    sRound = 0;
     Post(keyDown, 'k', 0);
     CHECK(GkInput_Next(&e, GK_BUSY) && e.key == 'k');
     while (GkInput_Next(&e, GK_BUSY)) {}

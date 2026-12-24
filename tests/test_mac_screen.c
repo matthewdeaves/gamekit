@@ -1,0 +1,788 @@
+/* test_mac_screen.c -- The picture on a Mac's screen, and that the Mac is as it
+ * was afterwards: on several pretended machines, with no memory at every place
+ * where some is asked for. */
+#include <stdlib.h>
+#include <string.h>
+#include "check.h"
+#include "gk_full.h"
+#include "gk_mac.h"
+#include "gk_screen.h"
+#include "open.h"
+#include "toolbox.h"
+
+#define CELLS_H (sMac->h / 2)   /* a region's, of 2 x 2 pixels */
+#define CELLS_W (sMac->w / 2)
+#define BAR 20
+
+typedef struct {
+    const char *name;
+    short w, h, depth;
+    long quickdraw, displays;   /* versions; 0: Gestalt does not know them */
+    int strip, safe;            /* a Control Strip; 640 x 480 without asking */
+    short big, wAfter;          /* what is expected: the picture, the screen */
+    int size;                   /* of GkFull_Enter */
+} Machine;
+
+static const Machine kMachine[] = {
+    { "a Mac SE", 512, 342, 1, 0, 0, 0, 0, 0, 512, 0 },
+    { "a Mac Portable", 640, 400, 1, 0, 0, 0, 0, 0, 640, 0 },
+    { "512 x 384 in colour", 512, 384, 8, 0x230, 0, 0, 0, 0, 512, GK_FULL_SMALL },
+    { "early Color QuickDraw", 640, 480, 8, 0x100, 0, 0, 0, 0, 640, GK_FULL_SMALL },
+    { "640 x 480", 640, 480, 8, 0x200, 0, 1, 0, 1, 640, GK_FULL_SMALL },
+    { "640 x 480 in grey, 1 bit", 640, 480, 1, 0x230, 0, 1, 0, 0, 640, GK_FULL_SMALL },
+    { "832 x 624, old", 832, 624, 8, 0x230, 0x10000, 0, 1, 1, 832, GK_FULL_NONE },
+    { "832 x 624", 832, 624, 8, 0x230, 0x20000, 1, 1, 1, 640, GK_FULL_SWITCHED },
+    { "thousands of colours", 832, 624, 16, 0x230, 0x20000, 1, 1, 1, 640, GK_FULL_SWITCHED },
+    { "would ask", 832, 624, 8, 0x230, 0x20000, 1, 0, 1, 832, GK_FULL_NONE }
+};
+#define MACHINES ((int)(sizeof(kMachine) / sizeof(kMachine[0])))
+
+__typeof__(qd) qd;
+
+static const Machine *sMac;
+static unsigned char sGlass[624 * 832];        /* what is seen: 1 bit or 8 */
+static struct Region sGreyIs, *sGreyAt = &sGreyIs;
+static struct Window sOurs, *sFront;
+static PixMap sTube, *sTubeAt = &sTube, sPixels, *sPixelsAt = &sPixels;
+static GDevice sDevice, *sDeviceAt = &sDevice;
+static ColorTable sTubeColours, *sTubeColoursAt = &sTubeColours;
+static CTabHandle sPalette;     /* of the window */
+static short sBar, sMode, sBarDrawn;
+static int sPointer, sStrip, sSetFails, sNoList;
+static int sLive, sFailAt;      /* what is not given back; which one is refused */
+static int sSlow, sCopies, sShields, sPainted, sShown, sUnlockable;
+static SInt8 sLockState;
+static long sFore, sBack;
+static Rect sShielded;
+static int sBackwards;          /* the list of sizes */
+static int sNoStrip;            /* Gestalt knows of the Control Strip: there is none */
+
+/* ---- Memory: every piece is counted ---- */
+
+static void *New(size_t size)
+{
+    if (sFailAt > 0 && --sFailAt == 0) return NULL;
+    sLive++;
+    return calloc(1, size);
+}
+
+static void Gone(void *p) { CHECK(p != NULL); sLive--; free(p); }
+
+Ptr NewPtrClear(long size) { return (Ptr)New((size_t)size); }
+void DisposePtr(Ptr p) { Gone(p); }
+
+Handle NewHandleClear(long size)
+{
+    Ptr *h = (Ptr *)New(sizeof(Ptr) + (size_t)size);
+
+    if (h) *h = (Ptr)(h + 1);
+    return h;
+}
+
+void DisposeHandle(Handle h) { Gone(h); }
+SInt8 HGetState(Handle h) { (void)h; return sLockState; }
+void HLock(Handle h) { (void)h; sLockState = 100; }
+void HSetState(Handle h, SInt8 state) { (void)h; sLockState = state; }
+
+/* ---- Regions ---- */
+
+RgnHandle NewRgn(void) { return (RgnHandle)NewHandleClear((long)sizeof(struct Region)); }
+void DisposeRgn(RgnHandle r) { Gone(r); }
+RgnHandle LMGetGrayRgn(void) { return &sGreyAt; }
+void CopyRgn(RgnHandle from, RgnHandle to) { **to = **from; }
+
+#define EACH(y, x) for (y = 0; y < CELLS_H; y++) for (x = 0; x < CELLS_W; x++)
+
+void SetRectRgn(RgnHandle r, short left, short top, short right, short bottom)
+{
+    int x, y;
+
+    EACH(y, x) (**r).at[y][x] = 2 * x >= left && 2 * x < right && 2 * y >= top && 2 * y < bottom;
+}
+
+void RectRgn(RgnHandle r, const Rect *b) { SetRectRgn(r, b->left, b->top, b->right, b->bottom); }
+
+static void Combine(RgnHandle a, RgnHandle b, RgnHandle to, int way)
+{
+    int x, y;
+
+    EACH(y, x) {
+        int p = (**a).at[y][x], q = (**b).at[y][x];
+
+        (**to).at[y][x] = (unsigned char)(way == '+' ? p || q : way == '-' ? p && !q : p && q);
+    }
+}
+
+void SectRgn(RgnHandle a, RgnHandle b, RgnHandle to) { Combine(a, b, to, '&'); }
+void UnionRgn(RgnHandle a, RgnHandle b, RgnHandle to) { Combine(a, b, to, '+'); }
+void DiffRgn(RgnHandle a, RgnHandle b, RgnHandle to) { Combine(a, b, to, '-'); }
+Boolean EqualRgn(RgnHandle a, RgnHandle b) { return !memcmp(*a, *b, sizeof(**a)); }
+
+void OffsetRgn(RgnHandle r, short h, short v)
+{
+    static struct Region was;
+    int x, y;
+
+    CHECK(h % 2 == 0 && v % 2 == 0);
+    was = **r;
+    EACH(y, x) {
+        int fx = x - h / 2, fy = y - v / 2;
+
+        (**r).at[y][x] = fx >= 0 && fy >= 0 && fx < CELLS_W && fy < CELLS_H && was.at[fy][fx];
+    }
+}
+
+/* ---- The screen ---- */
+
+static int Seen(int x, int y)
+{
+    if (sTube.pixelSize != 1) return sGlass[y * 832L + x];
+    return sGlass[y * (long)qd.screenBits.rowBytes + (x >> 3)] >> (7 - (x & 7)) & 1;
+}
+
+static void Paint(int x, int y, int colour)
+{
+    unsigned char *at = sGlass + y * (long)qd.screenBits.rowBytes + (x >> 3);
+
+    CHECK(x >= 0 && y >= 0 && x < sDevice.gdRect.right && y < sDevice.gdRect.bottom);
+    if (sTube.pixelSize != 1) sGlass[y * 832L + x] = (unsigned char)colour;
+    else if (colour) *at |= (unsigned char)(0x80 >> (x & 7));
+    else *at &= (unsigned char)~(0x80 >> (x & 7));
+}
+
+/* Only from colours to the same colours it is quick. */
+void CopyBits(const BitMap *from, const BitMap *to, const Rect *f, const Rect *t, short mode, RgnHandle mask)
+{
+    int x, y, deep = (const void *)from == (const void *)&sPixels;
+
+    CHECK(to == &sOurs.portBits && mode == srcCopy && !mask && (!deep || sLockState == 100));
+    CHECK(deep || (from->bounds.right == 512 && from->bounds.bottom == 320));
+    CHECK(sFore == blackColor && sBack == whiteColor && sShown);
+    CHECK(f->right - f->left == t->right - t->left && f->bottom - f->top == t->bottom - t->top);
+    CHECK(qd.thePort == &sOurs);
+    sCopies++;
+    sSlow += deep && (**sPixels.pmTable).ctSeed != sTubeColours.ctSeed;
+    for (y = f->top; y < f->bottom; y++)
+        for (x = f->left; x < f->right; x++) {
+            const unsigned char *row = (const unsigned char *)from->baseAddr + y * (long)(from->rowBytes & 0x3FFF);
+
+            Paint(sOurs.portRect.left + t->left + x - f->left - sOurs.portBits.bounds.left,
+                  t->top + y - f->top - sOurs.portBits.bounds.top,
+                  deep ? row[x] : row[x >> 3] >> (7 - (x & 7)) & 1);
+        }
+}
+
+void PaintRgn(RgnHandle r)
+{
+    int x, y;
+
+    CHECK(qd.thePort == &sOurs && sFore == blackColor);
+    EACH(y, x) {
+        if (!(**r).at[y][x]) continue;
+        Paint(2 * x - sOurs.portBits.bounds.left, 2 * y - sOurs.portBits.bounds.top, 1);
+        Paint(2 * x + 1 - sOurs.portBits.bounds.left, 2 * y + 1 - sOurs.portBits.bounds.top, 1);
+    }
+}
+
+void ForeColor(long c) { sFore = c; }
+void BackColor(long c) { sBack = c; }
+void SetRect(Rect *r, short l, short t, short right, short b) { r->left = l; r->top = t; r->right = right; r->bottom = b; }
+void OffsetRect(Rect *r, short h, short v) { r->left += h; r->right += h; r->top += v; r->bottom += v; }
+
+/* ---- Colours ---- */
+
+long GetCTSeed(void) { static long seed = 5000; return ++seed; }
+GDHandle GetMainDevice(void) { return &sDeviceAt; }
+
+OSErr NewGWorld(GWorldPtr *w, short depth, const Rect *r, CTabHandle t, GDHandle d, long flags)
+{
+    CHECK(depth == 8 && !d && !flags && r->right == 640 && r->bottom == 480);
+    *w = (GWorldPtr)New(656L * 480);
+    if (!*w) return -108;
+    sPixels.baseAddr = (Ptr)*w;
+    sPixels.rowBytes = (short)(656 | 0x8000);
+    sPixels.pmTable = t;
+    return noErr;
+}
+
+void DisposeGWorld(GWorldPtr w) { Gone(w); }
+PixMapHandle GetGWorldPixMap(GWorldPtr w) { CHECK((Ptr)w == sPixels.baseAddr); return &sPixelsAt; }
+Boolean LockPixels(PixMapHandle pm) { CHECK(pm == &sPixelsAt); return !sUnlockable; }
+Ptr GetPixBaseAddr(PixMapHandle pm) { return (**pm).baseAddr; }
+
+static CTabHandle sPaletteFrom;
+
+PaletteHandle NewPalette(short n, CTabHandle t, short usage, short tolerance)
+{
+    CHECK(n == 256 && usage == pmTolerant + pmExplicit && !tolerance);
+    sPaletteFrom = t;
+    return (PaletteHandle)New(1);
+}
+
+void DisposePalette(PaletteHandle p) { Gone(p); }
+void SetPalette(WindowPtr w, PaletteHandle p, Boolean updates) { CHECK(w == &sOurs && p && updates); sPalette = sPaletteFrom; }
+
+void ActivatePalette(WindowPtr w)
+{
+    CHECK(w == &sOurs);
+    if (sTube.pixelSize != 8 || !sPalette) return;
+    memcpy(sTubeColours.ctTable, (**sPalette).ctTable, 256 * sizeof(ColorSpec));
+    sTubeColours.ctSeed = GetCTSeed();
+}
+
+/* ---- The window ---- */
+
+void CalcVisBehind(WindowPeek w, RgnHandle r)
+{
+    (void)r;
+    SectRgn(w->contRgn, LMGetGrayRgn(), w->visRgn);
+    OffsetRgn(w->visRgn, w->portBits.bounds.left, w->portBits.bounds.top);
+}
+
+/* Only the strip of the menu bar changed hands. */
+void PaintBehind(WindowPeek w, RgnHandle r) { CHECK(w == sFront && (**r).at[0][5] && !(**r).at[100][100]); sPainted++; }
+
+WindowPtr NewWindow(void *room, const Rect *r, ConstStr255Param title, Boolean seen,
+                    short kind, WindowPtr behind, Boolean box, long refCon)
+{
+    /* #lizard forgives: the Toolbox wants eight parameters */
+    static struct Region vis, cont, *visAt = &vis, *contAt = &cont;
+
+    CHECK(!room && !seen && kind == 2 && behind == (WindowPtr)-1L && !box && !refCon);
+    CHECK(title[0] == 4 && !memcmp(title + 1, "Test", 4));
+    CHECK(r->right <= sDevice.gdRect.right && r->bottom <= sDevice.gdRect.bottom);
+    if (sFailAt > 0 && --sFailAt == 0) return NULL;
+    sLive++;
+    memset(&vis, 0, sizeof(vis));
+    memset(&cont, 0, sizeof(cont));
+    sOurs.visRgn = &visAt;
+    sOurs.contRgn = &contAt;
+    SetRect(&sOurs.portRect, 0, 0, (short)(r->right - r->left), (short)(r->bottom - r->top));
+    sOurs.portBits.bounds.left = (short)-r->left;
+    sOurs.portBits.bounds.top = (short)-r->top;
+    RectRgn(&contAt, r);
+    CalcVisBehind(&sOurs, NULL);
+    return &sOurs;
+}
+
+WindowPtr NewCWindow(void *room, const Rect *r, ConstStr255Param title, Boolean seen,
+                     short kind, WindowPtr behind, Boolean box, long refCon)
+{
+    /* #lizard forgives */
+    CHECK(sMac->quickdraw);
+    return NewWindow(room, r, title, seen, kind, behind, box, refCon);
+}
+
+void ShowWindow(WindowPtr w) { CHECK(w == &sOurs); sShown = 1; }
+void SelectWindow(WindowPtr w) { sFront = w; }
+WindowPtr FrontWindow(void) { return sFront; }
+void DisposeWindow(WindowPtr w) { CHECK(w == &sOurs); sFront = NULL; sPalette = NULL; sShown = 0; sLive--; }
+void SetPort(WindowPtr w) { CHECK(w == &sOurs); qd.thePort = w; }
+void LocalToGlobal(Point *p) { CHECK(qd.thePort == &sOurs); p->h -= sOurs.portBits.bounds.left; p->v -= sOurs.portBits.bounds.top; }
+void GlobalToLocal(Point *p) { CHECK(qd.thePort == &sOurs); p->h += sOurs.portBits.bounds.left; p->v += sOurs.portBits.bounds.top; }
+void GetMouse(Point *p) { p->h = 300; p->v = 200; GlobalToLocal(p); }
+
+/* ---- Pointer, menu bar, Control Strip ---- */
+
+void ShowCursor(void) { sPointer++; CHECK(sPointer <= 0); }
+void HideCursor(void) { sPointer--; }
+
+void ShieldCursor(const Rect *r, Point offset)
+{
+    CHECK(!offset.h && !offset.v && r->left >= 0 && r->top >= BAR && r->bottom <= sMac->h);
+    sShielded = *r;
+    sShields++;
+    sPointer--;
+}
+
+short LMGetMBarHeight(void) { return sBar; }
+short GetMBarHeight(void) { return sBar; }
+void LMSetMBarHeight(short h) { sBar = h; }
+void DrawMenuBar(void) { CHECK(sBar == BAR); sBarDrawn++; }
+Boolean SBIsControlStripVisible(void) { CHECK(!sNoStrip); return sStrip; }
+void SBShowHideControlStrip(Boolean show) { sStrip = show; }
+
+/* ---- The monitor ---- */
+
+OSErr Gestalt(OSType what, long *answer)
+{
+    *answer = what == gestaltQuickdrawVersion ? sMac->quickdraw
+            : what == gestaltDisplayMgrVers ? sMac->displays
+            : what == gestaltControlStripAttr ? (sNoStrip ? 2 : sMac->strip) : -1;
+    CHECK(*answer != -1);
+    return (OSErr)(*answer ? noErr : -5551);
+}
+
+/* Mode 1 is what the Mac was started with, 2 is 640 x 480 in 256 colours. */
+static void Set_Mode(short mode)
+{
+    sMode = mode;
+    SetRect(&sDevice.gdRect, 0, 0, (short)(mode == 2 ? 640 : sMac->w), (short)(mode == 2 ? 480 : sMac->h));
+    sTube.pixelSize = (short)(mode == 2 ? 8 : sMac->depth);
+}
+
+DMDisplayModeListIteratorUPP NewDMDisplayModeListIteratorUPP(DMDisplayModeListIteratorUPP each)
+{
+    if (sFailAt > 0 && --sFailAt == 0) return NULL;
+    sLive++;
+    return each;
+}
+
+void DisposeDMDisplayModeListIteratorUPP(DMDisplayModeListIteratorUPP each) { CHECK(each != NULL); sLive--; }
+OSErr DMGetDisplayIDByGDevice(GDHandle d, DisplayIDType *id, Boolean fail) { CHECK(d == &sDeviceAt && !fail); *id = 9; return noErr; }
+
+OSErr DMNewDisplayModeList(DisplayIDType id, unsigned long flags, unsigned long reserved,
+                           DMListIndexType *n, DMListType *list)
+{
+    CHECK(id == 9 && !flags && !reserved);
+    if (sNoList) return -1;
+    *n = 5;
+    *list = (DMListType)New(1);
+    return (OSErr)(*list ? noErr : -108);
+}
+
+OSErr DMDisposeList(DMListType list) { Gone(list); return noErr; }
+
+/* Five sizes: one without depths, one unknown, 800 x 600, 640 x 480 in too few
+ * colours, in 256 */
+OSErr DMGetIndexedDisplayModeFromList(DMListType list, DMListIndexType i, unsigned long flags,
+                                      DMDisplayModeListIteratorUPP each, void *user)
+{
+    static VPBlock four = { 4 }, eight = { 8 };
+    static VDSwitchInfoRec wrong = { 0x80, 66 }, right = { 0x83, 2 }, low = { 0x83, 67 };
+    static DMDepthInfoRec few[2], many[3], other[1];
+    static DMDepthInfoBlockRec fewIs = { 2, few }, manyIs = { 3, many }, otherIs = { 1, other };
+    static VDResolutionInfoRec large = { 800, 600 }, wide = { 640, 400 }, want = { 640, 480 };
+    DMDisplayModeListEntryRec e;
+
+    CHECK(list && i < 5 && !flags);
+    if (sBackwards) i = 4 - i;
+    few[0].depthSwitchInfo = many[1].depthSwitchInfo = &wrong;
+    few[0].depthVPBlock = many[1].depthVPBlock = &four;
+    few[1].depthSwitchInfo = NULL;              /* a driver that says little */
+    few[1].depthVPBlock = &eight;
+    many[0].depthSwitchInfo = &wrong;
+    many[0].depthVPBlock = NULL;
+    many[2].depthSwitchInfo = &right;
+    many[2].depthVPBlock = &eight;
+    if (sBackwards) {                           /* the first of the depths */
+        many[0] = many[2];
+        many[2] = many[1];
+    }
+    other[0].depthSwitchInfo = &low;
+    other[0].depthVPBlock = &eight;
+    e.displayModeResolutionInfo = i == 1 ? NULL : i == 0 || i >= 3 ? &want : &large;
+    e.displayModeDepthBlockInfo = i == 0 ? NULL : i == 3 ? &fewIs : i == 2 ? &otherIs : &manyIs;
+    if (i == 2) {
+        (*each)(user, i, &e);
+        e.displayModeResolutionInfo = &wide;
+    }
+    (*each)(user, i, &e);
+    return noErr;
+}
+
+OSErr DMCheckDisplayMode(GDHandle d, unsigned long data, unsigned long mode,
+                         unsigned long *flags, unsigned long reserved, Boolean *ok)
+{
+    CHECK(d == &sDeviceAt && !reserved && data == 2 && mode == 0x83);
+    *flags = sMac->safe ? 1 : 0;
+    *ok = true;
+    return noErr;
+}
+
+OSErr DMGetDisplayMode(GDHandle d, VDSwitchInfoPtr mode)
+{
+    CHECK(d == &sDeviceAt);
+    mode->csMode = 0x82;
+    mode->csData = (unsigned long)sMode;
+    return noErr;
+}
+
+OSErr DMSetDisplayMode(GDHandle d, unsigned long data, unsigned long *depth,
+                       unsigned long mode, Handle state)
+{
+    CHECK(d == &sDeviceAt && mode && !state && *depth == (data == 2 ? 0x83UL : 0x82UL));
+    if (sSetFails) return -1;
+    Set_Mode((short)data);
+    return noErr;
+}
+
+#ifdef __ppc__
+static int sNoLibrary;
+
+static int Named(const unsigned char *name, const char *want)
+{
+    return strlen(want) == name[0] && !memcmp(name + 1, want, name[0]);
+}
+
+OSErr GetSharedLibrary(ConstStr63Param name, OSType arch, int flags, CFragConnectionID *id,
+                       Ptr *entry, Str255 why)
+{
+    (void)entry;
+    (void)why;
+    CHECK(arch == kPowerPCCFragArch && flags == kReferenceCFrag);
+    *id = Named(name, "DisplayLib") ? 1 : Named(name, "ControlStripLib") ? 2 : 0;
+    CHECK(*id != 0);
+    return (OSErr)(sNoLibrary ? -2804 : noErr);
+}
+
+OSErr FindSymbol(CFragConnectionID id, ConstStr255Param name, Ptr *at, CFragSymbolClass *kind)
+{
+    static const struct { int id; const char *name; void *call; } kCall[6] = {
+        { 1, "DMGetDisplayMode", (void *)DMGetDisplayMode },
+        { 1, "DMNewDisplayModeList", (void *)DMNewDisplayModeList },
+        { 1, "DMGetIndexedDisplayModeFromList", (void *)DMGetIndexedDisplayModeFromList },
+        { 1, "DMDisposeList", (void *)DMDisposeList },
+        { 2, "SBIsControlStripVisible", (void *)SBIsControlStripVisible },
+        { 2, "SBShowHideControlStrip", (void *)SBShowHideControlStrip }
+    };
+    int i;
+
+    *kind = 0;
+    if (sFailAt > 0 && --sFailAt == 0) return -2802;
+    for (i = 0; i < 6; i++)
+        if (kCall[i].id == id && Named(name, kCall[i].name)) {
+            *at = (Ptr)kCall[i].call;
+            return noErr;
+        }
+    CHECK(i < 6);                       /* a name the library has */
+    return -2802;
+}
+#endif
+
+/* ---- Before and after ---- */
+
+static struct Region sGreyWas;
+
+static void Switch_On(const Machine *m)
+{
+    sMac = m;
+    sBar = BAR;
+    sPointer = 0;
+    sLockState = 5;
+    sStrip = m->strip;
+    sDevice.gdPMap = &sTubeAt;
+    sTube.pmTable = &sTubeColoursAt;
+    sTubeColours.ctSeed = 77;
+    sTubeColours.ctSize = 255;
+    memset(sTubeColours.ctTable, 0x33, 256 * sizeof(ColorSpec));
+    Set_Mode(1);
+    qd.screenBits.baseAddr = (Ptr)sGlass;
+    qd.screenBits.rowBytes = (short)(m->w / 8);
+    qd.screenBits.bounds = sDevice.gdRect;
+    memset(&sGreyIs, 0, sizeof(sGreyIs));
+    SetRectRgn(LMGetGrayRgn(), 0, BAR, m->w, m->h);
+    sGreyIs.at[m->h / 2 - 1][0] = 0;            /* round corners */
+    sGreyWas = sGreyIs;
+    memset(sGlass, 0x55, sizeof(sGlass));
+}
+
+static int As_It_Was(void)
+{
+    return sBar == BAR && sPointer == 0 && sStrip == sMac->strip && sMode == 1
+        && sLive == 0 && sLockState == 5 && !memcmp(&sGreyIs, &sGreyWas, sizeof(sGreyIs));
+}
+
+/* ---- The tests ---- */
+
+static short sX, sY;            /* the picture's place on the screen */
+
+/* The rectangle is on the glass as in the picture. */
+static int Same(const GkPic *p, int x, int y, int w, int h)
+{
+    int i, j, bad = 0;
+
+    for (j = y; j < y + h; j++)
+        for (i = x; i < x + w; i++) {
+            const unsigned char *row = p->bits + j * (long)p->rowBytes;
+
+            bad += Seen(sX + i, sY + j) != (p->deep ? row[i] : row[i >> 3] >> (7 - (i & 7)) & 1);
+        }
+    return !bad;
+}
+
+static void Showing(GkPic *p, int direct)
+{
+    int y;
+
+    for (y = 0; y < p->h; y++)
+        memset(p->bits + y * (long)p->rowBytes, (y * 37 + 1) & 0xFF, (size_t)(p->deep ? p->w : p->w / 8));
+    if (direct) {
+        CHECK(Same(p, 0, 0, p->w, p->h));
+        GkScreen_Touched(0, 0, 100, 100);
+        GkScreen_Show();
+        CHECK(!sCopies && !sShields);
+        return;
+    }
+    CHECK(!Same(p, 64, 50, 16, 2));
+    GkScreen_Touched(64, 50, 16, 2);
+    GkScreen_Show();
+    CHECK(Same(p, 64, 50, 16, 2) && !Same(p, 0, 52, p->w, 2) && !Same(p, 0, 48, p->w, 2));
+    CHECK(!Same(p, 48, 50, 16, 2) && !Same(p, 80, 50, 16, 2));
+    if (!sMac->quickdraw) {
+        CHECK(sShields == 1 && sShielded.left == sX + 64 && sShielded.top == sY + 50);
+        CHECK(sShielded.right == sX + 80 && sShielded.bottom == sY + 52);
+    }
+    GkScreen_Touched(0, 0, p->w, p->h);
+    GkScreen_Show();
+    CHECK(Same(p, 0, 0, p->w, p->h));
+    sCopies = 0;
+    GkScreen_Show();
+    CHECK(!sCopies && !sSlow);
+}
+
+/* Somebody else drew last. */
+static void Others_Port(void)
+{
+    qd.thePort = NULL;
+    sFore = sBack = 0;
+}
+
+/* Another program came and drew everywhere. */
+static void Away_And_Back(const GkPic *p, int direct)
+{
+    int hidden = sBar != BAR;
+
+    GkScreen_Pointer(0);
+    GkScreen_Pointer(0);
+    CHECK(sPointer == -1);
+    CHECK(!GkScreen_Covered());
+    GkMac_Suspend(1);
+    CHECK(GkScreen_Covered() && sPointer == 0 && sBar == BAR && sStrip == sMac->strip);
+    CHECK(!memcmp(&sGreyIs, &sGreyWas, sizeof(sGreyIs)));
+    memset(sGlass, 0x99, sizeof(sGlass));
+    Others_Port();
+    GkMac_Suspend(0);
+    CHECK(!GkScreen_Covered() && (sBar != BAR) == hidden && !(hidden && sStrip));
+    sShields = 0;
+    GkMac_Exposed();
+    if (!direct) CHECK(Same(p, 0, 0, p->w, p->h));
+    else CHECK(!sShields && p->bits[2L * p->rowBytes] == 0x99
+               && p->bits[317L * p->rowBytes + 63] == 0x99);
+    if (sX >= 2) CHECK(Seen(sX - 2, sY) == 1);          /* black around it */
+    if (sY - (hidden ? 0 : BAR) >= 2) CHECK(Seen(sX, sY - 2) == 1);
+}
+
+static void In_Front(const GkPic *p)
+{
+    struct Window other;
+
+    sFront = &other;
+    CHECK(GkScreen_Covered());
+    sFront = &sOurs;
+    CHECK(!GkScreen_Covered());
+    if (sMac->quickdraw) return;        /* CopyBits minds by itself */
+    sOurs.visRgn[0]->at[40][40] = 0;            /* a balloon of help */
+    CHECK(GkScreen_Covered());
+    memset(sGlass, 0x99, sizeof(sGlass));
+    GkMac_Exposed();
+    if (!GkScreen_Direct()) CHECK(!Same(p, 0, 0, p->w, p->h));  /* not over it */
+    sOurs.visRgn[0]->at[40][40] = 1;
+}
+
+static void One(const Machine *m, int direct)
+{
+    GkPic pic;
+    Point p;
+
+    Switch_On(m);
+    sSlow = sCopies = sShields = 0;
+    CHECK(Open(direct, &pic));
+    CHECK(pic.deep == m->big && sDevice.gdRect.right == m->wAfter);
+    CHECK(pic.w == (m->big ? 640 : 512) && pic.h == (m->big ? 480 : 320));
+    CHECK(GkScreen_Direct() == (direct && !m->quickdraw));
+    CHECK((sBar == 0) == m->big && GkMac_Window() == &sOurs);
+    CHECK(sStrip == (m->strip && !m->big));
+    p.h = p.v = 0;
+    Others_Port();
+    GkMac_ToPicture(&p);
+    sX = (short)-p.h;
+    sY = (short)-p.v;
+    CHECK(sX >= 0 && sX % 16 == 0 && sY >= sBar && sY + pic.h <= sDevice.gdRect.bottom);
+    CHECK(abs(2 * sX + pic.w - sDevice.gdRect.right) <= 32);    /* in the middle */
+    CHECK(abs(2 * sY + pic.h - sDevice.gdRect.bottom - sBar) <= 1);
+    Others_Port();
+    GkMac_Mouse(&p);
+    CHECK(p.h == 300 - sX && p.v == 200 - sY);
+    Others_Port();
+    Showing(&pic, GkScreen_Direct());
+    Away_And_Back(&pic, GkScreen_Direct());
+    In_Front(&pic);
+    GkScreen_Pointer(0);
+    GkScreen_Close();
+    CHECK(As_It_Was() && !GkScreen_Direct());
+}
+
+/* The n-th thing that is asked for is not to be had, for every n. */
+static void Without_Memory(const Machine *m, int direct)
+{
+    GkPic pic;
+    int n, refused = 0;
+
+    for (n = 1; n < 100; n++) {
+        Switch_On(m);
+        sFailAt = n;
+        if (Open(direct, &pic)) {
+            CHECK(pic.bits != NULL && GkMac_Window() == &sOurs);
+            GkScreen_Close();
+        } else {
+            refused++;
+        }
+        CHECK(As_It_Was());
+        if (sFailAt > 0) break;
+    }
+    CHECK(refused > 0 && n < 100);
+    sFailAt = 0;
+}
+
+/* The picture's colours are those that were asked for. */
+static void Colours(void)
+{
+    const ColorTable *t;
+    GkPic pic;
+    int i, bad = 0;
+
+    Switch_On(&kMachine[4]);
+    CHECK(Open(0, &pic));
+    t = *sPixels.pmTable;
+    CHECK(t->ctSeed > 5000 && t->ctSize == 255);
+    for (i = 0; i < 256; i++) {
+        const ColorSpec *c = &t->ctTable[i];
+
+        bad += c->value != i || c->rgb.red != sColours[i][0] * 257
+            || c->rgb.green != sColours[i][1] * 257 || c->rgb.blue != sColours[i][2] * 257;
+    }
+    CHECK(!bad);
+    GkScreen_Close();
+}
+
+/* No room for the picture, or none that stays in its place */
+static void No_Room(void)
+{
+    GkPic pic;
+
+    Switch_On(&kMachine[4]);
+    sUnlockable = 1;
+    CHECK(!Open(0, &pic) && As_It_Was());
+    sUnlockable = 0;
+    Switch_On(&kMachine[0]);
+    sBar = 23;                          /* a system with a higher menu bar */
+    CHECK(!Open(1, &pic) && sLive == 0 && !GkScreen_Direct());
+}
+
+/* The screen's 256 colours are another program's: CopyBits has to look. */
+static void Other_Colours(void)
+{
+    GkPic pic;
+    long seed;
+    int i;
+
+    Switch_On(&kMachine[4]);
+    CHECK(Open(0, &pic));
+    seed = (**sPixels.pmTable).ctSeed;
+    sSlow = 0;
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(sSlow == 0 && (**sPixels.pmTable).ctSeed == seed);
+    for (i = 0; i < 2; i++) {           /* the last, then the first of them */
+        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 1;
+        sTubeColours.ctSeed++;
+        GkScreen_Touched(0, 0, 16, 16);
+        GkScreen_Show();
+        CHECK(sSlow == i + 1);
+        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 1;
+    }
+    GkScreen_Close();
+}
+
+/* The Control Strip comes up while the game runs: with the next whole page it
+ * goes. */
+static void Strip_Comes(void)
+{
+    GkPic pic;
+
+    Switch_On(&kMachine[4]);
+    sStrip = 0;
+    CHECK(Open(0, &pic) && !sStrip);
+    sStrip = 1;
+    GkScreen_Touched(0, 0, 640, 300);
+    GkScreen_Show();
+    CHECK(sStrip);
+    GkScreen_Touched(0, 0, 640, 480);
+    GkScreen_Show();
+    CHECK(!sStrip);
+    GkScreen_Close();
+    CHECK(sStrip && As_It_Was());
+}
+
+/* gk_full.h for a game with windows of its own */
+static void Full(void)
+{
+    static struct Region vis, cont, *visAt = &vis, *contAt = &cont;
+    int i, drawn;
+
+    sOurs.visRgn = &visAt;              /* a window over all of the screen */
+    sOurs.contRgn = &contAt;
+    memset(&cont, 1, sizeof(cont));
+    sOurs.portBits.bounds.left = sOurs.portBits.bounds.top = 0;
+    sFront = &sOurs;
+    for (i = 2; i < MACHINES; i++) {
+        sBackwards = !sBackwards;
+        Switch_On(&kMachine[i]);
+        sPainted = 0;
+        CHECK(GkFull_Enter() == kMachine[i].size && sBar == 0 && !sStrip);
+        CHECK(sPainted == 1 && sOurs.visRgn[0]->at[0][5]);
+        CHECK(sGreyIs.at[0][0] && sGreyIs.at[5][100]);
+        drawn = sBarDrawn;
+        GkFull_MenuBar(1);
+        GkFull_MenuBar(1);
+        CHECK(sBar == BAR && sBarDrawn == drawn + 1 && sStrip == kMachine[i].strip);
+        GkFull_MenuBar(0);
+        GkFull_Leave();
+        CHECK(As_It_Was());
+        GkFull_Leave();                 /* once more does no harm */
+        CHECK(As_It_Was());
+    }
+    Switch_On(&kMachine[7]);
+    sSetFails = 1;
+    CHECK(GkFull_Enter() == GK_FULL_FAILED && sBar == 0);
+    sSetFails = 0;
+    GkFull_Leave();
+    sNoList = 1;
+    CHECK(GkFull_Enter() == GK_FULL_NONE);
+    sNoList = 0;
+    GkFull_Leave();
+    CHECK(As_It_Was());
+    Switch_On(&kMachine[6]);
+    sNoStrip = 1;
+    CHECK(GkFull_Enter() == GK_FULL_NONE);
+    GkFull_Leave();
+    sNoStrip = 0;
+    Switch_On(&kMachine[7]);
+#ifdef __ppc__
+    sNoLibrary = 1;
+    CHECK(GkFull_Enter() == GK_FULL_NONE && sStrip);
+    GkFull_Leave();
+    CHECK(As_It_Was());
+    sNoLibrary = 0;
+#endif
+}
+
+TESTS(Mac_Screen)
+{
+    int i;
+
+    for (i = 0; i < MACHINES; i++) One(&kMachine[i], 0);
+    One(&kMachine[0], 1);
+    One(&kMachine[1], 1);
+    One(&kMachine[4], 1);               /* only a black and white one does it */
+    Without_Memory(&kMachine[0], 0);
+    Without_Memory(&kMachine[0], 1);
+    Without_Memory(&kMachine[4], 0);
+    Without_Memory(&kMachine[7], 0);
+    Colours();
+    No_Room();
+    Other_Colours();
+    Strip_Comes();
+    Full();
+}

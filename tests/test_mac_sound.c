@@ -109,7 +109,7 @@ OSErr SndDisposeChannel(SndChannelPtr c, Boolean now)
 
 OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what)
 {
-    CHECK(c->open);
+    CHECK(c->open && what->param1 == 0);
     if (what->cmd == bufferCmd) {
         c->plays++;
         c->last = (Ptr)what->param2;
@@ -145,12 +145,14 @@ static void Open(void)
     int i;
 
     for (i = 0; i < 4; i++) *(int *)(sSound[i].b + 24) = SAMPLES;
+    *(int *)(sSound[3].b + 24) = 99999;    /* more than it has */
 #ifdef OLD_MAC
     CHECK(GkSound_Open(1000, kRank, 5) == 1);
 #else
     CHECK(GkSound_Open(1000, kRank, 5) == 3);
 #endif
     CHECK(sLoaded == 3);                /* the short one is not kept */
+    CHECK(*(int *)(sSound[3].b + 24) == (int)sizeof(Sound) - 42);
 }
 
 #ifdef OLD_MAC
@@ -187,6 +189,12 @@ static void Play(void)
     CHECK(sKills == 4 && sLoaded == 0);
 }
 #else
+/* How many it began, on all three */
+static int Plays(void)
+{
+    return sChannel[0].plays + sChannel[1].plays + sChannel[2].plays;
+}
+
 static void Play(void)
 {
     int i;
@@ -198,38 +206,48 @@ static void Play(void)
     GkSound_Play(3);
     CHECK(sChannel[1].plays == 1 && sChannel[2].plays == 1);
     GkSound_Play(0);
-    CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 3);
+    CHECK(Plays() == 3);
     sNow += 5;
     GkSound_Play(0);
-    CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 3);
+    CHECK(Plays() == 3);
     sNow += 1;
     GkSound_Play(0);
     CHECK(sChannel[0].plays == 2 && sChannel[0].last == sSound[0].b + 20);
     GkSound_Play(2);                    /* no data; not in the list */
     GkSound_Play(4);
     GkSound_Play(5);
-    CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 4);
+    GkSound_Play(-1);
+    CHECK(Plays() == 4);
     GkSound_On(0);
     CHECK(sChannel[0].quiet == 3 && sChannel[2].quiet == 2);
     CHECK(sChannel[0].flushed == 3);
     GkSound_Play(1);
-    CHECK(sChannel[0].plays == 2);
+    CHECK(Plays() == 4);
     GkSound_On(1);
     GkSound_Play(1);
-    CHECK(sChannel[0].plays == 3);
+    CHECK(Plays() == 5);
     GkSound_Close();
     CHECK(sChannels == 0 && sLoaded == 0 && sWrites == 0);
     Open();
     for (i = 0; i < 3; i++) GkSound_Play(1);
     GkSound_Close();
+    GkSound_On(0);                      /* no channel is there to be quiet */
+    GkSound_On(1);
+    GkSound_Play(0);
+    GkSound_Close();
+    CHECK(Plays() == 8);
     Open();                             /* what played before is forgotten */
     for (i = 0; i < 3; i++) GkSound_Play(0);
-    CHECK(sChannel[0].plays == 5 && sChannel[1].plays == 3 && sChannel[2].plays == 3);
+    CHECK(Plays() == 11);
     GkSound_Close();
     sMostChannels = 0;                  /* no channel to be had: silent */
     CHECK(GkSound_Open(1000, kRank, 5) == 0);
     GkSound_Play(1);
-    CHECK(sLoaded == 0 && sChannel[0].plays == 5);
+    sMostChannels = 4;                  /* fewer sounds than before */
+    CHECK(GkSound_Open(1000, kRank, 1) == 3);
+    GkSound_Play(1);
+    GkSound_Close();
+    CHECK(sLoaded == 0 && Plays() == 11);
 }
 #endif
 

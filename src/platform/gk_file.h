@@ -2,16 +2,29 @@
  * gk_file.h -- Settings and saved games: small files, whole. On a Mac in the
  * Preferences folder where there is one (System 7 and later), otherwise beside
  * the program; elsewhere where the system keeps such things, or in
- * GAMEKIT_SAVES.
+ * GAMEKIT_SAVES. A write that fails, or a machine that stops in the middle,
+ * leaves the old file.
  */
 #ifndef GK_FILE_H
 #define GK_FILE_H
 
+#define GK_FILE_NAME 27         /* letters of a name; the rest is cut off */
+
 /* `creator` is the Mac's sign of the program (GK_TYPE). */
 void GkFile_Open(const char *program, unsigned long creator);
 
-/* How many bytes came, at most `size`; 0: there is no such file. */
+/* How many bytes came, at most `size`; 0: there is no such file. Check them:
+ * they may come from another version of the game, or from a damaged disk. */
 long GkFile_Read(const char *name, void *bytes, long size);
 int  GkFile_Write(const char *name, const void *bytes, long size);
+
+/* A text to be read by people, beside the program (elsewhere in the current
+ * folder). make 0: only if there is such a file. */
+int  GkFile_Text(const char *name, const char *text, long size, int make);
+#if defined(__MACH__) || defined(__linux__) || defined(_WIN32)
+#define GK_LINE_END '\n'
+#else
+#define GK_LINE_END '\r'
+#endif
 
 #endif

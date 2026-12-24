@@ -17,7 +17,7 @@ typedef struct {
     int direct;
 } GkScreenAsk;
 
-/* 0: not enough memory. */
+/* 0: not enough memory, or no 512 x 320 below the menu bar; all is as before. */
 int  GkScreen_Open(const GkScreenAsk *ask, GkPic *out);
 void GkScreen_Close(void);              /* the screen is as it was */
 

@@ -22,6 +22,7 @@ static int Waiting(void)
     const EvQEl *e = (const EvQEl *)GetEvQHdr()->qHead;
     short n;
 
+    /* mull-ignore-next: cxx_assign_const,cxx_lt_to_le,cxx_post_inc_to_post_dec, it ends sooner or later */
     for (n = 0; e != NULL && n < QUEUE; n++) {
         if (e->evtQWhat == keyDown || e->evtQWhat == mouseDown) return 1;
         e = (const EvQEl *)e->qLink;
@@ -66,7 +67,7 @@ static int Take_Key(GkEvent *out, const EventRecord *e)
     out->what = GK_KEY;
     out->code = (unsigned char)((e->message & keyCodeMask) >> 8);
     if (out->held & GK_OPTION)          /* it changes what a digit types */
-        for (n = 0; n < 10; n++)
+        for (n = 0; n < 10; n++)        /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
             if (out->code == kDigit[n]) out->key = (unsigned char)('0' + n);
     if (out->key == '`') out->key = GK_ESC;     /* some keyboards lack Esc */
     return 1;

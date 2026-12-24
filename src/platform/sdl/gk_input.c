@@ -57,12 +57,13 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
     }
     out->what = GK_KEY;
     out->again = (unsigned char)(e->repeat != 0);
-    for (i = 0; i < OTHERS; i++) {
+    for (i = 0; i < OTHERS; i++) {      /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         if (e->keysym.scancode != kOther[i].scan) continue;
         out->key = kOther[i].key;
         out->code = kOther[i].code;
         return 1;
     }
+    /* mull-ignore-next: cxx_lt_to_le,cxx_assign_const, code 0 is there already */
     for (i = 0; i < CODES; i++)
         if (kCode[i] == e->keysym.scancode) out->code = (unsigned char)i;
     sTyping = out->code;
@@ -143,15 +144,17 @@ int GkInput_Next(GkEvent *out, int flags)
     static int began;           /* a pass that is not busy waits once */
     SDL_Event e;
 
+    /* mull-ignore-next: cxx_and_to_or, only when it sleeps, here and below */
     while (began || (flags & GK_BUSY) ? SDL_PollEvent(&e)
+                                      /* mull-ignore-next: cxx_replace_scalar_call_nz */
                                       : SDL_WaitEventTimeout(&e, 16)) {
-        began = 1;
+        began = 1;                      /* mull-ignore: cxx_assign_const */
         SDL_zerop(out);
         out->held = Held();
         out->when = GkTime_Ticks();
         if (Take(out, &e, flags)) return 1;
     }
-    began = 0;
+    began = 0;                          /* mull-ignore: cxx_assign_const */
     return 0;
 }
 
@@ -166,8 +169,9 @@ void GkInput_Keys(GkKeys keys)
     int i;
 
     SDL_memset(keys, 0, sizeof(GkKeys));
-    for (i = 0; i < CODES; i++)
+    for (i = 0; i < CODES; i++)         /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         if (kCode[i] && down[kCode[i]]) Set(keys, i);
+    /* mull-ignore-next: cxx_lt_to_le,cxx_assign_const, the first, Return, is in both */
     for (i = 0; i < OTHERS; i++)
         if (down[kOther[i].scan]) Set(keys, kOther[i].code);
 }

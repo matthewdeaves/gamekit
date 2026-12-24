@@ -25,38 +25,73 @@ void GkFile_Open(const char *program, unsigned long creator)
     }
 }
 
-static const unsigned char *Pascal(const char *name)
+/* The name cut to GK_FILE_NAME letters, with something after it: at most the
+ * 31 that a disk takes. */
+static void Pascal(unsigned char *p, const char *name, const char *after)
 {
-    static unsigned char p[32];         /* no file's name is longer */
     short n;
 
-    for (n = 0; n < 31 && name[n]; n++) p[n + 1] = (unsigned char)name[n];
+    for (n = 0; n < GK_FILE_NAME && name[n]; n++) p[n + 1] = (unsigned char)name[n];
+    while (*after) p[++n] = (unsigned char)*after++;
     p[0] = (unsigned char)n;
-    return p;
 }
 
 long GkFile_Read(const char *name, void *bytes, long size)
 {
+    unsigned char file[32], fresh[32];
     short f;
     OSErr err;
 
-    if (HOpen(sVolume, sFolder, Pascal(name), fsRdPerm, &f) != noErr) return 0;
+    Pascal(file, name, "");
+    Pascal(fresh, name, ".new");
+    if (HOpen(sVolume, sFolder, file, fsRdPerm, &f) != noErr
+        && HOpen(sVolume, sFolder, fresh, fsRdPerm, &f) != noErr) return 0;
     err = FSRead(f, &size, (Ptr)bytes);
     FSClose(f);
     return err == noErr || err == eofErr ? size : 0;
 }
 
-int GkFile_Write(const char *name, const void *bytes, long size)
+/* All of an existing file; 0: the disk is full, or locked. */
+static int Fill(short volume, long folder, const unsigned char *file,
+                const void *bytes, long size)
 {
-    const unsigned char *file = Pascal(name);
     long n = size;
     short f;
     OSErr err;
 
-    HCreate(sVolume, sFolder, file, sCreator, 'pref');
-    if (HOpen(sVolume, sFolder, file, fsWrPerm, &f) != noErr) return 0;
+    if (HOpen(volume, folder, file, fsWrPerm, &f) != noErr) return 0;
     err = FSWrite(f, &n, (Ptr)bytes);
     if (err == noErr) err = SetEOF(f, size);
-    if (FSClose(f) != noErr) return 0;
-    return FlushVol(NULL, sVolume) == noErr && err == noErr;
+    if (FSClose(f) != noErr) err = ioErr;       /* mull-ignore: cxx_assign_const, any error will do */
+    return FlushVol(NULL, volume) == noErr && err == noErr;
+}
+
+/* Into a new file, which then takes the old one's place. If the Mac stops
+ * between the last two calls, the reader takes the new one. */
+int GkFile_Write(const char *name, const void *bytes, long size)
+{
+    unsigned char file[32], fresh[32];
+
+    Pascal(file, name, "");
+    Pascal(fresh, name, ".new");
+    HCreate(sVolume, sFolder, fresh, sCreator, 'pref');
+    if (!Fill(sVolume, sFolder, fresh, bytes, size)) {
+        HDelete(sVolume, sFolder, fresh);
+        return 0;
+    }
+    HDelete(sVolume, sFolder, file);
+    return HRename(sVolume, sFolder, fresh, file) == noErr
+        && FlushVol(NULL, sVolume) == noErr;
+}
+
+int GkFile_Text(const char *name, const char *text, long size, int make)
+{
+    unsigned char file[32];
+    short volume;
+    long folder;
+
+    HGetVol(NULL, &volume, &folder);
+    Pascal(file, name, "");
+    if (make) HCreate(volume, folder, file, 'ttxt', 'TEXT');
+    return Fill(volume, folder, file, text, size);
 }

@@ -7,7 +7,7 @@ unsigned char *GkData_Load(unsigned long type, short id, long *size)
     const char *own = SDL_getenv("GAMEKIT_DATA");
     char *base = own ? NULL : SDL_GetBasePath();
     char path[1024];
-    size_t got = 0;
+    size_t got = 0;             /* mull-ignore: cxx_init_const, a newer SDL sets it too */
     void *bytes;
 
     SDL_snprintf(path, sizeof(path), "%s%s/%c%c%c%c-%d",

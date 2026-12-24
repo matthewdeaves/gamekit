@@ -1,0 +1,51 @@
+/*
+ * gk_net.h -- A network inside one test program: up to 8 machines, each with
+ * its own session. It delays everything, loses and repeats what a datagram
+ * may, brings it out of order, and keeps the rest whole and in order: what
+ * PeerTalk promises. The same seed gives the same network. For tests only.
+ *
+ *   GkNet_Open(&net, 40, 20, 1);           40 ms, 20 % of the fast ones lost
+ *   GkNet_Link(&net, 0, 1, 1);
+ *   GkNet_Send(&net, 0, 1, type, bytes, len, fast);    from a session's send
+ *   for (net.now += 20; (p = GkNet_Next(&net)) != 0;)  each pass of the test
+ *       Session_Message(&session[p->to], p->from, p->type, p->bytes, p->len);
+ */
+#ifndef GK_NET_H
+#define GK_NET_H
+
+#define GK_NET_NODES 8
+#define GK_NET_MOST  4000               /* on their way at once */
+#define GK_NET_BYTES 1500               /* the longest message */
+
+typedef struct {
+    unsigned long due;
+    short from, to, type, len;
+    unsigned char bytes[GK_NET_BYTES];
+} GkPacket;
+
+typedef struct {
+    unsigned long now;                  /* the test's clock, in its own steps */
+    unsigned long delay;                /* these two may change at any time */
+    short loss;                         /* percent */
+    short waiting;
+    int overflow;                       /* one too long or too many: check it */
+    unsigned long dice;
+    unsigned char linked[GK_NET_NODES][GK_NET_NODES];
+    unsigned long last[GK_NET_NODES][GK_NET_NODES];     /* the latest reliable one */
+    GkPacket packet[GK_NET_MOST + 1];   /* in the order sent; one more: given out */
+} GkNet;
+
+/* No machine is linked yet. Make the GkNet static: it is large. */
+void GkNet_Open(GkNet *net, unsigned long delay, short loss, unsigned long seed);
+
+/* on 0: what is on its way between the two is lost. */
+void GkNet_Link(GkNet *net, short a, short b, int on);
+
+/* fast: it may be lost, come twice, or up to twice as late. */
+void GkNet_Send(GkNet *net, short from, short to, short type,
+                const void *bytes, short len, int fast);
+
+/* The next message that is due, or 0; good until the next call. */
+const GkPacket *GkNet_Next(GkNet *net);
+
+#endif

@@ -25,7 +25,7 @@ typedef unsigned int OSType, ResType;
 typedef void *UniversalProcPtr;
 typedef struct { UInt32 hi, lo; } UnsignedWide;
 enum { false, true };
-enum { noErr = 0, eofErr = -39, fnfErr = -43 };
+enum { noErr = 0, ioErr = -36, eofErr = -39, fnfErr = -43 };
 
 /* Memory Manager, low memory */
 Ptr  GetApplLimit(void);
@@ -62,6 +62,8 @@ OSErr FindFolder(short volume, OSType type, Boolean create, short *v, long *dir)
 OSErr HGetVol(void *name, short *volume, long *dir);
 OSErr HCreate(short volume, long dir, ConstStr255Param name, OSType creator, OSType type);
 OSErr HOpen(short volume, long dir, ConstStr255Param name, int permission, short *f);
+OSErr HDelete(short volume, long dir, ConstStr255Param name);
+OSErr HRename(short volume, long dir, ConstStr255Param from, ConstStr255Param to);
 OSErr FSRead(short f, long *n, void *p);
 OSErr FSWrite(short f, long *n, const void *p);
 OSErr SetEOF(short f, long size);
@@ -70,7 +72,14 @@ OSErr FlushVol(void *name, short volume);
 
 /* Events, windows, menus */
 typedef struct { short v, h; } Point;
-typedef struct Window *WindowPtr;
+typedef struct { short top, left, bottom, right; } Rect;
+typedef struct { Ptr baseAddr; short rowBytes; Rect bounds; } BitMap;
+typedef struct Region { unsigned char at[312][416]; } **RgnHandle;     /* of 2 x 2 pixels */
+typedef struct Window {
+    BitMap portBits;
+    Rect portRect;
+    RgnHandle visRgn, contRgn;
+} *WindowPtr, *WindowPeek, *WindowRef;
 typedef struct Menu *MenuHandle;
 typedef unsigned int KeyMap[4];
 typedef struct {
@@ -107,7 +116,7 @@ short OpenDeskAcc(ConstStr255Param name);
 /* Starting up */
 #define gestaltProcessorType 'proc'
 #define gestalt68000 1
-extern struct { void *thePort; } qd;
+extern struct { void *thePort; BitMap screenBits; } qd;
 void MoreMasters(void);
 void InitGraf(void *port);
 void InitFonts(void);
@@ -124,6 +133,122 @@ void DrawMenuBar(void);
 void CheckItem(MenuHandle m, short item, Boolean on);
 StringHandle GetString(short id);
 void ExitToShell(void);
+
+/* Regions, windows, the pointer */
+RgnHandle NewRgn(void);
+void DisposeRgn(RgnHandle r);
+void CopyRgn(RgnHandle from, RgnHandle to);
+void RectRgn(RgnHandle r, const Rect *b);
+void SetRectRgn(RgnHandle r, short left, short top, short right, short bottom);
+void OffsetRgn(RgnHandle r, short h, short v);
+void SectRgn(RgnHandle a, RgnHandle b, RgnHandle to);
+void UnionRgn(RgnHandle a, RgnHandle b, RgnHandle to);
+void DiffRgn(RgnHandle a, RgnHandle b, RgnHandle to);
+Boolean EqualRgn(RgnHandle a, RgnHandle b);
+void PaintRgn(RgnHandle r);
+RgnHandle LMGetGrayRgn(void);
+short LMGetMBarHeight(void);
+void LMSetMBarHeight(short h);
+short GetMBarHeight(void);
+void SetRect(Rect *r, short left, short top, short right, short bottom);
+void OffsetRect(Rect *r, short h, short v);
+WindowPtr NewWindow(void *room, const Rect *r, ConstStr255Param title, Boolean seen,
+                    short kind, WindowPtr behind, Boolean box, long refCon);
+WindowPtr NewCWindow(void *room, const Rect *r, ConstStr255Param title, Boolean seen,
+                     short kind, WindowPtr behind, Boolean box, long refCon);
+void ShowWindow(WindowPtr w);
+void DisposeWindow(WindowPtr w);
+void CalcVisBehind(WindowPeek w, RgnHandle r);
+void PaintBehind(WindowPeek w, RgnHandle r);
+void GlobalToLocal(Point *p);
+void LocalToGlobal(Point *p);
+void GetMouse(Point *p);
+void ShowCursor(void);
+void HideCursor(void);
+void ShieldCursor(const Rect *r, Point offset);
+
+/* Colours */
+enum { blackColor = 33, whiteColor = 30, srcCopy = 0, pmTolerant = 2, pmExplicit = 8 };
+#define gestaltQuickdrawVersion 'qd  '
+#define gestalt8BitQD 0x100
+#define gestalt32BitQD 0x200
+typedef signed char SInt8;
+typedef struct { unsigned short red, green, blue; } RGBColor;
+typedef struct { short value; RGBColor rgb; } ColorSpec;
+typedef struct { long ctSeed; short ctFlags, ctSize; ColorSpec ctTable[256]; } ColorTable, **CTabHandle;
+typedef struct {                /* begins like a BitMap */
+    Ptr baseAddr;
+    short rowBytes;
+    Rect bounds;
+    short pixelSize;
+    CTabHandle pmTable;
+} PixMap, **PixMapHandle;
+typedef struct { Rect gdRect; PixMapHandle gdPMap; } GDevice, **GDHandle;
+typedef struct World *GWorldPtr;
+typedef struct Palette **PaletteHandle;
+GDHandle GetMainDevice(void);
+long GetCTSeed(void);
+Handle NewHandleClear(long size);
+void DisposeHandle(Handle h);
+Ptr NewPtrClear(long size);
+void DisposePtr(Ptr p);
+SInt8 HGetState(Handle h);
+void HSetState(Handle h, SInt8 state);
+OSErr NewGWorld(GWorldPtr *w, short depth, const Rect *r, CTabHandle t, GDHandle d, long flags);
+void DisposeGWorld(GWorldPtr w);
+PixMapHandle GetGWorldPixMap(GWorldPtr w);
+Boolean LockPixels(PixMapHandle pm);
+Ptr GetPixBaseAddr(PixMapHandle pm);
+PaletteHandle NewPalette(short n, CTabHandle t, short usage, short tolerance);
+void DisposePalette(PaletteHandle p);
+void SetPalette(WindowPtr w, PaletteHandle p, Boolean updates);
+void ActivatePalette(WindowPtr w);
+void ForeColor(long c);
+void BackColor(long c);
+void CopyBits(const BitMap *from, const BitMap *to, const Rect *f, const Rect *t, short mode, RgnHandle mask);
+
+/* The monitor, the Control Strip */
+#define FALSE 0
+#define TRUE 1
+#define gestaltDisplayMgrVers 'dplv'
+#define gestaltControlStripAttr 'sdev'
+enum { gestaltControlStripExists = 0, kNoSwitchConfirmBit = 0 };
+typedef int DisplayIDType;
+typedef unsigned long DMListIndexType;
+typedef struct Modes *DMListType;
+typedef struct { unsigned short csMode; unsigned long csData; } VDSwitchInfoRec, *VDSwitchInfoPtr;
+typedef struct { long csHorizontalPixels, csVerticalLines; } VDResolutionInfoRec;
+typedef struct { long vpPixelSize; } VPBlock;
+typedef struct { VDSwitchInfoRec *depthSwitchInfo; VPBlock *depthVPBlock; } DMDepthInfoRec;
+typedef struct { unsigned long depthBlockCount; DMDepthInfoRec *depthVPBlock; } DMDepthInfoBlockRec;
+typedef struct {
+    VDResolutionInfoRec *displayModeResolutionInfo;
+    DMDepthInfoBlockRec *displayModeDepthBlockInfo;
+} DMDisplayModeListEntryRec, *DMDisplayModeListEntryPtr;
+typedef void (*DMDisplayModeListIteratorUPP)(void *user, DMListIndexType i, DMDisplayModeListEntryPtr mode);
+DMDisplayModeListIteratorUPP NewDMDisplayModeListIteratorUPP(DMDisplayModeListIteratorUPP each);
+void DisposeDMDisplayModeListIteratorUPP(DMDisplayModeListIteratorUPP each);
+OSErr DMGetDisplayIDByGDevice(GDHandle d, DisplayIDType *id, Boolean fail);
+OSErr DMNewDisplayModeList(DisplayIDType id, unsigned long flags, unsigned long reserved,
+                           DMListIndexType *n, DMListType *list);
+OSErr DMGetIndexedDisplayModeFromList(DMListType list, DMListIndexType i, unsigned long flags,
+                                      DMDisplayModeListIteratorUPP each, void *user);
+OSErr DMDisposeList(DMListType list);
+OSErr DMCheckDisplayMode(GDHandle d, unsigned long data, unsigned long mode,
+                         unsigned long *flags, unsigned long reserved, Boolean *ok);
+OSErr DMGetDisplayMode(GDHandle d, VDSwitchInfoPtr mode);
+OSErr DMSetDisplayMode(GDHandle d, unsigned long data, unsigned long *depth,
+                       unsigned long mode, Handle state);
+Boolean SBIsControlStripVisible(void);
+void SBShowHideControlStrip(Boolean show);
+
+/* Calls looked up in a library, on a PowerPC */
+typedef int CFragConnectionID, CFragSymbolClass;
+typedef const unsigned char *ConstStr63Param;
+enum { kPowerPCCFragArch = 'pwpc', kReferenceCFrag = 1 };
+OSErr GetSharedLibrary(ConstStr63Param name, OSType arch, int flags, CFragConnectionID *id,
+                       Ptr *entry, Str255 why);
+OSErr FindSymbol(CFragConnectionID id, ConstStr255Param name, Ptr *at, CFragSymbolClass *kind);
 
 /* Sound */
 typedef struct SndChannel *SndChannelPtr;

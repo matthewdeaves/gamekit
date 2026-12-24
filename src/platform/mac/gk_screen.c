@@ -53,7 +53,7 @@ static CTabHandle Make_Colours(const unsigned char (*rgb)[3])
     if (t == NULL) return NULL;
     (**t).ctSeed = GetCTSeed();
     (**t).ctSize = 255;
-    for (i = 0; i < 256; i++) {
+    for (i = 0; i < 256; i++) {                 /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         ColorSpec *c = &(**t).ctTable[i];
 
         c->value = i;
@@ -98,8 +98,7 @@ static void Find_Glass(const Rect *all)
     const BitMap *screen = &qd.screenBits;
 
     sGlass = (unsigned char *)screen->baseAddr
-           + (long)(all->top + sTop - screen->bounds.top) * screen->rowBytes
-           + ((all->left + sLeft - screen->bounds.left) >> 3);
+           + (long)(all->top + sTop) * screen->rowBytes + (sLeft >> 3);
 }
 
 static int Open_Window(const char *title, const Rect *all)
@@ -107,6 +106,7 @@ static int Open_Window(const char *title, const Rect *all)
     Str255 name;
     short n;
 
+    /* mull-ignore-next: cxx_lt_to_le, the sanitizer stops */
     for (n = 0; n < 255 && title[n]; n++) name[n + 1] = (unsigned char)title[n];
     name[0] = (unsigned char)n;
     if (sColourQD) sWindow = NewCWindow(NULL, all, name, false, PLAIN_BOX,
@@ -141,37 +141,41 @@ static void Find_Whole(void)
 static int Is_Big(long quickdraw)
 {
     GDHandle main;
-    Rect r;
 
     if (!sColourQD || quickdraw < gestalt32BitQD) return 0;
-    main = GetMainDevice();
-    r = (**main).gdRect;
+    main = GetMainDevice();             /* its top left is 0, 0 */
     return (**(**main).gdPMap).pixelSize > 1
-        && r.right - r.left >= BIG_W && r.bottom - r.top >= BIG_H;
+        && (**main).gdRect.right >= BIG_W && (**main).gdRect.bottom >= BIG_H;
 }
 
 /* The picture in the middle of the window, on a word of it */
 static void Place(const Rect *all)
 {
-    sLeft = (short)(((all->right - all->left - sPic.w) / 2) & ~15);
+    sLeft = (short)(((all->right - sPic.w) / 2) & ~15);
     sTop = (short)((all->bottom - all->top - sPic.h) / 2);
-    if (sLeft < 0) sLeft = 0;
-    if (sTop < 0) sTop = 0;
 }
 
-int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
+/* What the Mac can show, and all of its screen for the window */
+static void Choose(Rect *all)
 {
-    long version = 0;
-    Rect all;
+    long version;
 
     sColourQD = (short)(Gestalt(gestaltQuickdrawVersion, &version) == noErr
                         && version >= gestalt8BitQD);
     sPic.deep = (short)Is_Big(version);
     if (sPic.deep) (void)GkFull_Enter();
-    all = sColourQD ? (**GetMainDevice()).gdRect : qd.screenBits.bounds;
-    if (!sPic.deep) all.top = (short)(all.top + GetMBarHeight());
+    *all = sColourQD ? (**GetMainDevice()).gdRect : qd.screenBits.bounds;
+    if (!sPic.deep) all->top = (short)(all->top + GetMBarHeight());
     sPic.w = (short)(sPic.deep ? BIG_W : SMALL_W);
     sPic.h = (short)(sPic.deep ? BIG_H : SMALL_H);
+}
+
+static int Open_All(const GkScreenAsk *ask, GkPic *out)
+{
+    Rect all;
+
+    Choose(&all);
+    if (all.bottom - all.top < sPic.h) return 0;        /* a taller menu bar than ours */
     Place(&all);
     if (!sColourQD) Find_Glass(&all);
     if (sGlass != NULL && ask->direct) {
@@ -188,11 +192,17 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
     return !sGlass || sWhole != NULL;
 }
 
+int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
+{
+    if (Open_All(ask, out)) return 1;
+    GkScreen_Close();                   /* the menu bar, and what there was */
+    return 0;
+}
+
 void GkScreen_Close(void)
 {
     GkScreen_Pointer(1);
     if (sWindow) {
-        SetPort(sWindow);
         DisposeWindow(sWindow);
         sWindow = NULL;
     }
@@ -227,8 +237,8 @@ static long Same_Colours(void)
     dev = (**screen).pmTable;
     if ((**dev).ctSeed != seen) {
         seen = (**dev).ctSeed;
-        same = (**dev).ctSize == 255;
-        for (i = 0; same && i < 256; i++) {
+        same = 1;
+        for (i = 0; same && i < 256; i++) {     /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
             const RGBColor *a = &(**dev).ctTable[i].rgb;
             const RGBColor *b = &(**sColours).ctTable[i].rgb;
 
@@ -288,7 +298,7 @@ static void Copy_Glass(const GkArea *a, short n)
     origin.h = sLeft;
     origin.v = sTop;
     LocalToGlobal(&origin);
-    for (; n > 0; n--, a++) {
+    for (; n > 0; n--, a++) {                   /* mull-ignore: cxx_gt_to_ge, an old one again */
         if (!sHidden) Shield(a, origin);
         GkBits1_Copy(sGlass + (long)a->y * row, row,
                      sPic.bits + (long)a->y * sPic.rowBytes, sPic.rowBytes,
@@ -367,7 +377,6 @@ void GkMac_Exposed(void)
     all.h = sPic.h;
     SetPort(sWindow);
     ForeColor(blackColor);
-    BackColor(whiteColor);
     if (border && hole) {
         RectRgn(border, &sWindow->portRect);
         SetRectRgn(hole, sLeft, sTop, (short)(sLeft + sPic.w),

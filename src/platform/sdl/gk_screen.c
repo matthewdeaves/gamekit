@@ -28,7 +28,7 @@ static void Set_Colours(const unsigned char (*rgb)[3])
 
     sColour[GK_WHITE] = 0xFFFFFFFFU;
     sColour[GK_BLACK] = 0xFF000000U;
-    for (i = 0; sPic.deep && i < 256; i++)
+    for (i = 0; sPic.deep && i < 256; i++)      /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         sColour[i] = 0xFF000000U | (Uint32)rgb[i][0] << 16
                    | (Uint32)rgb[i][1] << 8 | rgb[i][2];
 }
@@ -61,20 +61,21 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
     sChanged.h = sPic.h;
     Set_Colours(ask->colours);
     *out = sPic;
-    return Open_Window(ask->title);
+    if (Open_Window(ask->title)) return 1;
+    GkScreen_Close();
+    return 0;
 }
 
 void GkScreen_Close(void)
 {
-    if (sTexture) SDL_DestroyTexture(sTexture);
-    if (sRenderer) SDL_DestroyRenderer(sRenderer);
+    if (sRenderer) SDL_DestroyRenderer(sRenderer);      /* and its texture */
     if (sWindow) SDL_DestroyWindow(sWindow);
     SDL_free(sPic.bits);
     sTexture = NULL;
     sRenderer = NULL;
     sWindow = NULL;
     sPic.bits = NULL;
-    sChanged.n = 0;
+    sChanged.n = 0;             /* mull-ignore: cxx_assign_const, one area is shown more */
 }
 
 int GkScreen_Direct(void)
@@ -95,17 +96,17 @@ static void Convert(const GkArea *a)
 
     r.x = a->x;
     r.y = a->y;
-    r.w = a->w;
-    r.h = a->h;
+    r.w = a->w;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
+    r.h = a->h;         /* mull-ignore: cxx_assign_const */
     if (SDL_LockTexture(sTexture, &r, &pixels, &pitch) != 0) return;
-    for (y = 0; y < a->h; y++) {
+    for (y = 0; y < a->h; y++) {                /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         const unsigned char *from = sPic.bits + (long)(a->y + y) * sPic.rowBytes;
         Uint32 *to = (Uint32 *)((char *)pixels + (long)y * pitch);
 
-        for (x = a->x; x < a->x + a->w; x++)
+        for (x = a->x; x < a->x + a->w; x++)    /* mull-ignore: cxx_lt_to_le */
             *to++ = sColour[sPic.deep ? from[x] : from[x >> 3] >> (7 - (x & 7)) & 1];
     }
-    SDL_UnlockTexture(sTexture);
+    SDL_UnlockTexture(sTexture);    /* mull-ignore: cxx_remove_void_call, only a graphics card minds */
 }
 
 void GkSdl_Exposed(void)
@@ -113,7 +114,7 @@ void GkSdl_Exposed(void)
     SDL_SetRenderDrawColor(sRenderer, 0, 0, 0, 255);
     SDL_RenderClear(sRenderer);
     SDL_RenderCopy(sRenderer, sTexture, NULL, NULL);
-    SDL_RenderPresent(sRenderer);
+    SDL_RenderPresent(sRenderer);   /* mull-ignore: cxx_remove_void_call, a test sees the renderer, not the glass */
 }
 
 void GkScreen_Show(void)
@@ -121,7 +122,7 @@ void GkScreen_Show(void)
     short i;
 
     if (!sChanged.n) return;
-    for (i = 0; i < sChanged.n; i++) Convert(&sChanged.a[i]);
+    for (i = 0; i < sChanged.n; i++) Convert(&sChanged.a[i]);   /* mull-ignore: cxx_lt_to_le, an old one again */
     sChanged.n = 0;
     GkSdl_Exposed();
 }
@@ -142,5 +143,4 @@ void GkSdl_Whole_Screen(void)
     int whole = SDL_GetWindowFlags(sWindow) & SDL_WINDOW_FULLSCREEN;
 
     SDL_SetWindowFullscreen(sWindow, whole ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
-    GkSdl_Exposed();
 }

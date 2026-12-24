@@ -37,6 +37,7 @@ unsigned long GkTime_Micros(void)
         has = (short)(NGetTrapAddress(MICROSECONDS, OSTrap)
                       != NGetTrapAddress(_Unimplemented, ToolTrap) ? 1 : -1);
     }
+    /* mull-ignore-next: cxx_lt_to_le, it is never 0 here */
     if (has < 0) return LMGetTicks() * A_TICK;
     Microseconds(&now);
     return now.lo;

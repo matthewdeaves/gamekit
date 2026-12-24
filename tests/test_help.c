@@ -1,0 +1,190 @@
+/* test_help.c -- The help for other programs' tests: what the pretended network
+ * promises, and what the look at a picture finds. */
+#include <stdio.h>
+#include <string.h>
+#include "check.h"
+#include "gk_look.h"
+#include "gk_net.h"
+
+static GkNet sNet;
+
+static void Send(int from, int to, int number, int fast)
+{
+    unsigned char b[3];
+
+    b[0] = (unsigned char)(number >> 8);
+    b[1] = (unsigned char)number;
+    b[2] = 9;
+    GkNet_Send(&sNet, (short)from, (short)to, 5, b, 3, fast);
+}
+
+static int Number(const GkPacket *p) { return p ? p->bytes[0] << 8 | p->bytes[1] : -1; }
+
+static void Delayed(void)
+{
+    const GkPacket *p;
+
+    GkNet_Open(&sNet, 40, 0, 1);
+    Send(0, 1, 1, 0);                   /* not linked */
+    CHECK(sNet.waiting == 0);
+    GkNet_Link(&sNet, 0, 1, 1);
+    GkNet_Link(&sNet, 1, 2, 1);
+    Send(0, 1, 1, 0);
+    Send(1, 0, 2, 0);
+    Send(2, 0, 3, 0);
+    CHECK(sNet.waiting == 2);
+    sNet.now = 39;
+    CHECK(!GkNet_Next(&sNet));
+    sNet.now = 40;
+    p = GkNet_Next(&sNet);
+    CHECK(p && p->from == 0 && p->to == 1 && p->type == 5 && p->len == 3);
+    CHECK(Number(p) == 1 && p->bytes[2] == 9);
+    CHECK(Number(GkNet_Next(&sNet)) == 2 && !GkNet_Next(&sNet));
+    Send(0, 1, 4, 0);
+    Send(2, 1, 5, 0);
+    Send(1, 0, 6, 0);
+    GkNet_Link(&sNet, 1, 0, 0);         /* what was under way goes too */
+    sNet.now += 40;
+    CHECK(Number(GkNet_Next(&sNet)) == 5 && !GkNet_Next(&sNet));
+}
+
+/* Also when the way becomes shorter in between */
+static void In_Order(void)
+{
+    int i;
+
+    GkNet_Open(&sNet, 100, 50, 1);
+    GkNet_Link(&sNet, 0, 1, 1);
+    for (i = 0; i < 200; i++) {
+        sNet.delay = (unsigned long)Roll(100);
+        sNet.now += (unsigned long)Roll(10);
+        Send(0, 1, i, 0);
+    }
+    sNet.now += 200;
+    for (i = 0; i < 200; i++) CHECK(Number(GkNet_Next(&sNet)) == i);
+    CHECK(!GkNet_Next(&sNet));
+}
+
+/* How 1,000 fast ones arrive: of each number how many, and how many too late */
+static void Fast(short loss, int *none, int *twice, int *late)
+{
+    static unsigned char came[1000];
+    unsigned long began;
+    int i, n, before = -1;
+
+    *none = *twice = *late = 0;
+    memset(came, 0, sizeof(came));
+    GkNet_Open(&sNet, 40, loss, 7);
+    GkNet_Link(&sNet, 0, 1, 1);
+    for (i = 0; i < 1000; i++) {
+        Send(0, 1, i, 1);
+        sNet.now += 10;
+    }
+    began = sNet.now;
+    for (sNet.now = 0; sNet.now < began + 200; sNet.now++)
+        while ((n = Number(GkNet_Next(&sNet))) >= 0) {
+            CHECK(n < 1000 && sNet.now >= n * 10UL + 40);
+            CHECK(sNet.now <= n * 10UL + (came[n] ? 120 : 80));
+            came[n]++;
+            *late += n < before;
+            before = n;
+        }
+    for (i = 0; i < 1000; i++) {
+        *none += came[i] == 0;
+        *twice += came[i] == 2;
+        CHECK(came[i] <= 2);
+    }
+}
+
+static void Lost_And_Found(void)
+{
+    int none, twice, late;
+
+    Fast(0, &none, &twice, &late);
+    CHECK(none == 0 && twice == 0 && late > 100);
+    Fast(20, &none, &twice, &late);
+    CHECK(none > 150 && none < 250 && twice > 110 && twice < 210);
+    Fast(100, &none, &twice, &late);
+    CHECK(none == 1000);
+}
+
+static void Too_Much(void)
+{
+    static unsigned char much[GK_NET_BYTES + 1];
+    int i;
+
+    GkNet_Open(&sNet, 1, 0, 1);
+    GkNet_Link(&sNet, 0, 1, 1);
+    GkNet_Send(&sNet, 0, 1, 5, much, GK_NET_BYTES, 0);
+    CHECK(!sNet.overflow);
+    GkNet_Send(&sNet, 0, 1, 5, much, GK_NET_BYTES + 1, 0);
+    CHECK(sNet.overflow && sNet.waiting == 1);
+    sNet.overflow = 0;
+    for (i = 1; i < GK_NET_MOST; i++) Send(0, 1, i, 0);
+    CHECK(!sNet.overflow);
+    Send(0, 1, i, 0);
+    CHECK(sNet.overflow && sNet.waiting == GK_NET_MOST);
+}
+
+/* ---- Pictures ---- */
+
+static void Differences(int deep)
+{
+    static unsigned char bits[2][16 * 9];
+    static const GkArea kPart = { 3, 2, 4, 5 };
+    GkPic a = { 0, 16, 16, 9, 0 }, b;
+    int x = -1, y = -1;
+
+    memset(bits, 0, sizeof(bits));
+    a.deep = (short)deep;
+    b = a;
+    a.bits = bits[0];
+    b.bits = bits[1];
+    GkPic_Fill(&a, 3, 2, 4, 5, GK_BLACK);
+    CHECK(GkLook_Dot(&a, 3, 2) == GK_BLACK && GkLook_Dot(&a, 2, 2) == GK_WHITE);
+    CHECK(GkLook_Dot(&a, 6, 6) == GK_BLACK && GkLook_Dot(&a, 7, 6) == GK_WHITE);
+    CHECK(GkLook_Differ(&a, &b, NULL, &x, &y) == 20 && x == 3 && y == 2);
+    GkPic_Fill(&b, 0, 0, 16, 9, GK_BLACK);
+    CHECK(GkLook_Differ(&a, &b, &kPart, &x, &y) == 0);
+    CHECK(GkLook_Differ(&a, &b, NULL, &x, &y) == 16 * 9 - 20 && x == 0 && y == 0);
+}
+
+static int Saved(const GkPic *p, const unsigned char (*rgb)[3], const char *want, size_t n)
+{
+    char got[40];
+    FILE *f;
+    size_t size;
+
+    CHECK(GkLook_Save(p, rgb, "look.ppm"));
+    f = fopen("look.ppm", "rb");
+    if (!f) return 0;
+    size = fread(got, 1, sizeof(got), f);
+    fclose(f);
+    remove("look.ppm");
+    return size == n && !memcmp(got, want, n);
+}
+
+static void Files(void)
+{
+    static const unsigned char kRgb[3][3] = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } };
+    unsigned char two[2] = { 0x40, 0 }, deep[2] = { 2, 1 };
+    GkPic p = { 0, 2, 2, 1, 0 };
+
+    p.bits = two;
+    CHECK(Saved(&p, NULL, "P6 2 1 255\n\xFF\xFF\xFF\0\0\0", 17));
+    p.deep = 1;
+    p.bits = deep;
+    CHECK(Saved(&p, kRgb, "P6 2 1 255\n\7\10\11\4\5\6", 17));
+    CHECK(!GkLook_Save(&p, kRgb, "no such folder/look.ppm"));
+}
+
+TESTS(Help)
+{
+    Delayed();
+    In_Order();
+    Lost_And_Found();
+    Too_Much();
+    Differences(0);
+    Differences(1);
+    Files();
+}

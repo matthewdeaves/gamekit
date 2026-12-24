@@ -66,7 +66,7 @@ int GkApp_Speed(void)
 #if defined(__powerpc__) || defined(__ppc__)
     return GK_FAST;
 #else
-    long cpu = 0;
+    long cpu;
 
     if (Gestalt(gestaltProcessorType, &cpu) != noErr) return GK_68000;
     return cpu > gestalt68000 ? GK_68K : GK_68000;

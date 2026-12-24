@@ -43,6 +43,7 @@ target_compile_options(gk_core PRIVATE -pedantic)
 
 # The same calls on a classic Mac and over SDL2
 file(GLOB GK_FILES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/*.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/${GK_PLATFORM}/*.c)
 if(GK_PLATFORM STREQUAL "mac")
     gk_layer(gk_platform FROM ${GK_FILES} ON gk_core SEES
@@ -53,6 +54,14 @@ elseif(GAMEKIT_SDL)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
     gk_layer(gk_platform FROM ${GK_FILES} ON gk_core PkgConfig::SDL2 SEES
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
+endif()
+
+# Help for a game's tests: a pretended network, a look at pictures. Not there in
+# a build for a Mac, and nothing but a test or a tool links it.
+if(GK_PLATFORM STREQUAL "sdl")
+    file(GLOB GK_HELP CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/help/*.c)
+    gk_layer(gk_help FROM ${GK_HELP} SEES ${CMAKE_CURRENT_SOURCE_DIR}/tests/help ON gk_core)
+    set_target_properties(gk_help PROPERTIES EXCLUDE_FROM_ALL ON)
 endif()
 
 if(GK_OWN)

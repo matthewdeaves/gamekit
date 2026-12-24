@@ -1,7 +1,7 @@
 # The tests on a PC.   ctest --output-on-failure
 option(SANITIZE "The address and undefined sanitizers" OFF)
 if(SANITIZE)
-    foreach(layer gk_core gk_platform)
+    foreach(layer gk_core gk_platform gk_help)
         if(TARGET ${layer})
             target_compile_options(${layer} PUBLIC -g -fsanitize=address,undefined
                 -fno-sanitize-recover=undefined)
@@ -31,6 +31,8 @@ endfunction()
 foreach(name bits1 pic font wire name dirty voice)
     gk_test(${name})
 endforeach()
+gk_test(help ON gk_help)
+gk_test(report FROM src/platform/gk_report.c SEES src/platform)
 
 # The Mac's own files over a pretended Toolbox (tests/fake_mac)
 #   gk_mac_test(NAME files of src/platform/mac...)
@@ -51,23 +53,25 @@ gk_mac_test(mac_input FROM gk_input.c)
 gk_mac_test(mac_file FROM gk_file.c)
 gk_mac_test(mac_sound FROM gk_sound.c gk_data.c)
 gk_mac_test(old_mac_sound SOURCE mac_sound FROM gk_sound.c gk_data.c WITH OLD_MAC)
+gk_mac_test(mac_screen FROM gk_screen.c gk_full.c WITH __ppc__)
+gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c WITH OLD_MAC)
 # the sanitizer would else put locals on a stack of its own
 set_tests_properties(mac_time old_mac_time PROPERTIES
     ENVIRONMENT ASAN_OPTIONS=detect_stack_use_after_return=0)
 
 # The SDL platform, with either picture
 if(TARGET gk_platform)
+    # the test has functions of its own in the place of SDL's
+    gk_test(sdl_sound FROM src/platform/sdl/gk_sound.c ON PkgConfig::SDL2 SEES src/platform)
     foreach(screen big se)
         set(dir ${CMAKE_CURRENT_BINARY_DIR}/sdl_${screen})
         file(MAKE_DIRECTORY ${dir})
-        set(env SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=disk
-            SDL_DISKAUDIOFILE=${dir}/sound.raw GAMEKIT_DATA=${dir} GAMEKIT_SAVES=${dir}
-            USER=Tester ASAN_OPTIONS=detect_leaks=0)
-        if(screen STREQUAL "se")
-            list(APPEND env GAMEKIT_SCREEN=se)
-        endif()
+        set(env SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy
+            GAMEKIT_DATA=${dir} GAMEKIT_SAVES=${dir}
+            USER=Tester)
+        list(APPEND env GAMEKIT_SCREEN=${screen})       # "big" is no name it knows
         # two programs: Mull takes one that it has seen as done
-        gk_test(sdl_${screen} SOURCE sdl ON gk_platform)
+        gk_test(sdl_${screen} SOURCE sdl ON gk_platform gk_help)
         set_tests_properties(sdl_${screen} PROPERTIES ENVIRONMENT "${env}")
     endforeach()
 endif()

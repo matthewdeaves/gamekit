@@ -66,6 +66,7 @@ static DisposeProc pDispose;
 #define Indexed     (*pIndexed)
 #define DisposeList (*pDispose)
 
+/* A name begins with its length, in octal: only some compilers know "\p". */
 static Ptr Find(CFragConnectionID lib, ConstStr255Param name)
 {
     Ptr p = NULL;
@@ -87,13 +88,13 @@ static int HaveCalls(void)
 {
     CFragConnectionID lib;
 
-    if (!Library((ConstStr63Param)"\pDisplayLib", &lib)) return FALSE;
-    pGetMode = (GetModeProc)Find(lib, (ConstStr255Param)"\pDMGetDisplayMode");
+    if (!Library((ConstStr63Param)"\012DisplayLib", &lib)) return FALSE;
+    pGetMode = (GetModeProc)Find(lib, (ConstStr255Param)"\020DMGetDisplayMode");
     pNewList = (NewListProc)Find(lib,
-                                 (ConstStr255Param)"\pDMNewDisplayModeList");
+                                 (ConstStr255Param)"\024DMNewDisplayModeList");
     pIndexed = (IndexedProc)Find(lib,
-                   (ConstStr255Param)"\pDMGetIndexedDisplayModeFromList");
-    pDispose = (DisposeProc)Find(lib, (ConstStr255Param)"\pDMDisposeList");
+                   (ConstStr255Param)"\037DMGetIndexedDisplayModeFromList");
+    pDispose = (DisposeProc)Find(lib, (ConstStr255Param)"\015DMDisposeList");
     return pGetMode != NULL && pNewList != NULL && pIndexed != NULL
            && pDispose != NULL;
 }
@@ -111,11 +112,11 @@ static int HaveStrip(void)
 {
     CFragConnectionID lib;
 
-    if (!Library((ConstStr63Param)"\pControlStripLib", &lib)) return FALSE;
+    if (!Library((ConstStr63Param)"\017ControlStripLib", &lib)) return FALSE;
     pStripVisible = (StripVisibleProc)Find(lib,
-                        (ConstStr255Param)"\pSBIsControlStripVisible");
+                        (ConstStr255Param)"\027SBIsControlStripVisible");
     pStripShow = (StripShowProc)Find(lib,
-                        (ConstStr255Param)"\pSBShowHideControlStrip");
+                        (ConstStr255Param)"\026SBShowHideControlStrip");
     return pStripVisible != NULL && pStripShow != NULL;
 }
 
@@ -136,8 +137,8 @@ static int HaveStrip(void)
 
 static int Safe(GDHandle device, const VDSwitchInfoRec *info)
 {
-    unsigned long flags = 0;
-    Boolean ok = FALSE;
+    unsigned long flags;
+    Boolean ok;
 
     if (DMCheckDisplayMode(device, info->csData, info->csMode, &flags, 0L,
                            &ok) != noErr) return FALSE;
@@ -157,6 +158,7 @@ static pascal void Consider(void *userData, DMListIndexType index,
         || mode->displayModeResolutionInfo == NULL
         || mode->displayModeResolutionInfo->csHorizontalPixels != WANT_W
         || mode->displayModeResolutionInfo->csVerticalLines != WANT_H) return;
+    /* mull-ignore-next: cxx_lt_to_le, the sanitizer stops */
     for (i = 0; i < depths->depthBlockCount && !s->found; i++) {
         const DMDepthInfoRec *d = &depths->depthVPBlock[i];
 
@@ -171,7 +173,7 @@ static void Search_Run(Search *s)
 {
     DMDisplayModeListIteratorUPP each;
     DisplayIDType id;
-    DMListIndexType count = 0, i;
+    DMListIndexType count, i;
     DMListType list;
 
     if (DMGetDisplayIDByGDevice(s->device, &id, FALSE) != noErr
@@ -196,13 +198,13 @@ static OSErr Switch(GDHandle device, VDSwitchInfoRec *to)
 static int SetResolution(void)
 {
     Search s;
-    long version = 0;
+    long version;
     const Rect *now;
 
     s.device = GetMainDevice();
     s.found = FALSE;
     now = &(**s.device).gdRect;
-    if (now->right - now->left <= WANT_W && now->bottom - now->top <= WANT_H)
+    if (now->right <= WANT_W && now->bottom <= WANT_H)
         return GK_FULL_SMALL;
     if (Gestalt(gestaltDisplayMgrVers, &version) != noErr
         || version < 0x00020000L || !HaveCalls()) return GK_FULL_NONE;
@@ -218,7 +220,7 @@ static int SetResolution(void)
 
 static void ShowControlStrip(int show)
 {
-    long attr = 0;
+    long attr;
 
     if (show) {
         if (sStripAway) StripShow(TRUE);
@@ -274,7 +276,11 @@ int GkFull_Enter(void)
 
     old = NewRgn();
     strip = NewRgn();
-    if (old == NULL || strip == NULL) return size;     /* the bar just stays */
+    if (old == NULL || strip == NULL) {                 /* the bar just stays */
+        if (old != NULL) DisposeRgn(old);
+        if (strip != NULL) DisposeRgn(strip);
+        return size;
+    }
     CopyRgn(LMGetGrayRgn(), old);
     RectRgn(strip, &(**GetMainDevice()).gdRect);
     DiffRgn(strip, old, strip);

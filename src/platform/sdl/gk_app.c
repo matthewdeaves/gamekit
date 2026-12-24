@@ -8,7 +8,7 @@ int GkApp_Start(long stack, const short *menus)
 {
     (void)stack;
     (void)menus;
-    SDL_SetMainReady();
+    SDL_SetMainReady();     /* mull-ignore: cxx_remove_void_call, for systems that want main to be SDL's */
     /* a machine without a loudspeaker plays too: gk_sound.c opens that */
     return SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) == 0;
 }

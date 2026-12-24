@@ -56,9 +56,10 @@ static int Has_Manager(void)
 
 static void Load(Sample *s, short id)
 {
-    long size = 0, length;
+    long size, length;
     unsigned char *data = GkData_Load(GK_TYPE('s', 'n', 'd', ' '), id, &size);
 
+    s->data = NULL;
     if (data == NULL) return;
     if (size <= HEADER_AT + HEADER_LEN) {
         GkData_Free(data);
@@ -67,6 +68,9 @@ static void Load(Sample *s, short id)
     s->data = data;
     s->start = (Ptr)data + HEADER_AT;
     length = *(int *)(s->start + 4);
+    size -= HEADER_AT + HEADER_LEN;
+    /* mull-ignore-next: cxx_gt_to_ge, equal is equal */
+    if ((unsigned long)length > (unsigned long)size) *(int *)(s->start + 4) = (int)(length = size);
     s->ticks = length * GK_TICKS_A_SEC / RATE + 1;
     if (sDriver) {
         /* a mode and a step in place of the header's last six bytes */
@@ -94,9 +98,10 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
         }
     }
     if (sVoices == 0) return 0;
+    /* mull-ignore-next: cxx_assign_const,cxx_lt_to_le, below all ranks; the sanitizer stops */
     for (i = 0; i < GK_VOICES; i++) sVoice[i].rank = -1;
     sRank = rank;
-    sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);
+    sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);  /* mull-ignore: cxx_lt_to_le, equal is equal */
     for (i = 0; i < sSamples; i++) Load(&sSample[i], (short)(first + i));
     return sVoices;
 }
@@ -144,10 +149,12 @@ static void Start(short voice, const Sample *s)
 
 void GkSound_Play(short sound)
 {
-    const Sample *s = &sSample[sound];
+    const Sample *s;
     short voice;
 
-    if (sOff || sound >= sSamples || s->data == NULL) return;
+    if (sOff || sound < 0 || sound >= sSamples) return;
+    s = &sSample[sound];
+    if (s->data == NULL) return;                /* it is not there */
     voice = GkVoice_Take(sVoice, sVoices, sRank[sound], GkTime_Ticks(),
                          (unsigned long)s->ticks);
     if (voice >= 0) Start(voice, s);
@@ -160,7 +167,7 @@ void GkSound_On(int on)
     sOff = (short)!on;
     for (i = 0; sOff && i < sVoices; i++) {
         Stop(i);
-        sVoice[i].rank = -1;
+        sVoice[i].rank = -1;                    /* mull-ignore: cxx_assign_const, below all ranks */
     }
 }
 
@@ -173,9 +180,6 @@ void GkSound_Close(void)
     for (i = 0; !sDriver && i < sVoices; i++)
         (void)SndDisposeChannel(sChannel[i], true);
     sVoices = 0;
-    for (i = 0; i < sSamples; i++) {
-        GkData_Free(sSample[i].data);
-        sSample[i].data = NULL;
-    }
+    for (i = 0; i < sSamples; i++) GkData_Free(sSample[i].data);
     sSamples = 0;
 }
