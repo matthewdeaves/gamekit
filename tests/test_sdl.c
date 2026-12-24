@@ -265,7 +265,7 @@ static void Sound(void)
 
     Make_Sound(1000, 128 + 100);
     Make_Sound(1001, 128 - 50);
-    GkSound_Open(1000, kRank, 3);       /* the third is missing */
+    CHECK(GkSound_Open(1000, kRank, 3) == 3);       /* the third is missing */
     GkSound_Play(2);
     GkSound_Play(7);
     GkSound_On(0);

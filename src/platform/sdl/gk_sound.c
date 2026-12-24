@@ -59,7 +59,7 @@ static void Load(Sample *s, short id)
     s->length = said < size - DATA_AT ? said : size - DATA_AT;
 }
 
-void GkSound_Open(short first, const unsigned char *rank, short count)
+short GkSound_Open(short first, const unsigned char *rank, short count)
 {
     SDL_AudioSpec want;
     short i;
@@ -70,14 +70,15 @@ void GkSound_Open(short first, const unsigned char *rank, short count)
     want.channels = 1;
     want.samples = 256;
     want.callback = Mix;
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return 0;
     sDevice = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
-    if (!sDevice) return;
+    if (!sDevice) return 0;
     for (i = 0; i < GK_VOICES; i++) sVoice[i].rank = -1;
     sRank = rank;
     sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);
     for (i = 0; i < sSamples; i++) Load(&sSample[i], (short)(first + i));
     SDL_PauseAudioDevice(sDevice, 0);
+    return GK_VOICES;
 }
 
 void GkSound_Play(short sound)

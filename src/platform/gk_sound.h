@@ -8,8 +8,9 @@
 
 #define GK_SOUND_MOST 32
 
-/* Sounds 0 to count - 1 have the ids from `first` on. */
-void GkSound_Open(short first, const unsigned char *rank, short count);
+/* Sounds 0 to count - 1 have the ids from `first` on. How many can be heard at
+ * once; 0: this machine cannot play, and the other calls do nothing. */
+short GkSound_Open(short first, const unsigned char *rank, short count);
 void GkSound_Close(void);
 
 /* Of several at once play those that matter most first. */

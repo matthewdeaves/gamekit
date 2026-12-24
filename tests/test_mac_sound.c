@@ -130,7 +130,11 @@ static void Open(void)
     int i;
 
     for (i = 0; i < 4; i++) *(int *)(sSound[i].b + 24) = SAMPLES;
-    GkSound_Open(1000, kRank, 5);
+#ifdef OLD_MAC
+    CHECK(GkSound_Open(1000, kRank, 5) == 1);
+#else
+    CHECK(GkSound_Open(1000, kRank, 5) == 3);
+#endif
     CHECK(sLoaded == 3);                /* the short one is not kept */
 }
 
@@ -193,7 +197,7 @@ static void Play(void)
     GkSound_Close();
     CHECK(sChannels == 0 && sLoaded == 0 && sWrites == 0);
     sMostChannels = 0;                  /* no channel to be had: silent */
-    GkSound_Open(1000, kRank, 5);
+    CHECK(GkSound_Open(1000, kRank, 5) == 0);
     GkSound_Play(1);
     CHECK(sLoaded == 0 && sChannel[0].plays == 3);
 }

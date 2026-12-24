@@ -79,7 +79,7 @@ static void Load(Sample *s, short id)
     }
 }
 
-void GkSound_Open(short first, const unsigned char *rank, short count)
+short GkSound_Open(short first, const unsigned char *rank, short count)
 {
     short i;
 
@@ -93,11 +93,12 @@ void GkSound_Open(short first, const unsigned char *rank, short count)
                 != noErr) break;
         }
     }
-    if (sVoices == 0) return;
+    if (sVoices == 0) return 0;
     for (i = 0; i < GK_VOICES; i++) sVoice[i].rank = -1;
     sRank = rank;
     sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);
     for (i = 0; i < sSamples; i++) Load(&sSample[i], (short)(first + i));
+    return sVoices;
 }
 
 /* Changed by the driver at interrupt level. */

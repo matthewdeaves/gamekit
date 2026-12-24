@@ -359,7 +359,7 @@ int main(int argc, char **argv)
     Make_Ball();
     Start_Cells();
     sQuit = !Open();
-    GkSound_Open(1000, kRank, 1);
+    (void)GkSound_Open(1000, kRank, 1);
     while (!sQuit) {
         int covered = GkScreen_Covered();
 
