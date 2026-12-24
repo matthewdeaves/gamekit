@@ -23,11 +23,16 @@ games come to it.
 8. **One C source for every machine.** What differs is behind the headers of
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
-10. **Under 3,000 lines** for the plain part and the Mac without the font's
-    table (now 2,997), **under 1,000** for SDL2 (now 870). Past that,
-    something here is a game. The music is counted by itself, **under 2,200** with `src/studio` (now 2,050): five
-    games order music, the same score is played in three ways, and one of them
-    needs interrupts, which no game should have to get right twice.
+10. **A limit for each part**, so that no game creeps in (the coordinator's
+    decision of 24 December 2026; no part grows past its figure without asking,
+    and what only one game uses goes back to it):
+    - the plain part and the Mac, without the font's table: under 3,400
+      (now 3,017);
+    - scrolling, `src/scroll`: under 700;
+    - the music with `src/studio`: under 2,200 (now 2,050). Five games order
+      music, the same score is played in three ways, and one of them needs
+      interrupts, which no game should have to get right twice;
+    - SDL2: under 1,000 (now 870).
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.
