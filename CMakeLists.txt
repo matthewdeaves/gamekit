@@ -63,5 +63,9 @@ if(GK_OWN)
     else()
         include(cmake/tests.cmake)
         include(cmake/health.cmake)
+        # cmake --build <dir> --target mutants: mutation testing
+        add_custom_target(mutants COMMAND ${CMAKE_COMMAND}
+            -DBIN=${CMAKE_BINARY_DIR}/mutants -DMIN=80 -P tools/mutants.cmake
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} USES_TERMINAL)
     endif()
 endif()

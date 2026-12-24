@@ -102,9 +102,8 @@ tools/check.sh pc sanitize      #   the tests on Linux, without and with sanitiz
 tools/check.sh 68k              #   the plain part on a simulated 68000; the cycles
 tools/check.sh ppc              #   that it builds for a PowerPC
 tools/box.sh pc cmake --build out/pc --target health    # sizes, dead code, copies
+tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a change?
 ```
-
-`health` needs jscpd, which the image lacks: `JSCPD=FILE tools/box.sh ...`.
 
 The demo is then `out/68k/GameKitDemo.bin`, `out/ppc/GameKitDemo.bin` and
 `out/pc/GameKitDemo`. On Linux `GAMEKIT_SCREEN=se` gives the Mac SE's picture.
