@@ -144,10 +144,7 @@ static int Take_Pointer(GkEvent *out, int pressed)
 
     if (pressed) down = 1;
     if (GkScreen_Covered()) return 0;
-    SetPort(GkMac_Window());
-    GetMouse(&p);
-    LocalToGlobal(&p);
-    GkMac_ToPicture(&p);
+    GkMac_Mouse(&p);
     out->x = p.h;
     out->y = p.v;
     if (p.h != x || p.v != y) {

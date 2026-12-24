@@ -2,7 +2,9 @@
  * Deep Ping mac/video.c 7e38ec0; the look at the visible region from FuseBots
  * src/renderer.c. The palette and the colour table's seed are used so that
  * CopyBits need not translate colours. */
+#include <Events.h>
 #include <Gestalt.h>
+#include <LowMem.h>
 #include <Memory.h>
 #include <Menus.h>
 #include <Palettes.h>
@@ -19,7 +21,6 @@
 #define BIG_W 640
 #define BIG_H 480
 #define PLAIN_BOX 2
-#define PLAIN_REGION 10         /* bytes: a rectangle and no more */
 
 static WindowPtr sWindow;
 static GkPic sPic;
@@ -33,6 +34,7 @@ static short sAway, sHidden;    /* the program; the pointer */
 static GWorldPtr sWorld;
 static BitMap sBits;
 static unsigned char *sGlass;
+static RgnHandle sWhole;        /* what is seen of the window with none before it */
 
 static CTabHandle sColours;
 static PaletteHandle sPalette;
@@ -122,6 +124,19 @@ static int Open_Window(const char *title, const Rect *all)
     return 1;
 }
 
+/* Not a plain rectangle: the desktop of a Mac SE has round corners. */
+static void Find_Whole(void)
+{
+    Point at;
+
+    sWhole = NewRgn();
+    if (sWhole == NULL) return;
+    at.h = at.v = 0;
+    GlobalToLocal(&at);
+    SectRgn(((WindowPeek)sWindow)->contRgn, LMGetGrayRgn(), sWhole);
+    OffsetRgn(sWhole, at.h, at.v);
+}
+
 /* Room for the large picture, in colours */
 static int Is_Big(long quickdraw)
 {
@@ -168,7 +183,9 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
     sChanged.w = sPic.w;
     sChanged.h = sPic.h;
     *out = sPic;
-    return Open_Window(ask->title, &all);
+    if (!Open_Window(ask->title, &all)) return 0;
+    if (sGlass) Find_Whole();
+    return !sGlass || sWhole != NULL;
 }
 
 void GkScreen_Close(void)
@@ -179,6 +196,8 @@ void GkScreen_Close(void)
         DisposeWindow(sWindow);
         sWindow = NULL;
     }
+    if (sWhole) DisposeRgn(sWhole);
+    sWhole = NULL;
     if (sWorld) DisposeGWorld(sWorld);
     if (sPalette) DisposePalette(sPalette);
     if (sColours) DisposeHandle((Handle)sColours);
@@ -188,6 +207,7 @@ void GkScreen_Close(void)
     sColours = NULL;
     sBits.baseAddr = NULL;
     sGlass = NULL;
+    sChanged.n = 0;
     GkFull_Leave();
 }
 
@@ -244,26 +264,36 @@ static void Copy_World(const GkArea *a, short n)
     HSetState((Handle)pm, state);
 }
 
-/* Into the screen's memory, the pointer hidden while it is in the way.
- * ShieldCursor gets the rectangle in the screen's coordinates, and no offset:
- * with a wrong one the pixels behind the pointer come back stale. */
+/* The pointer hides while an area in its way is copied. ShieldCursor gets the
+ * area in the screen's coordinates, and no offset: with a wrong one the pixels
+ * behind the pointer come back stale. */
+static void Shield(const GkArea *a, Point origin)
+{
+    Rect r;                     /* no SetRect, a trap: this is every cell */
+    Point none;
+
+    none.h = none.v = 0;
+    r.left = (short)(origin.h + a->x);
+    r.top = (short)(origin.v + a->y);
+    r.right = (short)(r.left + a->w);
+    r.bottom = (short)(r.top + a->h);
+    ShieldCursor(&r, none);
+}
+
 static void Copy_Glass(const GkArea *a, short n)
 {
-    Point at, none;
+    const short row = qd.screenBits.rowBytes;
+    Point origin;
 
-    at.h = at.v = none.h = none.v = 0;
-    LocalToGlobal(&at);
+    origin.h = sLeft;
+    origin.v = sTop;
+    LocalToGlobal(&origin);
     for (; n > 0; n--, a++) {
-        long from = (long)a->y * sPic.rowBytes;
-        Rect r;
-
-        SetRect(&r, a->x, a->y, (short)(a->x + a->w), (short)(a->y + a->h));
-        OffsetRect(&r, (short)(at.h + sLeft), (short)(at.v + sTop));
-        ShieldCursor(&r, none);
-        GkBits1_Copy(sGlass + (long)a->y * qd.screenBits.rowBytes,
-                     qd.screenBits.rowBytes, sPic.bits + from, sPic.rowBytes,
+        if (!sHidden) Shield(a, origin);
+        GkBits1_Copy(sGlass + (long)a->y * row, row,
+                     sPic.bits + (long)a->y * sPic.rowBytes, sPic.rowBytes,
                      (short)(a->x >> 3), (short)((a->x + a->w) >> 3), a->h);
-        ShowCursor();
+        if (!sHidden) ShowCursor();
     }
 }
 
@@ -297,13 +327,9 @@ void GkScreen_Show(void)
 
 int GkScreen_Covered(void)
 {
-    RgnHandle seen;
-
     if (sAway || FrontWindow() != sWindow) return 1;
-    if (!sGlass) return 0;              /* CopyBits minds what lies over us */
-    seen = sWindow->visRgn;
-    return (**seen).rgnSize != PLAIN_REGION
-        || !EqualRect(&(**seen).rgnBBox, &sWindow->portRect);
+    /* CopyBits minds what lies over the window, as help does; we must look */
+    return sGlass != NULL && !EqualRgn(sWindow->visRgn, sWhole);
 }
 
 void GkScreen_Pointer(int show)
@@ -318,6 +344,14 @@ void GkMac_ToPicture(Point *p)
 {
     SetPort(sWindow);
     GlobalToLocal(p);
+    p->h = (short)(p->h - sLeft);
+    p->v = (short)(p->v - sTop);
+}
+
+void GkMac_Mouse(Point *p)
+{
+    SetPort(sWindow);
+    GetMouse(p);
     p->h = (short)(p->h - sLeft);
     p->v = (short)(p->v - sTop);
 }

@@ -16,5 +16,6 @@ short GkMac_Apple(void);
 void GkMac_Exposed(void);               /* the system wants the window again */
 void GkMac_Suspend(int away);           /* another program came or went */
 void GkMac_ToPicture(Point *p);         /* from the screen's coordinates */
+void GkMac_Mouse(Point *p);             /* where it is now, in the picture's */
 
 #endif

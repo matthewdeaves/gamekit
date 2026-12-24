@@ -89,8 +89,6 @@ enum { inDesk, inMenuBar, inSysWindow, inContent };
 QHdr *GetEvQHdr(void);
 Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region);
 void GetKeys(KeyMap map);
-void GetMouse(Point *p);
-void LocalToGlobal(Point *p);
 Boolean Button(void);
 void SetPort(WindowPtr w);
 short FindWindow(Point p, WindowPtr *w);

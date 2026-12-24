@@ -12,7 +12,8 @@ typedef struct {
     const char *title;
     const unsigned char (*colours)[3];  /* red, green, blue of the 256 */
     /* On a plain black and white Mac `out` is the screen's own memory: no
-     * buffer, no copy, but what is drawn is seen being drawn. */
+     * buffer, no copy, but what is drawn is seen being drawn, and the pointer
+     * must be hidden before. */
     int direct;
 } GkScreenAsk;
 

@@ -74,6 +74,7 @@ void GkScreen_Close(void)
     sRenderer = NULL;
     sWindow = NULL;
     sPic.bits = NULL;
+    sChanged.n = 0;
 }
 
 int GkScreen_Direct(void)

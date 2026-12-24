@@ -35,6 +35,7 @@ short GkMac_Apple(void) { return APPLE; }
 void GkMac_Exposed(void) { sUpdates++; }
 void GkMac_Suspend(int away) { sAway = away; }
 void GkMac_ToPicture(Point *p) { p->h -= LEFT; p->v -= TOP; }
+void GkMac_Mouse(Point *p) { *p = sMouse; GkMac_ToPicture(p); }
 int GkScreen_Direct(void) { return sDirect; }
 int GkScreen_Covered(void) { return sCovered; }
 void GkScreen_Pointer(int show) { CHECK(show); }
@@ -68,8 +69,6 @@ Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region)
 }
 
 void GetKeys(KeyMap map) { memset(map, 0, 16); ((char *)map)[15] = 0x08; }
-void GetMouse(Point *p) { *p = sMouse; }
-void LocalToGlobal(Point *p) { (void)p; }
 Boolean Button(void) { return sButton; }
 void SetPort(WindowPtr w) { CHECK(w == &sOurs); }
 short FindWindow(Point p, WindowPtr *w) { (void)p; *w = sHit; return sPart; }

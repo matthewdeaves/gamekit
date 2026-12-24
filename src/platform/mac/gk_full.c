@@ -288,6 +288,11 @@ int GkFull_Enter(void)
 void GkFull_Leave(void)
 {
     GkFull_MenuBar(TRUE);
+    if (sStrip != NULL) {
+        DisposeRgn(sOldGrey);
+        DisposeRgn(sStrip);
+        sOldGrey = sStrip = NULL;
+    }
     if (sSwitched != NULL) {
         (void)Switch(sSwitched, &sOldMode);
         sSwitched = NULL;
