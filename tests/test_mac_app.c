@@ -11,7 +11,7 @@ struct Menu { short id, items, inserted, checked; };
 __typeof__(qd) qd;
 
 static struct Menu sMenu[2] = { { 128, 0, 0, 0 }, { 129, 0, 0, 0 } };
-static int sSteps, sDrawn, sLeft;
+static int sSteps, sDrawn, sLeft, sMasters, sFlushed;
 static long sCpu;
 static const char *sOwner, *sMachine;   /* Pascal strings */
 
@@ -20,10 +20,10 @@ static const char *sOwner, *sMachine;   /* Pascal strings */
 static void Step(int n) { CHECK(sSteps == n - 1); sSteps = n; }
 
 void GkStack_Make(long bytes) { CHECK(bytes == 5000); Step(1); }
-void MoreMasters(void) { CHECK(sSteps == 1); }
+void MoreMasters(void) { CHECK(sSteps == 1); sMasters++; }
 void InitGraf(void *port) { CHECK(port == &qd.thePort); Step(2); }
 void InitFonts(void) { Step(3); }
-void FlushEvents(int which, int until) { CHECK(which == everyEvent && !until); }
+void FlushEvents(int which, int until) { CHECK(which == everyEvent && !until); sFlushed++; }
 void InitWindows(void) { Step(4); }
 void InitMenus(void) { Step(5); }
 void TEInit(void) { Step(6); }
@@ -67,6 +67,7 @@ static void Start(void)
 
     CHECK(GkApp_Start(5000, kMenus));
     CHECK(sSteps == 8 && sDrawn == 1 && GkMac_Apple() == 128);
+    CHECK(sMasters == 4 && sFlushed == 1);
     CHECK(sMenu[0].items == 1 && sMenu[1].items == 0);
     CHECK(sMenu[0].inserted == 1 && sMenu[1].inserted == 1);
     sSteps = 0;

@@ -9,27 +9,29 @@ static void Order(void)
         0xFE, 0x12, 0x34, 0x89, 0xAB, 0xCD, 0xEF,
         'A', 'n', 'n', 0, 0, 'E', 'v', 'a'
     };
-    unsigned char b[15];
-    char name[6];
+    unsigned char b[40];
+    char name[20];
     GkWire w;
 
-    GkWire_Open(&w, b, sizeof(b));
+    memset(b, '#', sizeof(b));
+    memset(name, '#', sizeof(name));
+    GkWire_Open(&w, b, 15);
     GkWire_Put8(&w, 0x3FE);
     GkWire_Put16(&w, 0x71234);
     GkWire_Put32(&w, 0x89ABCDEFUL);
     GkWire_PutText(&w, "Ann", 5);
     GkWire_PutText(&w, "Evander", 3);
     CHECK(!w.bad && w.at == 15);
-    CHECK(!memcmp(b, kWant, sizeof(b)));
+    CHECK(!memcmp(b, kWant, 15) && b[15] == '#');
 
-    GkWire_Open(&w, b, sizeof(b));
+    GkWire_Open(&w, b, 15);
     CHECK(GkWire_Get8(&w) == 0xFE);
     CHECK(GkWire_Get16(&w) == 0x1234);
     CHECK(GkWire_Get32(&w) == 0x89ABCDEFUL);
     GkWire_GetText(&w, name, 5);
     CHECK(!strcmp(name, "Ann"));
     GkWire_GetText(&w, name, 3);
-    CHECK(!strcmp(name, "Eva"));
+    CHECK(!strcmp(name, "Eva") && name[6] == '#');
     CHECK(!w.bad && w.at == 15);
     CHECK(GkWire_Get8(&w) == 0 && w.bad);
 }

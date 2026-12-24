@@ -22,8 +22,19 @@ static int Numbered(const char *name, int size, int place, const char *want)
     return !strcmp(out, want) && out[size] == '#';
 }
 
+/* Only the letters it was given, and nothing before the buffer. */
+static void Edges(void)
+{
+    char out[8] = " ######";
+
+    CHECK(GkName_Tidy(out + 1, 6, "Annabel", 4, GK_ASCII) == 4);
+    CHECK(!strcmp(out, " Anna"));
+    CHECK(GkName_Tidy(out + 1, 6, "", 0, GK_ASCII) == 0);
+}
+
 TESTS(Name)
 {
+    Edges();
     CHECK(Tidy("Anna", 12, GK_ASCII, "Anna"));
     CHECK(Tidy("  Anna B  ", 12, GK_ASCII, "Anna B"));
     CHECK(Tidy("Anna", 4, GK_ASCII, "Ann"));

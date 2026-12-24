@@ -20,6 +20,7 @@ static WindowPtr sFront = &sOurs, sHit;
 static EventRecord sQueue[20];
 static short sWaiting, sTaken;  /* in sQueue */
 static int sAsked, sUpdates, sOpened, sDeskClicks, sCovered, sDirect, sAway;
+static int sLit, sPorts, sShown, sBegun, sEnded;
 static UInt32 sSlept;
 static unsigned long sNow = 1000;
 static Point sMouse;
@@ -32,13 +33,13 @@ static long sChoice;
 unsigned long GkTime_Ticks(void) { return sNow; }
 WindowPtr GkMac_Window(void) { return &sOurs; }
 short GkMac_Apple(void) { return APPLE; }
-void GkMac_Exposed(void) { sUpdates++; }
+void GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; }
 void GkMac_Suspend(int away) { sAway = away; }
 void GkMac_ToPicture(Point *p) { p->h -= LEFT; p->v -= TOP; }
 void GkMac_Mouse(Point *p) { *p = sMouse; GkMac_ToPicture(p); }
 int GkScreen_Direct(void) { return sDirect; }
 int GkScreen_Covered(void) { return sCovered; }
-void GkScreen_Pointer(int show) { CHECK(show); }
+void GkScreen_Pointer(int show) { CHECK(show); sShown++; }
 
 /* ---- The Toolbox ---- */
 
@@ -70,16 +71,16 @@ Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region)
 
 void GetKeys(KeyMap map) { memset(map, 0, 16); ((char *)map)[15] = 0x08; }
 Boolean Button(void) { return sButton; }
-void SetPort(WindowPtr w) { CHECK(w == &sOurs); }
+void SetPort(WindowPtr w) { CHECK(w == &sOurs); sPorts++; }
 short FindWindow(Point p, WindowPtr *w) { (void)p; *w = sHit; return sPart; }
 WindowPtr FrontWindow(void) { return sFront; }
 void SelectWindow(WindowPtr w) { sFront = w; }
 void SystemClick(const EventRecord *e, WindowPtr w) { (void)e; (void)w; sDeskClicks++; }
-void BeginUpdate(WindowPtr w) { (void)w; }
-void EndUpdate(WindowPtr w) { (void)w; }
+void BeginUpdate(WindowPtr w) { (void)w; sBegun++; }
+void EndUpdate(WindowPtr w) { (void)w; sEnded++; }
 long MenuSelect(Point p) { (void)p; return sChoice; }
 long MenuKey(char c) { return c == 'q' ? (129L << 16 | 5) : 0; }
-void HiliteMenu(short id) { CHECK(id == 0); }
+void HiliteMenu(short id) { CHECK(id == 0); sLit++; }
 MenuHandle GetMenuHandle(short id) { static struct Menu m; m.id = id; return &m; }
 void GetMenuItemText(MenuHandle m, short item, Str255 name)
 {
@@ -165,6 +166,7 @@ static void Menus(void)
     sChoice = 129L << 16 | 4;
     Post(mouseDown, 0, 0);
     CHECK(One(&e, 0) && e.menu == 129 && e.item == 4);
+    CHECK(sLit == 5 && sPorts == 1 && sShown == 3);     /* a pointer to choose with */
 }
 
 static void Mouse(void)
@@ -212,7 +214,7 @@ static void Windows_And_Programs(void)
     Post(updateEvt, (unsigned long)&sOurs, 0);
     CHECK(One(&e, 0) && e.what == GK_REDRAW && sUpdates == 2);
     Post(updateEvt, (unsigned long)&sTheirs, 0);
-    CHECK(!One(&e, 0) && sUpdates == 2);
+    CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3);
     Post(osEvt, 1UL << 24, 0);
     CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
     Post(osEvt, 1UL << 24 | resumeFlag, 0);

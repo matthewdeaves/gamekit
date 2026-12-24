@@ -7,7 +7,7 @@
 #include "gk_time.h"
 #include "toolbox.h"
 
-struct SndChannel { int commands, quiet, plays, open; Ptr last; };
+struct SndChannel { int commands, quiet, flushed, plays, open; Ptr last; };
 
 static struct SndChannel sChannel[4];
 static int sChannels, sMostChannels = 4, sKills, sWrites, sLoaded;
@@ -18,6 +18,18 @@ static unsigned long sNow = 100;
 typedef union { int align; char b[42 + SAMPLES]; } Sound;
 static Sound sSound[4];
 static Ptr sMaster[4];
+static int sStuck;              /* the driver does not let go */
+
+/* How far each resource is: a handle that is not locked moves, and one that is
+ * locked where it lies cuts the memory in two. */
+enum { AWAY, HERE, KEPT, HIGH, LOCKED };
+static int sState[4];
+
+static void Go(Handle h, int from, int to)
+{
+    CHECK(sState[h - sMaster] == from);
+    sState[h - sMaster] = to;
+}
 
 unsigned long GkTime_Ticks(void) { return sNow; }
 
@@ -26,13 +38,15 @@ unsigned long GkTime_Ticks(void) { return sNow; }
 Handle GetResource(ResType type, short id)
 {
     CHECK(type == 'snd ');
+    CHECK(id >= 1000 && id < 1005);     /* none that was not asked for */
     if (id < 1000 || id > 1003) return NULL;
     sLoaded++;
     sMaster[id - 1000] = sSound[id - 1000].b;
+    Go(&sMaster[id - 1000], AWAY, HERE);
     return &sMaster[id - 1000];
 }
 
-void ReleaseResource(Handle h) { CHECK(h != NULL); sLoaded--; }
+void ReleaseResource(Handle h) { Go(h, HIGH, AWAY); sLoaded--; }
 
 Handle RecoverHandle(Ptr p)
 {
@@ -43,10 +57,10 @@ Handle RecoverHandle(Ptr p)
     return NULL;
 }
 
-void HNoPurge(Handle h) { (void)h; }
-void MoveHHi(Handle h) { (void)h; }
-void HLock(Handle h) { (void)h; }
-void HUnlock(Handle h) { (void)h; }
+void HNoPurge(Handle h) { Go(h, HERE, KEPT); }
+void MoveHHi(Handle h) { Go(h, KEPT, HIGH); }
+void HLock(Handle h) { Go(h, HIGH, LOCKED); }
+void HUnlock(Handle h) { Go(h, LOCKED, HIGH); }
 long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)sizeof(Sound); }
 
 /* ---- The Sound Manager and the driver ---- */
@@ -101,6 +115,7 @@ OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what)
         c->last = (Ptr)what->param2;
     }
     if (what->cmd == quietCmd) c->quiet++;
+    if (what->cmd == flushCmd) CHECK(++c->flushed == c->quiet);
     return noErr;
 }
 
@@ -117,7 +132,7 @@ OSErr KillIO(short driver)
 {
     CHECK(driver == -4);
     sKills++;
-    sRequest->ioParam.ioResult = -27;
+    if (!sStuck) sRequest->ioParam.ioResult = -27;
     return noErr;
 }
 
@@ -163,12 +178,19 @@ static void Play(void)
     CHECK(sKills == 2);
     GkSound_On(1);
     GkSound_Play(0);
+    CHECK(sWrites == 4);
+    sStuck = 1;
+    GkSound_Play(1);                    /* its one request is still in use */
+    CHECK(sWrites == 4 && sKills == 3);
+    sStuck = 0;
     GkSound_Close();
-    CHECK(sKills == 3 && sLoaded == 0);
+    CHECK(sKills == 4 && sLoaded == 0);
 }
 #else
 static void Play(void)
 {
+    int i;
+
     CHECK(sChannels == 3);
     GkSound_Play(1);
     CHECK(sChannel[0].plays == 1 && sChannel[0].last == sSound[1].b + 20);
@@ -189,6 +211,7 @@ static void Play(void)
     CHECK(sChannel[0].plays + sChannel[1].plays + sChannel[2].plays == 4);
     GkSound_On(0);
     CHECK(sChannel[0].quiet == 3 && sChannel[2].quiet == 2);
+    CHECK(sChannel[0].flushed == 3);
     GkSound_Play(1);
     CHECK(sChannel[0].plays == 2);
     GkSound_On(1);
@@ -196,10 +219,17 @@ static void Play(void)
     CHECK(sChannel[0].plays == 3);
     GkSound_Close();
     CHECK(sChannels == 0 && sLoaded == 0 && sWrites == 0);
+    Open();
+    for (i = 0; i < 3; i++) GkSound_Play(1);
+    GkSound_Close();
+    Open();                             /* what played before is forgotten */
+    for (i = 0; i < 3; i++) GkSound_Play(0);
+    CHECK(sChannel[0].plays == 5 && sChannel[1].plays == 3 && sChannel[2].plays == 3);
+    GkSound_Close();
     sMostChannels = 0;                  /* no channel to be had: silent */
     CHECK(GkSound_Open(1000, kRank, 5) == 0);
     GkSound_Play(1);
-    CHECK(sLoaded == 0 && sChannel[0].plays == 3);
+    CHECK(sLoaded == 0 && sChannel[0].plays == 5);
 }
 #endif
 

@@ -10,11 +10,13 @@ static char sFile[100];
 static long sLength = -1, sAt, sFolder;
 static int sSystem7, sOpen, sNoFolder, sFull, sFlushed;
 static OSType sCreator;
+static long sBits = 1, sWritten; /* what Gestalt answers; the last write */
+static int sLetters;             /* of the last name */
 
 OSErr Gestalt(OSType what, long *answer)
 {
     CHECK(what == gestaltFindFolderAttr);
-    *answer = 1;
+    *answer = sBits;
     return (OSErr)(sSystem7 ? noErr : -1);
 }
 
@@ -51,6 +53,7 @@ OSErr HCreate(short volume, long dir, ConstStr255Param name, OSType creator, OST
 OSErr HOpen(short volume, long dir, ConstStr255Param name, int permission, short *f)
 {
     CHECK(permission == fsRdPerm || permission == fsWrPerm);
+    sLetters = name[0];
     if (!Named(name) || sLength < 0 || dir * 10 - volume != sFolder) return fnfErr;
     sOpen++;
     sAt = 0;
@@ -74,6 +77,7 @@ OSErr FSWrite(short f, long *n, const void *p)
     if (sFull) return -34;
     memcpy(sFile + sAt, p, (size_t)*n);
     sAt += *n;
+    sWritten = *n;
     if (sAt > sLength) sLength = sAt;
     return noErr;
 }
@@ -90,7 +94,7 @@ TESTS(Mac_File)
     CHECK(GkFile_Read("Test File", b, 20) == 0);
     CHECK(GkFile_Write("Test File", "0123456789", 10));
     CHECK(sFolder == 602 && sCreator == 'Test' && sFlushed == 1 && sOpen == 0);
-    CHECK(GkFile_Write("Test File", "abc", 3) && sLength == 3);
+    CHECK(GkFile_Write("Test File", "abc", 3) && sLength == 3 && sWritten == 3);
     CHECK(GkFile_Read("Test File", b, 20) == 3 && !memcmp(b, "abc", 3));
     CHECK(GkFile_Read("Test File", b, 2) == 2);
     sFull = 1;
@@ -104,4 +108,9 @@ TESTS(Mac_File)
     GkFile_Open("Test", 0);
     CHECK(GkFile_Read("Test File", b, 20) == 0);
     CHECK(GkFile_Write("Test File", "new", 3) && sFolder == 701);
+    sBits = 2;                          /* a System that has no FindFolder */
+    GkFile_Open("Test", 0);
+    CHECK(GkFile_Read("Test File", b, 20) == 0);
+    CHECK(GkFile_Read("A name of more than 31 letters, too long", b, 20) == 0);
+    CHECK(sLetters == 31);
 }
