@@ -19,8 +19,9 @@
 #define CELLS  6
 #define SIDE   24
 #define LETTERS 64              /* in a line */
-#define FIELD  120              /* the first row of pixels below the text */
+#define FIELD  208              /* the first row of pixels below the text */
 #define EVENTS 4                /* the last ones shown */
+#define BENCHES 7               /* things measured besides the cells */
 #define SETTINGS "GameKit Demo Settings"
 #define REPORT "GameKit Demo Report"
 
@@ -36,7 +37,7 @@ static GkPic sPic, sBack;       /* sBack: what lies behind the cells, in 1 bit *
 static Mover sMover[CELLS];
 static unsigned char sBall[SIDE][8];
 static char sEvent[EVENTS][LETTERS + 1];
-static char sReport[600];
+static char sBench[BENCHES + 1][LETTERS + 1];
 static int sQuit, sDirect = 1, sSound = 1, sRedraw;
 static unsigned char sLaunches;
 
@@ -118,6 +119,7 @@ static void Draw_Page(void)
     Write_Line(LINE_WHO, line);
     Write_Line(LINE_KEYS, "Space: bell  S: sound  B: bench  D: buffer  Esc: quit");
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
+    for (i = 0; i <= BENCHES; i++) Write_Line((short)(LINE_BENCH + i), sBench[i]);
     sRedraw = 0;
 }
 
@@ -129,7 +131,7 @@ static void Start_Cells(void)
 
     for (i = 0; i < CELLS; i++) {
         sMover[i].x = (short)(20 + i * 70);
-        sMover[i].y = (short)(FIELD + 10 + i * 20);
+        sMover[i].y = (short)(FIELD + 4 + i * 14);
         sMover[i].dx = (short)(i & 1 ? 3 : -2);
         sMover[i].dy = (short)(i & 2 ? 2 : -3);
     }
@@ -211,31 +213,32 @@ static long Count(void (*what)(void), unsigned long *ticks)
 
 static void Bench(void)
 {
-    static const struct { const char *name; void (*what)(void); } kWhat[] = {
+    static const struct { const char *name; void (*what)(void); } kWhat[BENCHES] = {
         { "input, keys", Pass_Keys }, { "input, mouse too", Pass_Mouse },
         { "input, not busy", Pass_Idle }, { "keys held", Held_Keys },
         { "covered?", Is_Covered }, { "show 24 x 24", Show_One },
         { "show all", Show_All }
     };
+    char report[(BENCHES + 1) * (LETTERS + 1) + 1] = "";
     unsigned long ticks;
-    char line[LETTERS + 1] = "";
     long n = Count(Frame, &ticks);
     short i;
 
-    sReport[0] = 0;
-    Add_Number(line, "cells a second: ", n * CELLS * 60 / (long)ticks, "");
-    Write_Line(LINE_BENCH, line);
-    for (i = 0; i <= (short)(sizeof(kWhat) / sizeof(kWhat[0])); i++) {
-        strcat(sReport, line);
-        strcat(sReport, "\n");
-        if (i == (short)(sizeof(kWhat) / sizeof(kWhat[0]))) break;
+    sBench[0][0] = 0;
+    Add_Number(sBench[0], "cells a second: ", n * CELLS * 60 / (long)ticks, "");
+    for (i = 0; i < BENCHES; i++) {
         n = Count(kWhat[i].what, &ticks);
-        line[0] = 0;
-        Add(line, kWhat[i].name);
-        Add_Number(line, ": ", (long)(ticks * 16626UL / (unsigned long)n), " us");
-        GkScreen_Show();
+        sBench[i + 1][0] = 0;
+        Add(sBench[i + 1], kWhat[i].name);
+        Add_Number(sBench[i + 1], ": ", (long)(ticks * 16626UL / (unsigned long)n),
+                   " us");
     }
-    (void)GkFile_Write(REPORT, sReport, (long)strlen(sReport));
+    for (i = 0; i <= BENCHES; i++) {
+        strcat(report, sBench[i]);
+        strcat(report, "\n");
+        Write_Line((short)(LINE_BENCH + i), sBench[i]);
+    }
+    (void)GkFile_Write(REPORT, report, (long)strlen(report));
     GkSound_Play(0);
 }
 

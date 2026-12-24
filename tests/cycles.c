@@ -1,6 +1,11 @@
 /* cycles.c -- What the busy routines cost a Mac SE, in cycles of its 8 MHz
  * 68000 without the wait for video. A build compares it with cycles.txt, so
- * that a change of either is seen in the commit that makes it. */
+ * that a change of either is seen in the commit that makes it.
+ *
+ * Against the best copy in a game all are quicker or as quick but two:
+ * gk_dirty takes some 100 cycles more than Crown and Tusk's, which does not
+ * cut at the left and the top, and a fill one row high 130 more than Deep
+ * Ping's, for the four bytes at a time that halve every other fill. */
 #include "ask.h"
 #include "gk_bits1.h"
 #include "gk_dirty.h"

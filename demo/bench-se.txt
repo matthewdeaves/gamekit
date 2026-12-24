@@ -1,0 +1,11 @@
+The demo's bench (key B) on an emulated Mac SE at its own speed, System 6.
+
+                     buffer   straight on the screen
+cells a second          344                      720    24 x 24 with a mask, erased and drawn
+input, keys             143 us                   143 us
+input, mouse too        699 us                   699 us
+input, not busy      16,626 us                16,626 us    waits a tick for others
+keys held               123 us                   123 us
+covered?                296 us                   296 us
+show 24 x 24            965 us                    66 us    with the pointer to be seen
+show all             21,927 us                    68 us
