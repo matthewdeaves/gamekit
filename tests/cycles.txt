@@ -1,0 +1,31 @@
+cell 16, on the word grid: 2898
+cell 16, off it by 5: 3484
+cell 16, off it by 12: 3932
+cell 24, on it: 3794
+cell 24, off it by 12: 7150
+cell 32, on it: 4690
+cell 32, off it by 5: 8224
+cell 32, over the left edge: 15534
+cell 32, over the right edge: 12356
+cell 24 without a mask, on it: 3338
+cell 24 without a mask, off it by 12: 5656
+copy 16 x 16: 1240
+copy 24 x 24: 1652
+copy 48 x 24: 2656
+copy 64 x 64: 5854
+copy 128 x 64: 9268
+copy the screen: 131458
+20 letters: 8856
+20 letters over a picture: 10098
+20 letters between bytes: 43300
+20 large letters: 50708
+fill 64 x 64: 16510
+fill 200 x 20 at 19: 9898
+frame 64 x 64: 12224
+dirty, a new one: 786
+dirty, joined: 1372
+put 8: 232
+put 16: 292
+put 32: 358
+get 32: 350
+tidy a name: 936
