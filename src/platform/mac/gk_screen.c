@@ -105,7 +105,7 @@ static int Open_Window(const char *title, const Rect *all)
     Str255 name;
     short n;
 
-    for (n = 0; title[n] && n < 255; n++) name[n + 1] = (unsigned char)title[n];
+    for (n = 0; n < 255 && title[n]; n++) name[n + 1] = (unsigned char)title[n];
     name[0] = (unsigned char)n;
     if (sColourQD) sWindow = NewCWindow(NULL, all, name, false, PLAIN_BOX,
                                         (WindowPtr)-1L, false, 0);

@@ -52,7 +52,7 @@ static void MaskedWithin(const Rows *r)
     unsigned char *to = r->to;
     long step = r->step, toRow = r->toRow;
     unsigned int m, s, shift = (unsigned int)r->shift;
-    int n = r->h - 1;       /* dbra counts to -1; a short upsets GCC in Within */
+    short n = (short)(r->h - 1);            /* dbra counts down to -1 */
 
     if (shift == 0) ROWS(ROW_IN ROW_OUT);
     else ROWS(ROW_IN ROW_SHIFT ROW_OUT);
@@ -126,8 +126,7 @@ static void MaskedWithin(const Rows *r)
 }
 #endif
 
-/* The cell ends within 32 pixels of the first word: one long a row. */
-static void Within(const Rows *r)
+static void OpaqueWithin(const Rows *r)
 {
     const unsigned char *bits = r->bits;
     unsigned char *to = r->to;
@@ -135,17 +134,18 @@ static void Within(const Rows *r)
     const unsigned int wide = r->wide, keep = ~(wide >> r->shift);
     short h = r->h, shift = r->shift;
 
-    if (r->mask) {
-        MaskedWithin(r);
-        return;
-    }
-    do {                                /* h > 0, and GCC loops better so */
+    for (; h > 0; h--, bits += step, to += toRow) {
         unsigned int v = (GET32(to) & keep) | (GET32(bits) & wide) >> shift;
 
         PUT32(to, v);
-        bits += step;
-        to += toRow;
-    } while (--h > 0);
+    }
+}
+
+/* The cell ends within 32 pixels of the first word: one long a row. */
+static void Within(const Rows *r)
+{
+    if (r->mask) MaskedWithin(r);
+    else OpaqueWithin(r);
 }
 
 /* It reaches into a third word: the same long, and the rest after it. Here
@@ -231,7 +231,7 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
     r.toRow = to->rowBytes;
     r.wide = 0xFFFFFFFFU << (32 - w);
     r.shift = (short)(x & 15);
-    at = (short)((x - r.shift) / 8);        /* the first word's bytes */
+    at = (short)((x >> 4) * 2);             /* the first word's bytes */
     room = (short)(r.toRow - at);           /* from there to the row's end */
     r.to = to->bits + (long)y * r.toRow + at;
 

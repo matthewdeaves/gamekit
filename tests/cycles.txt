@@ -1,14 +1,14 @@
-cell 16, on the word grid: 2898
-cell 16, off it by 5: 3484
-cell 16, off it by 12: 3932
-cell 24, on it: 3794
-cell 24, off it by 12: 7150
-cell 32, on it: 4690
-cell 32, off it by 5: 8224
-cell 32, over the left edge: 15534
-cell 32, over the right edge: 12356
-cell 24 without a mask, on it: 3338
-cell 24 without a mask, off it by 12: 5656
+cell 16, on the word grid: 2752
+cell 16, off it by 5: 3322
+cell 16, off it by 12: 3770
+cell 24, on it: 3648
+cell 24, off it by 12: 6982
+cell 32, on it: 4544
+cell 32, off it by 5: 8056
+cell 32, over the left edge: 15388
+cell 32, over the right edge: 12214
+cell 24 without a mask, on it: 3188
+cell 24 without a mask, off it by 12: 5480
 copy 16 x 16: 1240
 copy 24 x 24: 1652
 copy 48 x 24: 2656

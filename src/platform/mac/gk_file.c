@@ -30,7 +30,7 @@ static const unsigned char *Pascal(const char *name)
     static unsigned char p[32];         /* no file's name is longer */
     short n;
 
-    for (n = 0; name[n] && n < 31; n++) p[n + 1] = (unsigned char)name[n];
+    for (n = 0; n < 31 && name[n]; n++) p[n + 1] = (unsigned char)name[n];
     p[0] = (unsigned char)n;
     return p;
 }
