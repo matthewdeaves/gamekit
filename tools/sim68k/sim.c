@@ -30,7 +30,7 @@ static u32 *spent;                      /* cycles per address / 2 */
 static struct Sym { u32 at, size; const char *name; uint64_t cy; } *sym;
 static int syms;
 
-static void Die(const char *why)
+static __attribute__((noreturn)) void Die(const char *why)
 {
     fprintf(stderr, "sim: %s at pc %06x (sp %06x)\n", why, start, R[15]);
     for (int i = 0; i < 16; i++) fprintf(stderr, "%s%08x", i % 8 ? " " : "\n", R[i]);
@@ -74,32 +74,40 @@ static u32 Indexed(u32 base)
     if (!(e & 0x800)) x = Sx(x, 2);
     return base + x + Sx(e & 0xFF, 1);
 }
+/* How far (a)+ and -(a) go: the stack stays even */
+static u32 Stride(int reg, int s) { return (u32)(s == 1 && reg == 7 ? 2 : s); }
+
+/* The modes that need no address register */
+static Ea Without(int reg, int s)
+{
+    Ea e = { 1, 0 };
+
+    cycles += s == 4 ? 4 : 0;
+    switch (reg) {
+    case 0: e.at = Sx(Next(), 2); cycles += 8; break;
+    case 1: e.at = Next4(); cycles += 12; break;
+    case 2: e.at = pc; e.at += Sx(Next(), 2); cycles += 8; break;
+    case 3: e.at = Indexed(pc); cycles += 10; break;
+    case 4: e.kind = 2; e.at = s == 4 ? Next4() : Next() & Msk(s); cycles += 4; break;
+    default: Die("bad address mode");
+    }
+    return e;
+}
 static Ea Get(int mode, int reg, int s)
 {
     static const int kBw[8] = { 0, 0, 4, 4, 6, 8, 10, 0 };
-    Ea e;
+    Ea e = { 1, 0 };
 
-    e.kind = 1;
-    e.at = 0;
-    cycles += (u32)kBw[mode] + (s == 4 && mode >= 2 && mode < 7 ? 4 : 0);
+    if (mode == 7) return Without(reg, s);
+    cycles += (u32)kBw[mode] + (s == 4 && mode >= 2 ? 4 : 0);
     switch (mode) {
     case 0: e.kind = 0; e.at = (u32)reg; break;
     case 1: e.kind = 0; e.at = (u32)reg + 8; break;
     case 2: e.at = R[8 + reg]; break;
-    case 3: e.at = R[8 + reg]; R[8 + reg] += (u32)(s == 1 && reg == 7 ? 2 : s); break;
-    case 4: R[8 + reg] -= (u32)(s == 1 && reg == 7 ? 2 : s); e.at = R[8 + reg]; break;
+    case 3: e.at = R[8 + reg]; R[8 + reg] += Stride(reg, s); break;
+    case 4: e.at = R[8 + reg] -= Stride(reg, s); break;
     case 5: e.at = R[8 + reg]; e.at += Sx(Next(), 2); break;
     case 6: e.at = Indexed(R[8 + reg]); break;
-    case 7:
-        cycles += s == 4 ? 4 : 0;
-        switch (reg) {
-        case 0: e.at = Sx(Next(), 2); cycles += 8; break;
-        case 1: e.at = Next4(); cycles += 12; break;
-        case 2: e.at = pc; e.at += Sx(Next(), 2); cycles += 8; break;
-        case 3: e.at = Indexed(pc); cycles += 10; break;
-        case 4: e.kind = 2; e.at = s == 4 ? Next4() : Next() & Msk(s); cycles += 4; break;
-        default: Die("bad address mode");
-        }
     }
     return e;
 }
@@ -118,12 +126,25 @@ static void Put(Ea e, int s, u32 v)
         Die("write to a constant");
     }
 }
-/* Cycles of an address by itself: LEA; the others add to it */
-static int AtCost(int mode, int reg)
+/* The address alone, for what costs by the way it is given: in a register, with
+ * a distance, with an index, in four bytes */
+static u32 Address(int mode, int reg, const int cost[4])
 {
-    static const int k[8] = { 0, 0, 4, 0, 0, 8, 12, 0 };
+    uint64_t c = cycles;
+    u32 at = Get(mode, reg, 2).at;
+    int way = mode == 2 ? 0 : mode == 6 || (mode == 7 && reg == 3) ? 2
+            : mode == 7 && reg == 1 ? 3 : 1;
 
-    return mode == 7 ? (reg == 1 || reg == 3 ? 12 : 8) : k[mode];
+    cycles = c + (u32)cost[way];
+    return at;
+}
+/* In a data register, with s 1 or 2 the rest of it stays */
+static void Set(int reg, int s, u32 v) { R[reg] = (R[reg] & ~Msk(s)) | (v & Msk(s)); }
+/* What a register and what memory costs, by size */
+static u32 Cost(int mode, int s, int reg, int regLong, int mem, int memLong)
+{
+    if (mode < 2) return (u32)(s == 4 ? regLong : reg);
+    return (u32)(s == 4 ? memLong : mem);
 }
 
 /* ---- Flags ---- */
@@ -153,26 +174,22 @@ static u32 Sub(u32 a, u32 b, int s, int x)      /* a - b - x */
     return r;
 }
 static void Cmp(u32 a, u32 b, int s) { int x = X; Sub(a & Msk(s), b & Msk(s), s, 0); X = x; }
+/* The conditions come in pairs, and the odd one is the even one's opposite. */
 static int Cond(int c)
 {
-    switch (c) {
-    case 0: return 1;
-    case 1: return 0;
-    case 2: return !C && !Z;
-    case 3: return C || Z;
-    case 4: return !C;
-    case 5: return C;
-    case 6: return !Z;
-    case 7: return Z;
-    case 8: return !V;
-    case 9: return V;
-    case 10: return !N;
-    case 11: return N;
-    case 12: return N == V;
-    case 13: return N != V;
-    case 14: return !Z && N == V;
-    default: return Z || N != V;
+    int is = 0;
+
+    switch (c >> 1) {
+    case 0: is = 1; break;
+    case 1: is = !C && !Z; break;
+    case 2: is = !C; break;
+    case 3: is = !Z; break;
+    case 4: is = !V; break;
+    case 5: is = !N; break;
+    case 6: is = N == V; break;
+    case 7: is = !Z && N == V; break;
     }
+    return c & 1 ? !is : is;
 }
 static void Push(u32 v) { R[15] -= 4; Wr(R[15], 4, v); }
 static int Bits(u32 v) { return __builtin_popcount(v); }
@@ -210,43 +227,42 @@ static u32 Shift(u32 v, int kind, int left, int n, int s)
 
 /* ---- One instruction ---- */
 
-static void Group0(u32 op, int mode, int reg)
+/* btst, bchg, bclr, bset; in a register, of 32 bits, or in a byte */
+static void Bit_Of(u32 op, int mode, int reg)
 {
-    static const char *kBad = "unknown bit or immediate instruction";
-    int s = 1 << (op >> 6 & 3), what = op >> 9 & 7, x;
-    u32 bit, v, imm;
+    static const u32 kRegister[4] = { 6, 8, 10, 8 };
+    int what = op >> 6 & 3;
+    u32 bit, v;
     Ea e;
 
-    if ((op & 0x100) || what == 4) {            /* bits */
-        if ((op & 0x100) && mode == 1) Die("movep");
-        what = op >> 6 & 3;
-        bit = op & 0x100 ? R[op >> 9 & 7] : Next();
-        cycles += op & 0x100 ? 0 : 4;
-        if (mode == 0) {
-            bit &= 31;
-            Z = !(R[reg] >> bit & 1);
-            cycles += what == 0 ? 6 : what == 2 ? 10 : 8;
-            if (what == 1) R[reg] ^= 1u << bit;
-            if (what == 2) R[reg] &= ~(1u << bit);
-            if (what == 3) R[reg] |= 1u << bit;
-            return;
-        }
-        cycles += what ? 8 : 4;
-        e = Get(mode, reg, 1);
-        v = Val(e, 1);
-        bit &= 7;
-        Z = !(v >> bit & 1);
-        if (what == 1) v ^= 1u << bit;
-        if (what == 2) v &= ~(1u << bit);
-        if (what == 3) v |= 1u << bit;
-        if (what) Wr(e.at, 1, v);
-        return;
-    }
+    if ((op & 0x100) && mode == 1) Die("movep");
+    bit = op & 0x100 ? R[op >> 9 & 7] : Next();
+    cycles += op & 0x100 ? 0 : 4;
+    cycles += mode == 0 ? kRegister[what] : what ? 8 : 4;
+    e = Get(mode, reg, mode == 0 ? 4 : 1);
+    v = Val(e, mode == 0 ? 4 : 1);
+    bit = 1u << (bit & (mode == 0 ? 31 : 7));
+    Z = !(v & bit);
+    if (what == 1) v ^= bit;
+    if (what == 2) v &= ~bit;
+    if (what == 3) v |= bit;
+    if (what) Put(e, mode == 0 ? 4 : 1, v);
+}
+
+/* or, and, sub, add, eor, cmp: what the instruction has with it into ea */
+static void Immediate(u32 op, int mode, int reg)
+{
+    static const char *kBad = "unknown bit or immediate instruction";
+    static const u32 kLong[8] = { 16, 14, 16, 16, 0, 16, 14, 0 };
+    int s = 1 << (op >> 6 & 3), what = op >> 9 & 7;
+    u32 v, imm;
+    Ea e;
+
     if (s == 8) Die(kBad);
     imm = s == 4 ? Next4() : Next() & Msk(s);
     if (mode == 7 && reg == 4) Die("operation on the flags");
-    if (mode == 0) cycles += s == 4 ? (what == 6 || what == 1 ? 14 : 16) : 8;
-    else cycles += what == 6 ? (s == 4 ? 12 : 8) : (s == 4 ? 20 : 12);
+    if (what == 6) cycles += Cost(mode == 0 ? 0 : 2, s, 8, 14, 8, 12);
+    else cycles += Cost(mode == 0 ? 0 : 2, s, 8, (int)kLong[what], 12, 20);
     e = Get(mode, reg, s);
     v = Val(e, s);
     switch (what) {
@@ -255,35 +271,35 @@ static void Group0(u32 op, int mode, int reg)
     case 2: v = Sub(v, imm, s, 0); break;
     case 3: v = Add(v, imm, s, 0); break;
     case 5: v ^= imm; Logic(v, s); break;
-    case 6: x = X; Sub(v, imm, s, 0); X = x; return;
+    case 6: Cmp(v, imm, s); return;
     default: Die(kBad);
     }
     Put(e, s, v);
 }
 
+static void Movem_Down(u32 list, int reg, int s)
+{
+    u32 a = R[8 + reg];
+    int i;
+
+    for (i = 0; i < 16; i++) {
+        if (list >> i & 1) { a -= (u32)s; Wr(a, s, R[15 - i]); }
+    }
+    R[8 + reg] = a;
+}
+
 static void Movem(u32 op, int mode, int reg)
 {
+    static const int kCost[4] = { 0, 4, 6, 8 };
     u32 list = Next(), a;
     int s = op & 0x40 ? 4 : 2, i, load = op >> 10 & 1;
 
     cycles += (load ? 12 : 8) + (u32)(Bits(list) * (s == 4 ? 8 : 4));
     if (mode == 4) {
-        a = R[8 + reg];
-        for (i = 0; i < 16; i++) {
-            if (list >> i & 1) { a -= (u32)s; Wr(a, s, R[15 - i]); }
-        }
-        R[8 + reg] = a;
+        Movem_Down(list, reg, s);
         return;
     }
-    if (mode == 3) {
-        a = R[8 + reg];
-    } else {
-        uint64_t c = cycles;
-
-        a = Get(mode, reg, 2).at;
-        cycles = c + (u32)(mode == 2 ? 0 : mode == 6 || (mode == 7 && reg == 3) ? 6
-                           : mode == 7 && reg == 1 ? 8 : 4);
-    }
+    a = mode == 3 ? R[8 + reg] : Address(mode, reg, kCost);
     for (i = 0; i < 16; i++) {
         if (!(list >> i & 1)) continue;
         if (load) R[i] = Sx(Rd(a, s), s);
@@ -306,304 +322,370 @@ static void Trap(int n)
     else Die("trap");
 }
 
-static int Group4(u32 op, int mode, int reg)
+static void Link(int reg)
 {
-    int s = 1 << (op >> 6 & 3), x;
-    u32 v, a;
-    uint64_t c;
-    Ea e;
-
-    if (op == 0x4E40) return 0;
-    if ((op & 0xFFF0) == 0x4E40) { Trap(op & 15); return 1; }
-    if (op == 0x4E75) { pc = Rd(R[15], 4); R[15] += 4; cycles += 16; return 1; }
-    if (op == 0x4E71) { cycles += 4; return 1; }
-    if ((op & 0xFFF8) == 0x4E50) {
-        Push(R[8 + reg]);
-        R[8 + reg] = R[15];
-        R[15] += Sx(Next(), 2);
-        cycles += 16;
-        return 1;
-    }
-    if ((op & 0xFFF8) == 0x4E58) {
-        R[15] = R[8 + reg];
-        v = Rd(R[15], 4);
-        R[15] += 4;
-        R[8 + reg] = v;
-        cycles += 12;
-        return 1;
-    }
-    if ((op & 0xFF80) == 0x4E80) {              /* jsr, jmp */
-        c = cycles;
-        a = Get(mode, reg, 2).at;
-        cycles = c + (u32)(mode == 2 ? 8 : mode == 6 || (mode == 7 && reg == 3) ? 14
-                           : mode == 7 && reg == 1 ? 12 : 10);
-        if (!(op & 0x40)) { Push(pc); cycles += 8; }
-        pc = a;
-        return 1;
-    }
-    if ((op & 0x1C0) == 0x1C0) {                /* lea */
-        c = cycles;
-        a = Get(mode, reg, 2).at;
-        cycles = c + (u32)AtCost(mode, reg);
-        R[8 + (op >> 9 & 7)] = a;
-        return 1;
-    }
-    if ((op & 0xFFF8) == 0x4840) {
-        R[reg] = R[reg] >> 16 | R[reg] << 16;
-        Logic(R[reg], 4);
-        cycles += 4;
-        return 1;
-    }
-    if ((op & 0xFFB8) == 0x4880) {              /* ext */
-        if (op & 0x40) R[reg] = Sx(R[reg], 2);
-        else R[reg] = (R[reg] & 0xFFFF0000u) | (Sx(R[reg], 1) & 0xFFFF);
-        Logic(R[reg], op & 0x40 ? 4 : 2);
-        cycles += 4;
-        return 1;
-    }
-    if ((op & 0xFFC0) == 0x4840) {              /* pea */
-        c = cycles;
-        a = Get(mode, reg, 2).at;
-        cycles = c + 8 + (u32)AtCost(mode, reg);
-        Push(a);
-        return 1;
-    }
-    if ((op & 0xFB80) == 0x4880) { Movem(op, mode, reg); return 1; }
-    if (s == 8) Die("unknown instruction, group 4");
-    switch (op >> 8 & 15) {
-    case 10:                                    /* tst */
-        e = Get(mode, reg, s);
-        Logic(Val(e, s), s);
-        cycles += 4;
-        return 1;
-    case 0: case 2: case 4: case 6:
-        cycles += mode < 2 ? (s == 4 ? 6 : 4) : (s == 4 ? 12 : 8);
-        e = Get(mode, reg, s);
-        v = Val(e, s);
-        switch (op >> 8 & 15) {
-        case 0: x = Z; v = Sub(0, v, s, X); Z = Z && x; break;
-        case 2: v = 0; Logic(v, s); break;
-        case 4: v = Sub(0, v, s, 0); break;
-        default: v = ~v; Logic(v, s);
-        }
-        Put(e, s, v);
-        return 1;
-    }
-    Die("unknown instruction, group 4");
-    return 0;
+    Push(R[8 + reg]);
+    R[8 + reg] = R[15];
+    R[15] += Sx(Next(), 2);
+    cycles += 16;
 }
 
-static void Arith(u32 op, int mode, int reg)    /* 8 9 B C D */
+static void Unlink(int reg)
 {
-    int g = op >> 12, dn = op >> 9 & 7, om = op >> 6 & 7, s = 1 << (om & 3), x;
-    u32 v, r;
+    u32 v;
+
+    R[15] = R[8 + reg];
+    v = Rd(R[15], 4);
+    R[15] += 4;
+    R[8 + reg] = v;
+    cycles += 12;
+}
+
+static void Jump(u32 op, int mode, int reg)
+{
+    static const int kCost[4] = { 8, 10, 14, 12 };
+    u32 a = Address(mode, reg, kCost);
+
+    if (!(op & 0x40)) { Push(pc); cycles += 8; }        /* jsr */
+    pc = a;
+}
+
+/* Where the program goes on, and its frames; 0: it is something else */
+static int Flow(u32 op, int mode, int reg)
+{
+    if (op == 0x4E75) { pc = Rd(R[15], 4); R[15] += 4; cycles += 16; }
+    else if (op == 0x4E71) cycles += 4;
+    else if ((op & 0xFFF0) == 0x4E40) Trap(op & 15);
+    else if ((op & 0xFFF8) == 0x4E50) Link(reg);
+    else if ((op & 0xFFF8) == 0x4E58) Unlink(reg);
+    else if ((op & 0xFF80) == 0x4E80) Jump(op, mode, reg);
+    else return 0;
+    return 1;
+}
+
+static void Extend(u32 op, int reg)
+{
+    if (op & 0x40) R[reg] = Sx(R[reg], 2);
+    else Set(reg, 2, Sx(R[reg], 1));
+    Logic(R[reg], op & 0x40 ? 4 : 2);
+    cycles += 4;
+}
+
+static void Swap(int reg)
+{
+    R[reg] = R[reg] >> 16 | R[reg] << 16;
+    Logic(R[reg], 4);
+    cycles += 4;
+}
+
+/* negx, clr, neg, not, tst */
+static void Unary(u32 op, int mode, int reg)
+{
+    int s = 1 << (op >> 6 & 3), what = op >> 8 & 15, x = Z;
+    u32 v;
     Ea e;
 
-    if ((om & 3) == 3) {
-        if (g == 8 || g == 12) {                /* div, mul */
-            e = Get(mode, reg, 2);
-            v = Val(e, 2);
-            if (g == 12) {
-                if (om == 3) {
-                    R[dn] = (R[dn] & 0xFFFF) * v;
-                    cycles += 38 + 2 * (u32)Bits(v);
-                } else {
-                    R[dn] = (u32)((s32)(int16_t)R[dn] * (s32)(int16_t)v);
-                    cycles += 38 + 2 * (u32)Bits((v ^ v << 1) & 0xFFFF);
-                }
-                Logic(R[dn], 4);
-                return;
-            }
-            if (!v) Die("division by zero");
-            if (om == 3) {
-                u32 q = R[dn] / v;
-
-                cycles += 133;
-                C = 0;
-                if (q > 0xFFFF) { V = 1; return; }
-                R[dn] = R[dn] % v << 16 | q;
-                Logic(q, 2);
-            } else {
-                s32 a = (s32)R[dn], b = (int16_t)v, q = a / b;
-
-                cycles += 152;
-                C = 0;
-                if (q > 32767 || q < -32768) { V = 1; return; }
-                R[dn] = (u32)(a % b) << 16 | ((u32)q & 0xFFFF);
-                Logic((u32)q, 2);
-            }
-            return;
-        }
-        s = om == 7 ? 4 : 2;                    /* adda suba cmpa */
-        e = Get(mode, reg, s);
-        v = Sx(Val(e, s), s);
-        if (g == 11) { Cmp(R[8 + dn], v, 4); cycles += 6; return; }
-        cycles += s == 2 || mode < 2 || (mode == 7 && reg == 4) ? 8 : 6;
-        if (g == 13) R[8 + dn] += v;
-        else R[8 + dn] -= v;
-        return;
-    }
-    if (om < 4) {                               /* ea with dn into dn */
-        e = Get(mode, reg, s);
-        v = Val(e, s);
-        r = R[dn] & Msk(s);
-        cycles += s < 4 ? 4 : g != 11 && (mode < 2 || (mode == 7 && reg == 4)) ? 8 : 6;
-        switch (g) {
-        case 8: r |= v; Logic(r, s); break;
-        case 12: r &= v; Logic(r, s); break;
-        case 9: r = Sub(r, v, s, 0); break;
-        case 13: r = Add(r, v, s, 0); break;
-        default: Cmp(r, v, s); return;
-        }
-        R[dn] = (R[dn] & ~Msk(s)) | r;
-        return;
-    }
-    if (g == 11) {
-        if (mode == 1) {                        /* cmpm */
-            v = Rd(R[8 + reg], s);
-            R[8 + reg] += (u32)s;
-            r = Rd(R[8 + dn], s);
-            R[8 + dn] += (u32)s;
-            Cmp(r, v, s);
-            cycles += s == 4 ? 20 : 12;
-            return;
-        }
-        cycles += mode == 0 ? (s == 4 ? 8 : 4) : (s == 4 ? 12 : 8);
-        e = Get(mode, reg, s);
-        v = Val(e, s) ^ (R[dn] & Msk(s));
-        Logic(v, s);
-        Put(e, s, v);
-        return;
-    }
-    if (mode < 2 && g == 12) {                  /* exg */
-        int a = dn, b = reg;
-
-        if (om == 5) { if (mode == 1) { a += 8; b += 8; } }
-        else if (om == 6 && mode == 1) b += 8;
-        else Die("abcd");
-        v = R[a]; R[a] = R[b]; R[b] = v;
-        cycles += 6;
-        return;
-    }
-    if (mode < 2) {                             /* addx subx */
-        if (g == 8) Die("sbcd");
-        if (mode == 1) Die("addx in memory");
-        x = Z;
-        v = R[reg] & Msk(s);
-        r = R[dn] & Msk(s);
-        r = g == 13 ? Add(r, v, s, X) : Sub(r, v, s, X);
-        Z = r ? 0 : x;
-        R[dn] = (R[dn] & ~Msk(s)) | r;
-        cycles += s == 4 ? 8 : 4;
-        return;
-    }
-    cycles += s == 4 ? 12 : 8;
+    if (s == 8 || (what & 1) || what == 8 || what > 10) Die("unknown instruction, group 4");
+    cycles += what == 10 ? 4 : Cost(mode, s, 4, 6, 8, 12);
     e = Get(mode, reg, s);
     v = Val(e, s);
-    r = R[dn] & Msk(s);
-    switch (g) {
-    case 8: v |= r; Logic(v, s); break;
-    case 12: v &= r; Logic(v, s); break;
-    case 9: v = Sub(v, r, s, 0); break;
-    default: v = Add(v, r, s, 0);
+    switch (what) {
+    case 0: v = Sub(0, v, s, X); Z = Z && x; break;
+    case 2: v = 0; Logic(v, s); break;
+    case 4: v = Sub(0, v, s, 0); break;
+    case 6: v = ~v; Logic(v, s); break;
+    default: Logic(v, s); return;
     }
     Put(e, s, v);
 }
 
+static void Group4(u32 op, int mode, int reg)
+{
+    static const int kCost[4] = { 4, 8, 12, 12 };       /* of an address by itself */
+
+    if (Flow(op, mode, reg)) return;
+    if ((op & 0x1C0) == 0x1C0) R[8 + (op >> 9 & 7)] = Address(mode, reg, kCost);    /* lea */
+    else if ((op & 0xFFF8) == 0x4840) Swap(reg);
+    else if ((op & 0xFFB8) == 0x4880) Extend(op, reg);
+    else if ((op & 0xFFC0) == 0x4840) { Push(Address(mode, reg, kCost)); cycles += 8; }
+    else if ((op & 0xFB80) == 0x4880) Movem(op, mode, reg);
+    else Unary(op, mode, reg);
+}
+
+static void Multiply(int dn, u32 v, int with_sign)
+{
+    if (with_sign) {
+        R[dn] = (u32)((s32)(int16_t)R[dn] * (s32)(int16_t)v);
+        cycles += 38 + 2 * (u32)Bits((v ^ v << 1) & 0xFFFF);
+    } else {
+        R[dn] = (R[dn] & 0xFFFF) * v;
+        cycles += 38 + 2 * (u32)Bits(v);
+    }
+    Logic(R[dn], 4);
+}
+
+static void Divide(int dn, u32 v, int with_sign)
+{
+    u32 q, rest;
+    int fits;
+
+    if (!v) Die("division by zero");
+    if (with_sign) {
+        s32 a = (s32)R[dn], b = (int16_t)v;
+
+        q = (u32)(a / b);
+        rest = (u32)(a % b);
+        fits = a / b <= 32767 && a / b >= -32768;
+        cycles += 152;
+    } else {
+        q = R[dn] / v;
+        rest = R[dn] % v;
+        fits = q <= 0xFFFF;
+        cycles += 133;
+    }
+    C = 0;
+    V = !fits;
+    if (!fits) return;
+    R[dn] = rest << 16 | (q & 0xFFFF);
+    Logic(q, 2);
+}
+
+/* The groups of instructions that count */
+enum { OR_DIV = 8, SUB, CMP_EOR = 11, AND_MUL, ADD };
+
+/* or, sub, and, add of two values; the flags too */
+static u32 Two(int g, u32 a, u32 b, int s)
+{
+    u32 v = 0;
+
+    switch (g) {
+    case OR_DIV:  v = a | b; Logic(v, s); break;
+    case AND_MUL: v = a & b; Logic(v, s); break;
+    case SUB:     v = Sub(a, b, s, 0); break;
+    case ADD:     v = Add(a, b, s, 0); break;
+    }
+    return v;
+}
+
+/* A register or a constant is there at once: long sums then take 8, not 6. */
+static int At_Once(int mode, int reg) { return mode < 2 || (mode == 7 && reg == 4); }
+
+/* adda suba cmpa */
+static void To_Address(int g, int dn, int s, int mode, int reg)
+{
+    u32 v = Sx(Val(Get(mode, reg, s), s), s);
+
+    if (g == CMP_EOR) { Cmp(R[8 + dn], v, 4); cycles += 6; return; }
+    cycles += s == 2 || At_Once(mode, reg) ? 8 : 6;
+    R[8 + dn] += g == ADD ? v : (u32)-v;
+}
+
+/* ea with dn into dn, or only compared */
+static void To_Register(int g, int dn, int s, int mode, int reg)
+{
+    u32 v = Val(Get(mode, reg, s), s), r = R[dn] & Msk(s);
+
+    cycles += s < 4 ? 4 : g != CMP_EOR && At_Once(mode, reg) ? 8 : 6;
+    if (g == CMP_EOR) Cmp(r, v, s);
+    else Set(dn, s, Two(g, r, v, s));
+}
+
+static void Cmpm(int dn, int s, int reg)
+{
+    u32 v = Rd(R[8 + reg], s), r;
+
+    R[8 + reg] += (u32)s;
+    r = Rd(R[8 + dn], s);
+    R[8 + dn] += (u32)s;
+    Cmp(r, v, s);
+    cycles += s == 4 ? 20 : 12;
+}
+
+static void Eor(int dn, int s, int mode, int reg)
+{
+    u32 v;
+    Ea e;
+
+    cycles += Cost(mode, s, 4, 8, 8, 12);
+    e = Get(mode, reg, s);
+    v = Val(e, s) ^ (R[dn] & Msk(s));
+    Logic(v, s);
+    Put(e, s, v);
+}
+
+static void Exchange(int om, int a, int b, int mode)
+{
+    u32 v;
+
+    if (om == 5 && mode == 1) { a += 8; b += 8; }       /* two addresses */
+    else if (om == 6 && mode == 1) b += 8;
+    else if (om != 5) Die("abcd");
+    v = R[a]; R[a] = R[b]; R[b] = v;
+    cycles += 6;
+}
+
+/* addx subx: Z only ever goes away */
+static void With_X(int g, int dn, int s, int mode, int reg)
+{
+    u32 v = R[reg] & Msk(s), r = R[dn] & Msk(s);
+    int x = Z;
+
+    if (g == OR_DIV) Die("sbcd");
+    if (mode == 1) Die("addx in memory");
+    r = g == ADD ? Add(r, v, s, X) : Sub(r, v, s, X);
+    Z = r ? 0 : x;
+    Set(dn, s, r);
+    cycles += s == 4 ? 8 : 4;
+}
+
+static void To_Memory(int g, int dn, int s, int mode, int reg)
+{
+    Ea e;
+
+    cycles += s == 4 ? 12 : 8;
+    e = Get(mode, reg, s);
+    Put(e, s, Two(g, Val(e, s), R[dn] & Msk(s), s));
+}
+
+static void Arith(u32 op, int mode, int reg)
+{
+    int g = op >> 12, dn = op >> 9 & 7, om = op >> 6 & 7, s = 1 << (om & 3);
+
+    if ((om & 3) == 3) {
+        if (g == AND_MUL) Multiply(dn, Val(Get(mode, reg, 2), 2), om == 7);
+        else if (g == OR_DIV) Divide(dn, Val(Get(mode, reg, 2), 2), om == 7);
+        else To_Address(g, dn, om == 7 ? 4 : 2, mode, reg);
+    } else if (om < 4) {
+        To_Register(g, dn, s, mode, reg);
+    } else if (g == CMP_EOR) {
+        if (mode == 1) Cmpm(dn, s, reg);
+        else Eor(dn, s, mode, reg);
+    } else if (mode >= 2) {
+        To_Memory(g, dn, s, mode, reg);
+    } else if (g == AND_MUL) {
+        Exchange(om, dn, reg, mode);
+    } else {
+        With_X(g, dn, s, mode, reg);
+    }
+}
+
+static void Move(u32 op, int mode, int reg)
+{
+    static const int kSize[4] = { 0, 1, 4, 2 };
+    int s = kSize[op >> 12], way = op >> 6 & 7;
+    u32 v = Val(Get(mode, reg, s), s);
+    Ea to = Get(way, op >> 9 & 7, s);
+
+    if (way == 4) cycles -= 2;
+    cycles += 4;
+    if (way != 1) Logic(v, s);
+    Put(to, s, v);
+}
+
+static void Count_Down(int reg, int done)       /* dbcc */
+{
+    u32 to = pc, n = (R[reg] - 1) & 0xFFFF;
+
+    to += Sx(Next(), 2);
+    if (done) { cycles += 12; return; }
+    Set(reg, 2, n);
+    if (n != 0xFFFF) { pc = to; cycles += 10; }
+    else cycles += 14;
+}
+
+/* addq, subq; scc, dbcc */
+static void Quick(u32 op, int mode, int reg)
+{
+    int s = 1 << (op >> 6 & 3), c;
+    u32 n = op >> 9 & 7, v;
+    Ea e;
+
+    if (s == 8) {
+        c = Cond(op >> 8 & 15);
+        if (mode == 1) { Count_Down(reg, c); return; }
+        cycles += mode == 0 ? (c ? 6 : 4) : 8;
+        Put(Get(mode, reg, 1), 1, c ? 0xFF : 0);
+        return;
+    }
+    if (!n) n = 8;
+    if (mode == 1) {
+        R[8 + reg] += op & 0x100 ? (u32)-n : n;
+        cycles += 8;
+        return;
+    }
+    cycles += Cost(mode, s, 4, 8, 8, 12);
+    e = Get(mode, reg, s);
+    v = Val(e, s);
+    Put(e, s, op & 0x100 ? Sub(v, n, s, 0) : Add(v, n, s, 0));
+}
+
+static void Branch(u32 op, int mode, int reg)
+{
+    int in_word = (op & 0xFF) == 0, n = op >> 8 & 15;
+    u32 to = pc;
+
+    (void)mode;
+    (void)reg;
+    to += in_word ? Sx(Next(), 2) : Sx(op & 0xFF, 1);
+    if ((op & 0xFF) == 0xFF) Die("68020 branch");
+    if (n == 1) { Push(pc); pc = to; cycles += 18; }
+    else if (Cond(n)) { pc = to; cycles += 10; }
+    else cycles += in_word ? 12 : 8;
+}
+
+static void Shifts(u32 op, int mode, int reg)
+{
+    int s = 1 << (op >> 6 & 3), n = op >> 9 & 7;
+    Ea e;
+
+    if (s == 8) {
+        if (op & 0x800) Die("bit field");
+        cycles += 8;
+        e = Get(mode, reg, 2);
+        Wr(e.at, 2, Shift(Rd(e.at, 2), op >> 9 & 3, op >> 8 & 1, 1, 2));
+        return;
+    }
+    n = op & 0x20 ? (int)(R[n] & 63) : n ? n : 8;
+    Set(reg, s, Shift(R[reg], op >> 3 & 3, op >> 8 & 1, n, s));
+    cycles += (s == 4 ? 8 : 6) + 2 * (u32)n;
+}
+
+static void Group0(u32 op, int mode, int reg)
+{
+    if ((op & 0x100) || (op >> 9 & 7) == 4) Bit_Of(op, mode, reg);
+    else Immediate(op, mode, reg);
+}
+
+static void Moveq(u32 op, int mode, int reg)
+{
+    (void)mode;
+    (void)reg;
+    R[op >> 9 & 7] = Sx(op & 0xFF, 1);
+    Logic(op & 0xFF, 1);
+    cycles += 4;
+}
+
+static void Unknown(u32 op, int mode, int reg)
+{
+    (void)op;
+    (void)mode;
+    (void)reg;
+    Die("unknown instruction");
+}
+
+/* 0: the program has ended. */
 static int Step(void)
 {
-    u32 op, v;
-    int mode, reg, s, n, c, x;
-    Ea e, f;
+    static void (*const kGroup[16])(u32 op, int mode, int reg) = {
+        Group0, Move, Move, Move, Group4, Quick, Branch, Moveq,
+        Arith, Arith, Unknown, Arith, Arith, Arith, Shifts, Unknown
+    };
+    u32 op;
 
     start = pc;
     op = Next();
-    mode = op >> 3 & 7;
-    reg = op & 7;
-    switch (op >> 12) {
-    case 0:
-        Group0(op, mode, reg);
-        break;
-    case 1: case 2: case 3:
-        s = op >> 12 == 1 ? 1 : op >> 12 == 3 ? 2 : 4;
-        e = Get(mode, reg, s);
-        v = Val(e, s);
-        n = op >> 6 & 7;
-        f = Get(n, op >> 9 & 7, s);
-        if (n == 4) cycles -= 2;
-        cycles += 4;
-        if (n != 1) Logic(v, s);
-        Put(f, s, v);
-        break;
-    case 4:
-        return Group4(op, mode, reg);
-    case 5:
-        s = 1 << (op >> 6 & 3);
-        if (s == 8) {
-            c = Cond(op >> 8 & 15);
-            if (mode == 1) {
-                v = pc;
-                v += Sx(Next(), 2);
-                if (c) { cycles += 12; break; }
-                n = (int)((R[reg] - 1) & 0xFFFF);
-                R[reg] = (R[reg] & 0xFFFF0000u) | (u32)n;
-                if (n != 0xFFFF) { pc = v; cycles += 10; }
-                else cycles += 14;
-                break;
-            }
-            cycles += mode == 0 ? (c ? 6 : 4) : 8;
-            Put(Get(mode, reg, 1), 1, c ? 0xFF : 0);
-            break;
-        }
-        n = op >> 9 & 7;
-        if (!n) n = 8;
-        if (mode == 1) {
-            R[8 + reg] += (u32)(op & 0x100 ? -n : n);
-            cycles += 8;
-            break;
-        }
-        cycles += mode == 0 ? (s == 4 ? 8 : 4) : (s == 4 ? 12 : 8);
-        e = Get(mode, reg, s);
-        v = Val(e, s);
-        Put(e, s, op & 0x100 ? Sub(v, (u32)n, s, 0) : Add(v, (u32)n, s, 0));
-        break;
-    case 6:
-        v = pc;
-        s = (op & 0xFF) == 0;
-        v += s ? Sx(Next(), 2) : Sx(op & 0xFF, 1);
-        if ((op & 0xFF) == 0xFF) Die("68020 branch");
-        n = op >> 8 & 15;
-        if (n == 1) { Push(pc); pc = v; cycles += 18; break; }
-        if (Cond(n)) { pc = v; cycles += 10; }
-        else cycles += s ? 12 : 8;
-        break;
-    case 7:
-        R[op >> 9 & 7] = Sx(op & 0xFF, 1);
-        Logic(op & 0xFF, 1);
-        cycles += 4;
-        break;
-    case 8: case 9: case 11: case 12: case 13:
-        Arith(op, mode, reg);
-        break;
-    case 14:
-        s = 1 << (op >> 6 & 3);
-        if (s == 8) {
-            if (op & 0x800) Die("bit field");
-            cycles += 8;
-            e = Get(mode, reg, 2);
-            Wr(e.at, 2, Shift(Rd(e.at, 2), op >> 9 & 3, op >> 8 & 1, 1, 2));
-            break;
-        }
-        n = op >> 9 & 7;
-        n = op & 0x20 ? (int)(R[n] & 63) : n ? n : 8;
-        x = op >> 3 & 3;
-        v = Shift(R[reg], x, op >> 8 & 1, n, s);
-        R[reg] = (R[reg] & ~Msk(s)) | v;
-        cycles += (s == 4 ? 8 : 6) + 2 * (u32)n;
-        break;
-    default:
-        Die("unknown instruction");
-    }
+    if (op == 0x4E40) return 0;                 /* trap #0 */
+    kGroup[op >> 12](op, op >> 3 & 7, op & 7);
     return 1;
 }
 
@@ -622,9 +704,9 @@ static void Load(const char *path)
     if (!f) { perror(path); exit(2); }
     fseek(f, 0, SEEK_END);
     n = ftell(f);
-    rewind(f);
+    if (n <= 0 || fseek(f, 0, SEEK_SET)) exit(2);
     file = malloc((size_t)n);
-    if (fread(file, 1, (size_t)n, f) != (size_t)n) exit(2);
+    if (!file || fread(file, 1, (size_t)n, f) != (size_t)n) exit(2);
     fclose(f);
     pc = B4(file + 24);
     for (i = 0; i < B2(file + 44); i++) {
@@ -659,6 +741,41 @@ static int ByCy(const void *a, const void *b)
     return x > y ? -1 : x < y;
 }
 
+/* PROFILE: the functions that took most; WHERE=name: that one's instructions */
+static void Where(const char *name)
+{
+    int i;
+    u32 a;
+
+    for (i = 0; i < syms; i++) {
+        if (strcmp(sym[i].name, name)) continue;
+        for (a = sym[i].at; a < sym[i].at + sym[i].size; a += 2)
+            if (spent[a >> 1]) printf("%6x %10u %5.2f%%\n", a, spent[a >> 1],
+                                      100.0 * spent[a >> 1] / (double)counted);
+    }
+}
+
+static void Report(void)
+{
+    const char *where = getenv("WHERE");
+    int i;
+
+    if (!sym) Die("no names in the program");
+    qsort(sym, (size_t)syms, sizeof(*sym), ByAt);
+    for (i = 0; i < syms; i++) {
+        u32 a = sym[i].at, end = i + 1 < syms ? sym[i + 1].at : a + sym[i].size;
+
+        for (; a < end; a += 2) sym[i].cy += spent[a >> 1];
+    }
+    if (where) Where(where);
+    qsort(sym, (size_t)syms, sizeof(*sym), ByCy);
+    for (i = 0; i < syms && i < 25 && sym[i].cy; i++)
+        printf("%6.2f%% %12llu  %s\n", 100.0 * (double)sym[i].cy / (double)counted,
+               (unsigned long long)sym[i].cy, sym[i].name);
+    printf("%llu cycles counted, %llu instructions\n",
+           (unsigned long long)counted, (unsigned long long)count);
+}
+
 int main(int argc, char **argv)
 {
     uint64_t before;
@@ -667,6 +784,7 @@ int main(int argc, char **argv)
     if (argc < 2) return 2;
     Load(argv[1]);
     spent = calloc(MEM / 2, sizeof(*spent));
+    if (!spent) return 2;
     for (i = 2; i < argc && i < 10; i++) R[i - 2] = (u32)atoi(argv[i]);
     R[15] = MEM - 16;
     do {
@@ -679,28 +797,6 @@ int main(int argc, char **argv)
         }
     } while (k);
     fflush(stdout);
-    if (getenv("PROFILE")) {
-        qsort(sym, (size_t)syms, sizeof(*sym), ByAt);
-        for (i = 0; i < syms; i++) {
-            u32 a = sym[i].at, end = i + 1 < syms ? sym[i + 1].at : a + sym[i].size;
-
-            for (; a < end; a += 2) sym[i].cy += spent[a >> 1];
-        }
-        if (getenv("WHERE")) {
-            u32 a;
-
-            for (i = 0; i < syms; i++) if (!strcmp(sym[i].name, getenv("WHERE")))
-                for (a = sym[i].at; a < sym[i].at + sym[i].size; a += 2)
-                    if (spent[a >> 1]) printf("%6x %10u %5.2f%%\n", a, spent[a >> 1],
-                                              100.0 * spent[a >> 1] / (double)counted);
-        }
-        qsort(sym, (size_t)syms, sizeof(*sym), ByCy);
-        for (i = 0; i < syms && i < 25 && sym[i].cy; i++)
-            printf("%6.2f%% %12llu  %s\n", 100.0 * (double)sym[i].cy / (double)counted,
-                   (unsigned long long)sym[i].cy, sym[i].name);
-        printf("%llu cycles counted, %llu instructions\n",
-               (unsigned long long)counted,
-               (unsigned long long)count);
-    }
+    if (getenv("PROFILE")) Report();
     return 0;
 }
