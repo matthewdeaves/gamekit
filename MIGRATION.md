@@ -1,7 +1,7 @@
 # How the four games come to GameKit
 
 Written against Crown and Tusk d1be8b9, Deep Ping 7a62e43, PeerChess f09ef92
-and FuseBots 16d472d, all read only. Nothing here has been tried in a game yet.
+and FuseBots 16d472d (its bench: eacd0f9), all read only. Nothing here has been tried in a game yet.
 Line counts are what goes, before the few lines that come.
 
 Order: Crown and Tusk, Deep Ping, PeerChess, FuseBots. The first two have the
@@ -28,6 +28,11 @@ can be undone alone. Before the first: run the game's SE bench on the commit as
 it is and keep the figures. After each: the host tests, the same pictures
 where the game compares them, the bench again. More than 1 % slower in any
 scene: do not commit it, and tell GameKit why.
+
+A bench is the same `n` pictures, timed for the commit and for the one before
+it, one after the other on the same machine. Never compare with a figure of
+another day: the game, the emulator and the load of its host have changed. The
+figures below only say what to expect.
 
 **Screen before input.** If a game has `gk_screen` but still its own events, it
 calls from them, all in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and
@@ -205,9 +210,8 @@ Traps:
 - **Sound by need.** The game loads the sounds only when they are on, to leave
   the memory to the search. So call `GkSound_Open` and `GkSound_Close` where it
   called `Sound_On`, not `GkSound_On`. Give all twelve the same rank: then the
-  sound that ends first gives way, as now. A Mac that cannot play is silent:
-  `GkSound_Open` does not say so. If "This Mac cannot play the sounds now" is
-  to stay, ask GameKit for the number of voices.
+  sound that ends first gives way, as now. Where
+  `GkSound_Open` gives 0, "This Mac cannot play the sounds now".
 - **Two files in turn, each with a number and a checksum**: this safety stays
   in the game, on top of `GkFile`. `GkFile_Write` wants all bytes at once: put
   the head and the game together in `sTwo[0]`, whose content is not needed
@@ -229,9 +233,8 @@ from here. It keeps its picture of tiles (`Blit1_Pack`, `Blit1_DrawList`,
 the fast filler, 22 kHz), its input (accumulated presses, two players,
 controllers), its window and its SDL2 renderer.
 
-**The figures that must not rise**, ticks of `bench/fusebots.sh`: 513 quiet and
-798 busy. Take them again at the commit you start from; these are from the
-branch before it was merged.
+**The figures that must not rise**, ticks of `bench/fusebots.sh`: 515 quiet and
+801 busy at eacd0f9, with everything merged.
 
 | Step | Goes | Comes |
 |---|---|---|
