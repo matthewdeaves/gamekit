@@ -278,37 +278,50 @@ static void Copy_World(const GkArea *a, short n)
     HSetState((Handle)pm, state);
 }
 
-/* The pointer hides while an area in its way is copied. ShieldCursor gets the
- * area in the screen's coordinates, and no offset: with a wrong one the pixels
- * behind the pointer come back stale. */
-static void Shield(const GkArea *a, Point origin)
+/* The pointer goes where an area in its way is copied, and stands still while any
+ * is: the interrupt that draws it leaves it alone while CrsrBusy is set. Where it
+ * is drawn the system keeps in CrsrRect. It puts back whole words around it, so
+ * its way is wider. ShieldCursor gets the screen's coordinates and no offset:
+ * with a wrong one the pixels behind the pointer come back stale. */
+#define POINTER ((const Rect *)LowMem(0x083C))
+#define AROUND  32
+
+static void Copy_One(const GkArea *a, Point origin)
 {
+    const short row = qd.screenBits.rowBytes;
+    const Rect *pointer = POINTER;
+    const UInt8 busy = LMGetCrsrBusy();
     Rect r;                     /* no SetRect, a trap: this is every cell */
     Point none;
+    int near;
 
-    none.h = none.v = 0;
     r.left = (short)(origin.h + a->x);
     r.top = (short)(origin.v + a->y);
     r.right = (short)(r.left + a->w);
     r.bottom = (short)(r.top + a->h);
-    ShieldCursor(&r, none);
+    LMSetCrsrBusy(1);
+    near = !sHidden && r.top < pointer->bottom && r.bottom > pointer->top
+        && r.left < pointer->right + AROUND && r.right > pointer->left - AROUND;
+    if (near) {
+        LMSetCrsrBusy(busy);
+        none.h = none.v = 0;
+        ShieldCursor(&r, none);
+    }
+    GkBits1_Copy(sGlass + (long)a->y * row, row,
+                 sPic.bits + (long)a->y * sPic.rowBytes, sPic.rowBytes,
+                 (short)(a->x >> 3), (short)((a->x + a->w) >> 3), a->h);
+    if (near) ShowCursor();
+    else LMSetCrsrBusy(busy);
 }
 
 static void Copy_Glass(const GkArea *a, short n)
 {
-    const short row = qd.screenBits.rowBytes;
     Point origin;
 
     origin.h = sLeft;
     origin.v = sTop;
     LocalToGlobal(&origin);
-    for (; n > 0; n--, a++) {                   /* mull-ignore: cxx_gt_to_ge, an old one again */
-        if (!sHidden) Shield(a, origin);
-        GkBits1_Copy(sGlass + (long)a->y * row, row,
-                     sPic.bits + (long)a->y * sPic.rowBytes, sPic.rowBytes,
-                     (short)(a->x >> 3), (short)((a->x + a->w) >> 3), a->h);
-        if (!sHidden) ShowCursor();
-    }
+    for (; n > 0; n--, a++) Copy_One(a, origin);    /* mull-ignore: cxx_gt_to_ge, an old one again */
 }
 
 static void Show(const GkArea *a, short n)

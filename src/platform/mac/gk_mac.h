@@ -19,6 +19,15 @@ void GkMac_Suspend(int away);           /* another program came or went */
 void GkMac_ToPicture(Point *p);         /* from the screen's coordinates */
 void GkMac_Mouse(Point *p);             /* where it is now, in the picture's */
 
+/* A fixed address, which the compiler would take for a mistake */
+#ifndef LowMem                          /* the tests have their own */
+static __inline__ Ptr LowMem(long address)
+{
+    __asm__ ("" : "+r" (address));
+    return (Ptr)address;
+}
+#endif
+
 /* From gk_speaker.c to the music */
 int GkMac_Manager(void);                /* Sound Manager 3 is here */
 /* The music has the driver of an old Mac: effects are lent to it, one at a

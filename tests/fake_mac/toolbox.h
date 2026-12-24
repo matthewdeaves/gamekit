@@ -17,6 +17,7 @@
 typedef char *Ptr;
 typedef Ptr *Handle;
 typedef unsigned int UInt32;
+typedef unsigned char UInt8;
 typedef short OSErr;
 typedef unsigned char Boolean, Str255[256];
 typedef const unsigned char *ConstStr255Param;
@@ -36,7 +37,8 @@ void MaxApplZone(void);
 Ptr  LMGetCurStackBase(void);
 Ptr  LMGetUTableBase(void);
 Ptr  LMGetROMBase(void);
-Ptr  LowMem(long address);      /* in gk_se_music.c on a Mac */
+Ptr  LowMem(long address);      /* in gk_mac.h on a Mac */
+#define LowMem LowMem
 UInt32 LMGetTicks(void);
 
 /* Traps, Time Manager */
@@ -162,6 +164,8 @@ Boolean EqualRgn(RgnHandle a, RgnHandle b);
 void PaintRgn(RgnHandle r);
 RgnHandle LMGetGrayRgn(void);
 short LMGetMBarHeight(void);
+UInt8 LMGetCrsrBusy(void);
+void LMSetCrsrBusy(UInt8 busy);
 void LMSetMBarHeight(short h);
 short GetMBarHeight(void);
 void SetRect(Rect *r, short left, short top, short right, short bottom);

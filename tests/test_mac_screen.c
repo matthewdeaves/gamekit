@@ -289,8 +289,17 @@ void GetMouse(Point *p) { p->h = 300; p->v = 200; GlobalToLocal(p); }
 void ShowCursor(void) { sPointer++; CHECK(sPointer <= 0); }
 void HideCursor(void) { sPointer--; }
 
+static Rect sDrawn;             /* where the pointer is */
+static UInt8 sBusy;             /* and that nobody may draw it */
+static int sHeld;
+
+Ptr LowMem(long address) { CHECK(address == 0x083C); return (Ptr)&sDrawn; }
+UInt8 LMGetCrsrBusy(void) { return sBusy; }
+void LMSetCrsrBusy(UInt8 busy) { sHeld += busy; sBusy = busy; }
+
 void ShieldCursor(const Rect *r, Point offset)
 {
+    CHECK(!sBusy);
     CHECK(!offset.h && !offset.v && r->left >= 0 && r->top >= BAR && r->bottom <= sMac->h);
     sShielded = *r;
     sShields++;
@@ -503,6 +512,35 @@ static int Same(const GkPic *p, int x, int y, int w, int h)
     return !bad;
 }
 
+/* A pointer beside or in an area of 16 x 2 dots; whether that hides it */
+static void By_The_Pointer(void)
+{
+    static const struct { short x, y, hides; } kAt[] = {
+        { 0, 0, 1 }, { 16 + 31, 0, 1 }, { 16 + 32, 0, 0 }, { -16 - 31, 0, 1 }, { -16 - 32, 0, 0 },
+        { 0, 1, 1 }, { 0, 2, 0 }, { 0, -15, 1 }, { 0, -16, 0 }
+    };
+    int i;
+
+    for (i = 0; i < 9; i++) {
+        SetRect(&sDrawn, (short)(sX + 64 + kAt[i].x), (short)(sY + 50 + kAt[i].y),
+                (short)(sX + 80 + kAt[i].x), (short)(sY + 66 + kAt[i].y));
+        sShields = sHeld = 0;
+        GkScreen_Touched(64, 50, 16, 2);
+        GkScreen_Show();
+        CHECK(sShields == kAt[i].hides && sPointer == 0 && sHeld == 1 && !sBusy);
+        if (!sShields) continue;
+        CHECK(sShielded.left == sX + 64 && sShielded.top == sY + 50);
+        CHECK(sShielded.right == sX + 80 && sShielded.bottom == sY + 52);
+    }
+    SetRect(&sDrawn, (short)(sX + 64), (short)(sY + 50), (short)(sX + 80), (short)(sY + 66));
+    GkScreen_Pointer(0);
+    sShields = 0;
+    GkScreen_Touched(64, 50, 16, 2);
+    GkScreen_Show();
+    CHECK(!sShields);
+    GkScreen_Pointer(1);
+}
+
 static void Showing(GkPic *p, int direct)
 {
     int y;
@@ -521,10 +559,7 @@ static void Showing(GkPic *p, int direct)
     GkScreen_Show();
     CHECK(Same(p, 64, 50, 16, 2) && !Same(p, 0, 52, p->w, 2) && !Same(p, 0, 48, p->w, 2));
     CHECK(!Same(p, 48, 50, 16, 2) && !Same(p, 80, 50, 16, 2));
-    if (!sMac->quickdraw) {
-        CHECK(sShields == 1 && sShielded.left == sX + 64 && sShielded.top == sY + 50);
-        CHECK(sShielded.right == sX + 80 && sShielded.bottom == sY + 52);
-    }
+    if (!sMac->quickdraw) By_The_Pointer();
     GkScreen_Touched(0, 0, p->w, p->h);
     GkScreen_Show();
     CHECK(Same(p, 0, 0, p->w, p->h));

@@ -32,13 +32,6 @@ typedef int GkNo_Se;            /* C wants something in a file */
 #define ROM_SIZE 0x40000L
 
 #ifdef __mc68000__
-/* A fixed address, which the compiler would take for a mistake */
-static Ptr LowMem(long address)
-{
-    __asm__ ("" : "+a" (address));
-    return (Ptr)address;
-}
-
 /* The driver's task uses more registers than a C function may. */
 static void Call_Fill(Ptr fill)
 {

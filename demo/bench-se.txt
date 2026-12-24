@@ -1,17 +1,18 @@
 The demo's bench (key B) on a Mac SE of the emulator maxivmac at the speed of a
 real one, 4 MB, System 6. GameKit after 92953c1, the column with music after
-45199a9 (demo/music, three voices and drums), built by GCC 16.1.0 of Retro68
+45199a9 (demo/music, three voices and drums), the buffer's cells and shows once
+only the pointer in the way is hidden. Built by GCC 16.1.0 of Retro68
 with -O2.
 
                      buffer     straight on the screen
                                  silent    with music
-cells a second          364         716           532    24 x 24 with a mask, erased and drawn
+cells a second          384         716           532    24 x 24 with a mask, erased and drawn
 input, keys             146 us      146 us        201 us
 input, mouse too        424 us      424 us        571 us
 input, not busy      16,626 us   16,626 us     16,626 us    waits a tick for others
 keys held               123 us      123 us        173 us
 covered?                296 us      296 us        389 us
-show 24 x 24            944 us       66 us         92 us    with the pointer to be seen
+show 24 x 24            780 us       66 us         92 us    1,610 with the pointer over it
 show all             21,927 us       68 us         95 us
 a sound begun         2,200 us    2,206 us        434 us    cutting off the one before
 
