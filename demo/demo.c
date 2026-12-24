@@ -12,6 +12,7 @@
 #include "gk_font.h"
 #include "gk_input.h"
 #include "gk_name.h"
+#include "gk_report.h"
 #include "gk_screen.h"
 #include "gk_sound.h"
 #include "gk_time.h"
@@ -19,14 +20,14 @@
 #define CELLS  6
 #define SIDE   24
 #define LETTERS 64              /* in a line */
-#define FIELD  208              /* the first row of pixels below the text */
+#define FIELD  112              /* the first row of pixels below the text */
 #define EVENTS 4                /* the last ones shown */
 #define BENCHES 7               /* things measured besides the cells */
 #define SETTINGS "GameKit Demo Settings"
 #define REPORT "GameKit Demo Report"
 
 enum { BLUE = 2, GOLD };        /* after GK_WHITE and GK_BLACK */
-enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_EVENTS = 4, LINE_BENCH = 9 };
+enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_EVENTS = 4 };
 enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_QUIT = 5 };
 
 typedef struct { short x, y, dx, dy; } Mover;
@@ -37,7 +38,6 @@ static GkPic sPic, sBack;       /* sBack: what lies behind the cells, in 1 bit *
 static Mover sMover[CELLS];
 static short sBall[SIDE][4];    /* 4 bytes of mask, 4 of ink; as short: even */
 static char sEvent[EVENTS][LETTERS + 1];
-static char sBench[BENCHES + 1][LETTERS + 1];
 static int sQuit, sDirect = 1, sSound = 1, sRedraw;
 static unsigned char sLaunches;
 
@@ -120,7 +120,6 @@ static void Draw_Page(void)
     Write_Line(LINE_WHO, line);
     Write_Line(LINE_KEYS, "Space: bell  S: sound  B: bench  D: buffer  Esc: quit");
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
-    for (i = 0; i <= BENCHES; i++) Write_Line((short)(LINE_BENCH + i), sBench[i]);
     sRedraw = 0;
 }
 
@@ -220,27 +219,25 @@ static void Bench(void)
         { "covered?", Is_Covered }, { "show 24 x 24", Show_One },
         { "show all", Show_All }
     };
-    char report[(BENCHES + 1) * (LETTERS + 1) + 1] = "";
+    char line[LETTERS + 1] = "";
     unsigned long ticks;
     long n = Count(Frame, &ticks);
     short i;
 
-    sBench[0][0] = 0;
-    Add_Number(sBench[0], "cells a second: ", n * CELLS * 60 / (long)ticks, "");
+    Add_Number(line, "cells a second: ", n * CELLS * 60 / (long)ticks, "");
+    GkReport_Line(line);
     for (i = 0; i < BENCHES; i++) {
         n = Count(kWhat[i].what, &ticks);
-        sBench[i + 1][0] = 0;
-        Add(sBench[i + 1], kWhat[i].name);
-        Add_Number(sBench[i + 1], ": ", (long)(ticks * 16626UL / (unsigned long)n),
-                   " us");
+        line[0] = 0;
+        Add(line, kWhat[i].name);
+        Add_Number(line, ": ", (long)(ticks * 16626UL / (unsigned long)n), " us");
+        GkReport_Line(line);
     }
-    for (i = 0; i <= BENCHES; i++) {
-        strcat(report, sBench[i]);
-        strcat(report, "\n");
-        Write_Line((short)(LINE_BENCH + i), sBench[i]);
-    }
-    (void)GkFile_Write(REPORT, report, (long)strlen(report));
+    GkReport_Line(GkReport_Save(REPORT) & GK_REPORT_SAVED
+                  ? "Saved as " REPORT ". A key goes on." : "It cannot be saved.");
     GkSound_Play(0);
+    if (GkReport_Show(&sPic, 36000L) == GK_QUIT) sQuit = 1;
+    sRedraw = 1;
 }
 
 /* ---- What happened ---- */
