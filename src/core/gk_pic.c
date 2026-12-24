@@ -1,47 +1,58 @@
 /* gk_pic.c -- see gk_pic.h. From Crown and Tusk src/gfx.c a2ccc47, which Deep
- * Ping has too; the bytes between the edges now go four at a time. */
+ * Ping has too; now four bytes at a time, the edges as well. */
 #include <string.h>
 #include "gk_pic.h"
 #include "gk_pixels.h"
 
-/* The pixels of `mask` in one byte of each row. */
-static void Column(unsigned char *p, short row, short h, unsigned mask, int ink)
+/* The pixels of `mask` in two and in four bytes of each row, from an even
+ * address on */
+static void Two(unsigned char *p, short row, short h, unsigned mask, int ink)
 {
-    unsigned char keep = (unsigned char)~mask, set = (unsigned char)(ink & mask);
-
-    for (; h > 0; h--, p += row) *p = (unsigned char)((*p & keep) | set);
+    if (ink) for (; h > 0; h--, p += row) PUT16(p, GET16(p) | mask);
+    else for (mask = ~mask; h > 0; h--, p += row) PUT16(p, GET16(p) & mask);
 }
 
-/* n whole bytes of each row, from an even address on. */
-static void Whole(unsigned char *p, short row, short h, short n, int ink)
+static void Four(unsigned char *p, short row, short h, unsigned int mask, int ink)
 {
-    unsigned int four = ink ? 0xFFFFFFFFU : 0;
-    long skip = row - (n & ~3);
-    short k;
-
-    for (; h > 0; h--, p += skip)
-        for (k = (short)(n >> 2); k > 0; k--, p += 4) PUT32(p, four);
+    if (ink) for (; h > 0; h--, p += row) PUT32(p, GET32(p) | mask);
+    else for (mask = ~mask; h > 0; h--, p += row) PUT32(p, GET32(p) & mask);
 }
 
+/* Sixteen whole bytes of each row: down and not along, so that the loop costs
+ * little beside what it does */
+static void Sixteen(unsigned char *p, short row, short h, int ink)
+{
+    const unsigned int four = ink ? 0xFFFFFFFFU : 0;
+
+    for (; h > 0; h--, p += row) {
+        PUT32(p, four);
+        PUT32(p + 4, four);
+        PUT32(p + 8, four);
+        PUT32(p + 12, four);
+    }
+}
+
+/* The first four bytes and the last, which may be partly the same; and what is
+ * between them, one word more of it if that makes fours. */
 static void Fill1(unsigned char *p, short row, short x, short w, short h, int ink)
 {
-    short last = (short)(x + w - 1), n = (short)((last >> 3) - (x >> 3) - 1);
-    unsigned left = 0xFFU >> (x & 7), right = 0xFF80U >> (last & 7) & 0xFF;
+    const short last = (short)(x + w - 1), more = (short)((last >> 4) - (x >> 4));
+    const unsigned int left = 0xFFFFFFFFU >> (x & 15);
+    const unsigned int right = 0xFFFFFFFFU << (15 - (last & 15));
+    short whole = (short)((more >> 1) - 1);
 
-    p += x >> 3;
-    if (n < 0) {
-        Column(p, row, h, left & right, ink);
-        return;
+    p += x >> 4 << 1;
+    if (more == 0) {
+        Two(p, row, h, left >> 16 & right, ink);
+    } else if (more == 1) {
+        Four(p, row, h, left & right, ink);
+    } else {
+        Four(p, row, h, left, ink);
+        Four(p + 2 * more - 2, row, h, right, ink);
+        p += more & 1 ? 4 : 2;
+        for (; whole >= 4; whole -= 4, p += 16) Sixteen(p, row, h, ink);
+        for (; whole > 0; whole--, p += 4) Four(p, row, h, 0xFFFFFFFFU, ink);
     }
-    Column(p++, row, h, left, ink);
-    /* mull-ignore-next: cxx_and_to_or, a PC takes odd addresses, a 68000 stops */
-    if (n > 0 && !(x & 8)) {            /* to an even address */
-        Column(p++, row, h, 0xFF, ink);
-        n--;
-    }
-    if (n >= 4) Whole(p, row, h, n, ink);
-    for (p += n & ~3; n & 3; n--) Column(p++, row, h, 0xFF, ink);
-    Column(p, row, h, right, ink);
 }
 
 void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,

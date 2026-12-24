@@ -90,6 +90,7 @@ static void Rest(void)
     dirty.w = 512;
     dirty.h = HIGH;
     COST("fill 64 x 64", GkPic_Fill(&kScreen, 16, 16, 64, 64, GK_BLACK));
+    COST("fill 16 x 16 at 7", GkPic_Fill(&kScreen, 7, 16, 16, 16, GK_WHITE));
     COST("fill 200 x 20 at 19", GkPic_Fill(&kScreen, 19, 3, 200, 20, GK_BLACK));
     COST("frame 64 x 64", GkPic_Frame(&kScreen, 16, 16, 64, 64, GK_BLACK));
     COST("dirty, a new one", GkDirty_Add(&dirty, 20, 20, 16, 16));

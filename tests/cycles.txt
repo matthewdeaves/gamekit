@@ -19,15 +19,16 @@ copy the screen: 131458
 20 letters over a picture: 10124
 20 letters between bytes: 43326
 20 large letters: 50734
-fill 64 x 64: 16472
-fill 200 x 20 at 19: 9860
-frame 64 x 64: 12380
-dirty, a new one: 680
+fill 64 x 64: 6358
+fill 16 x 16 at 7: 1550
+fill 200 x 20 at 19: 5356
+frame 64 x 64: 8836
+dirty, a new one: 672
 dirty, joined: 1018
-put 8: 266
+put 8: 258
 put 16: 322
 put 32: 392
-get 32: 350
+get 32: 342
 tidy a name: 936
 music, a tick of 2 voices and a drum: 23322
 music, a tick unheard: 2038
