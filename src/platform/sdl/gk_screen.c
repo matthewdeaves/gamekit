@@ -1,0 +1,145 @@
+/* gk_screen.c -- see gk_screen.h. A window of any size, or the whole screen
+ * (Alt-Return); SDL scales the picture and tells the mouse in its pixels.
+ *
+ * GAMEKIT_SCREEN=se gives the 1-bit picture of a Mac SE, so that this half of
+ * a game can be seen and tested here too. */
+#include <SDL.h>
+#include <string.h>
+#include "gk_dirty.h"
+#include "gk_screen.h"
+#include "gk_sdl.h"
+
+#define SMALL_W 512
+#define SMALL_H 320
+#define BIG_W 640
+#define BIG_H 480
+
+static SDL_Window *sWindow;
+static SDL_Renderer *sRenderer;
+static SDL_Texture *sTexture;
+static Uint32 sColour[256];
+static GkPic sPic;
+static GkDirty sChanged;
+
+/* A small picture has two colours, white and black. */
+static void Set_Colours(const unsigned char (*rgb)[3])
+{
+    int i;
+
+    sColour[GK_WHITE] = 0xFFFFFFFFU;
+    sColour[GK_BLACK] = 0xFF000000U;
+    for (i = 0; sPic.deep && i < 256; i++)
+        sColour[i] = 0xFF000000U | (Uint32)rgb[i][0] << 16
+                   | (Uint32)rgb[i][1] << 8 | rgb[i][2];
+}
+
+static int Open_Window(const char *title)
+{
+    sWindow = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED,
+                               SDL_WINDOWPOS_CENTERED, sPic.w, sPic.h,
+                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!sWindow) return 0;
+    sRenderer = SDL_CreateRenderer(sWindow, -1, 0);
+    if (!sRenderer) return 0;
+    SDL_RenderSetLogicalSize(sRenderer, sPic.w, sPic.h);
+    sTexture = SDL_CreateTexture(sRenderer, SDL_PIXELFORMAT_ARGB8888,
+                                 SDL_TEXTUREACCESS_STREAMING, sPic.w, sPic.h);
+    return sTexture != NULL;
+}
+
+int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
+{
+    const char *as = SDL_getenv("GAMEKIT_SCREEN");
+
+    sPic.deep = (short)!(as && !strcmp(as, "se"));
+    sPic.w = (short)(sPic.deep ? BIG_W : SMALL_W);
+    sPic.h = (short)(sPic.deep ? BIG_H : SMALL_H);
+    sPic.rowBytes = (short)(sPic.deep ? sPic.w : sPic.w / 8);
+    sPic.bits = (unsigned char *)SDL_calloc((size_t)sPic.h, (size_t)sPic.rowBytes);
+    if (!sPic.bits) return 0;
+    sChanged.w = sPic.w;
+    sChanged.h = sPic.h;
+    Set_Colours(ask->colours);
+    *out = sPic;
+    return Open_Window(ask->title);
+}
+
+void GkScreen_Close(void)
+{
+    if (sTexture) SDL_DestroyTexture(sTexture);
+    if (sRenderer) SDL_DestroyRenderer(sRenderer);
+    if (sWindow) SDL_DestroyWindow(sWindow);
+    SDL_free(sPic.bits);
+    sTexture = NULL;
+    sRenderer = NULL;
+    sWindow = NULL;
+    sPic.bits = NULL;
+}
+
+int GkScreen_Direct(void)
+{
+    return 0;
+}
+
+void GkScreen_Touched(short x, short y, short w, short h)
+{
+    GkDirty_Add(&sChanged, x, y, w, h);
+}
+
+static void Convert(const GkArea *a)
+{
+    SDL_Rect r;
+    void *pixels;
+    int pitch, x, y;
+
+    r.x = a->x;
+    r.y = a->y;
+    r.w = a->w;
+    r.h = a->h;
+    if (SDL_LockTexture(sTexture, &r, &pixels, &pitch) != 0) return;
+    for (y = 0; y < a->h; y++) {
+        const unsigned char *from = sPic.bits + (long)(a->y + y) * sPic.rowBytes;
+        Uint32 *to = (Uint32 *)((char *)pixels + (long)y * pitch);
+
+        for (x = a->x; x < a->x + a->w; x++)
+            *to++ = sColour[sPic.deep ? from[x] : from[x >> 3] >> (7 - (x & 7)) & 1];
+    }
+    SDL_UnlockTexture(sTexture);
+}
+
+void GkSdl_Exposed(void)
+{
+    SDL_SetRenderDrawColor(sRenderer, 0, 0, 0, 255);
+    SDL_RenderClear(sRenderer);
+    SDL_RenderCopy(sRenderer, sTexture, NULL, NULL);
+    SDL_RenderPresent(sRenderer);
+}
+
+void GkScreen_Show(void)
+{
+    short i;
+
+    if (!sChanged.n) return;
+    for (i = 0; i < sChanged.n; i++) Convert(&sChanged.a[i]);
+    sChanged.n = 0;
+    GkSdl_Exposed();
+}
+
+int GkScreen_Covered(void)
+{
+    return (SDL_GetWindowFlags(sWindow)
+            & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) != 0;
+}
+
+void GkScreen_Pointer(int show)
+{
+    SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
+}
+
+void GkSdl_Whole_Screen(void)
+{
+    int whole = SDL_GetWindowFlags(sWindow) & SDL_WINDOW_FULLSCREEN;
+
+    SDL_SetWindowFullscreen(sWindow, whole ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+    GkSdl_Exposed();
+}
