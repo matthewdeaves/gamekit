@@ -5,6 +5,7 @@
 #include <Menus.h>
 #include <OSUtils.h>
 #include <Windows.h>
+#include <string.h>
 #include "gk_input.h"
 #include "gk_mac.h"
 #include "gk_screen.h"
@@ -13,6 +14,9 @@
 #define LOOK_EVERY 30           /* ticks, in play */
 #define A_PASS 8                /* events, so that a pass has an end */
 #define QUEUE 32                /* the system's queue has fewer */
+#define CODE_SHIFT   0x38       /* the right one too, as the system tells it */
+#define CODE_OPTION  0x3A
+#define CODE_CONTROL 0x3B
 
 /* ---- What the system says ---- */
 
@@ -30,10 +34,11 @@ static int Waiting(void)
     return 0;
 }
 
-static unsigned char Held(const EventRecord *e)
+static void Begin(GkEvent *out, int shift, int option, unsigned long when)
 {
-    return (unsigned char)((e->modifiers & shiftKey ? GK_SHIFT : 0)
-        | (e->modifiers & (optionKey | controlKey) ? GK_OPTION : 0));
+    memset(out, 0, sizeof(*out));
+    out->held = (unsigned char)((shift ? GK_SHIFT : 0) | (option ? GK_OPTION : 0));
+    out->when = when;
 }
 
 /* The Apple menu but for its first item is the system's. */
@@ -58,13 +63,14 @@ static int Take_Key(GkEvent *out, const EventRecord *e)
     static const unsigned char kDigit[10] = {   /* the keys 0 to 9 */
         29, 18, 19, 20, 21, 23, 22, 26, 28, 25
     };
+    unsigned char key = (unsigned char)(e->message & charCodeMask);
     short n;
 
-    out->key = (unsigned char)(e->message & charCodeMask);
-    out->again = (unsigned char)(e->what == autoKey);
     if (e->modifiers & cmdKey)
-        return !out->again && Take_Menu(out, MenuKey((char)out->key));
+        return e->what == keyDown && Take_Menu(out, MenuKey((char)key));
     out->what = GK_KEY;
+    out->key = key;
+    out->again = (unsigned char)(e->what == autoKey);
     out->code = (unsigned char)((e->message & keyCodeMask) >> 8);
     if (out->held & GK_OPTION)          /* it changes what a digit types */
         for (n = 0; n < 10; n++)        /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
@@ -90,6 +96,7 @@ static int Take_Click(GkEvent *out, const EventRecord *e)
             SelectWindow(w);
             return 0;
         }
+        if (w != GkMac_Window()) return 0;      /* a dialog's, or gk_screen is closed */
         GkMac_ToPicture(&p);
         out->what = GK_PRESS;
         out->x = p.h;
@@ -123,8 +130,8 @@ static int Take_Switch(GkEvent *out, unsigned long message)
 /* 0: it is not for the game. */
 static int Take(GkEvent *out, const EventRecord *e)
 {
-    out->held = Held(e);
-    out->when = (unsigned long)e->when;
+    Begin(out, e->modifiers & shiftKey, e->modifiers & (optionKey | controlKey),
+          (unsigned long)e->when);
     switch (e->what) {
     case mouseDown: return Take_Click(out, e);
     case keyDown:
@@ -137,26 +144,30 @@ static int Take(GkEvent *out, const EventRecord *e)
 
 /* ---- The pointer ---- */
 
-/* Read directly: no time is given away for it. */
+/* Read directly: no time is given away for it. Whether something covers the
+ * picture takes a Mac SE longer than all the rest, so that comes last. */
 static int Take_Pointer(GkEvent *out, int pressed)
 {
-    static short x, y, down;
+    static Point last;
+    static short down;
+    GkKeys keys;
     Point p;
+    int moved;
 
     if (pressed) down = 1;
-    if (GkScreen_Covered()) return 0;
+    if (GkMac_Window() == NULL) return 0;       /* gk_screen is closed */
     GkMac_Mouse(&p);
+    moved = p.h != last.h || p.v != last.v;
+    if ((!moved && (!down || Button())) || GkScreen_Covered()) return 0;
+    GkInput_Keys(keys);
+    Begin(out, GK_IS_DOWN(keys, CODE_SHIFT),
+          GK_IS_DOWN(keys, CODE_OPTION) | GK_IS_DOWN(keys, CODE_CONTROL),
+          GkTime_Ticks());
+    out->what = (short)(moved ? GK_MOVE : GK_RELEASE);
     out->x = p.h;
     out->y = p.v;
-    if (p.h != x || p.v != y) {
-        x = p.h;
-        y = p.v;
-        out->what = GK_MOVE;
-        return 1;
-    }
-    if (!down || Button()) return 0;
-    down = 0;
-    out->what = GK_RELEASE;
+    if (!moved) down = 0;
+    last = p;
     return 1;
 }
 

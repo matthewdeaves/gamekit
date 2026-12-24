@@ -24,9 +24,8 @@
 #define FROM_LIBRARY
 #endif
 #include "gk_full.h"
+#include "gk_screen.h"
 
-#define WANT_W      640
-#define WANT_H      480
 #define WANT_DEPTH  8
 
 typedef struct {
@@ -156,8 +155,8 @@ static pascal void Consider(void *userData, DMListIndexType index,
     (void)index;
     if (s->found || depths == NULL
         || mode->displayModeResolutionInfo == NULL
-        || mode->displayModeResolutionInfo->csHorizontalPixels != WANT_W
-        || mode->displayModeResolutionInfo->csVerticalLines != WANT_H) return;
+        || mode->displayModeResolutionInfo->csHorizontalPixels != GK_BIG_W
+        || mode->displayModeResolutionInfo->csVerticalLines != GK_BIG_H) return;
     /* mull-ignore-next: cxx_lt_to_le, the sanitizer stops */
     for (i = 0; i < depths->depthBlockCount && !s->found; i++) {
         const DMDepthInfoRec *d = &depths->depthVPBlock[i];
@@ -204,7 +203,7 @@ static int SetResolution(void)
     s.device = GetMainDevice();
     s.found = FALSE;
     now = &(**s.device).gdRect;
-    if (now->right <= WANT_W && now->bottom <= WANT_H)
+    if (now->right <= GK_BIG_W && now->bottom <= GK_BIG_H)
         return GK_FULL_SMALL;
     if (Gestalt(gestaltDisplayMgrVers, &version) != noErr
         || version < 0x00020000L || !HaveCalls()) return GK_FULL_NONE;

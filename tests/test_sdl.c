@@ -1,7 +1,9 @@
 /* test_sdl.c -- The SDL platform without a screen or a loudspeaker: pixels
  * read back, events put in, a disk that is full. The environment (see
  * cmake/tests.cmake) says which picture. */
+#define _GNU_SOURCE             /* RTLD_NEXT */
 #include <SDL.h>
+#include <dlfcn.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,26 +11,57 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include "check.h"
+#include "events.h"
 #include "gk_look.h"
 #include "gk_app.h"
 #include "gk_data.h"
 #include "gk_file.h"
 #include "gk_font.h"
-#include "gk_input.h"
 #include "gk_sound.h"
 #include "gk_time.h"
 #include "open.h"
 
 static GkPic sPic;
+static int sPresents, sWaits;
+
+/* Two of SDL's calls lead through here, as the program comes before the
+ * library: what a player sees and hears of them no other call tells. */
+void SDL_RenderPresent(SDL_Renderer *r)
+{
+    void (*real)(SDL_Renderer *);
+
+    *(void **)&real = dlsym(RTLD_NEXT, "SDL_RenderPresent");
+    sPresents++;
+    real(r);
+}
+
+int SDL_WaitEventTimeout(SDL_Event *e, int ms)
+{
+    int (*real)(SDL_Event *, int);
+
+    *(void **)&real = dlsym(RTLD_NEXT, "SDL_WaitEventTimeout");
+    CHECK(ms > 0 && ms <= 17);          /* a tick, not for ever */
+    sWaits++;
+    return real(e, ms);
+}
 
 /* ---- Screen ---- */
+
+/* SDL numbers its windows, the second one of a program too. */
+static SDL_Window *Ours(void)
+{
+    SDL_Window *w = NULL;
+    Uint32 i;
+
+    for (i = 1; i < 30 && !w; i++) w = SDL_GetWindowFromID(i);
+    return w;
+}
 
 /* The window's pixels are the picture's, in its colours. */
 static int Seen(void)
 {
     static Uint32 got[480][640];
-    SDL_Renderer *r = SDL_GetRenderer(SDL_GetWindowFromID(1));
+    SDL_Renderer *r = SDL_GetRenderer(Ours());
     int x, y, bad = 0;
 
     if (SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, got,
@@ -68,11 +101,12 @@ static void Screen(void)
 /* A dot that was drawn comes into the window. */
 static int Touched_Is_Shown(void)
 {
-    int before, after;
+    int before, after, shown = sPresents;
 
     GkPic_Fill(&sPic, 0, 0, sPic.w, sPic.h, GK_WHITE);
     GkScreen_Touched(0, 0, sPic.w, sPic.h);
     GkScreen_Show();
+    CHECK(sPresents == shown + 1);
     GkPic_Fill(&sPic, 0, 0, 16, 16, GK_BLACK);
     before = Seen();
     GkScreen_Show();
@@ -80,9 +114,28 @@ static int Touched_Is_Shown(void)
     return before || after;
 }
 
+/* A game without colours has the small picture, whatever the screen. */
+static void No_Colours(void)
+{
+    GkScreenAsk ask;
+
+    GkScreen_Close();
+    ask.title = "Test";
+    ask.colours = NULL;
+    ask.direct = 0;
+    CHECK(GkScreen_Open(&ask, &sPic));
+    CHECK(!sPic.deep && sPic.w == GK_SMALL_W && sPic.h == GK_SMALL_H);
+    CHECK(!Touched_Is_Shown());
+    GkScreen_Close();
+    CHECK(Open(0, &sPic));
+    GkScreen_Touched(0, 0, sPic.w, sPic.h);
+    GkScreen_Show();
+    CHECK(Seen());
+}
+
 static void Window_And_Pointer(void)
 {
-    SDL_Window *w = SDL_GetWindowFromID(1);
+    SDL_Window *w = Ours();
 
     GkScreen_Pointer(0);
     CHECK(SDL_ShowCursor(SDL_QUERY) == SDL_DISABLE);
@@ -99,7 +152,7 @@ static void Window_And_Pointer(void)
 /* SDL ends a pass where the last one ended: what came since is in the next. */
 static int Next(GkEvent *e, int flags)
 {
-    return GkInput_Next(e, flags) || GkInput_Next(e, flags);
+    return Take_One(e, flags) || Take_One(e, flags);
 }
 
 static void Push_Key(SDL_Scancode scan, int mod, int repeat)
@@ -146,11 +199,76 @@ static void Push_Button(Uint32 type, int button, int x, int y)
 
     SDL_zero(e);
     e.type = type;
-    e.button.windowID = 1;
+    e.button.windowID = SDL_GetWindowID(Ours());
     e.button.button = (Uint8)button;
     e.button.x = x;
     e.button.y = y;
     SDL_PushEvent(&e);
+}
+
+/* A letter held down: twice more, and in play not at all. */
+static void Held_Letter(void)
+{
+    static const int kFlags[3] = { 0, 0, GK_BUSY };
+    GkEvent e;
+    int i;
+
+    Push_Key(SDL_SCANCODE_P, 0, 0);
+    Push_Text("p");
+    CHECK(Next(&e, GK_BUSY) && e.key == 'p' && !e.again);
+    for (i = 0; i < 3; i++) {
+        Push_Key(SDL_SCANCODE_P, 0, 1);
+        Push_Text("p");
+        Push_Key(SDL_SCANCODE_LEFT, 0, 1);
+        if (kFlags[i] == 0) {
+            CHECK(Next(&e, 0) && e.key == 'p' && e.code == 0x23 && e.again);
+            CHECK(Next(&e, 0) && e.key == GK_LEFT && e.again);
+        }
+        CHECK(!Next(&e, kFlags[i]));
+    }
+    Push_Key(SDL_SCANCODE_P, 0, 0);
+    Push_Text("p");
+    CHECK(Next(&e, GK_BUSY) && e.key == 'p' && !e.again);
+}
+
+/* A pass of a game that is not busy waits once, and only when nothing is there. */
+static void Waits(void)
+{
+    GkEvent e;
+
+    while (Next(&e, GK_BUSY)) {}
+    sWaits = 0;
+    CHECK(!Take_One(&e, GK_BUSY) && sWaits == 0);
+    CHECK(!Take_One(&e, 0) && sWaits == 1);
+    CHECK(!Take_One(&e, 0) && sWaits == 2);
+    Push_Key(SDL_SCANCODE_TAB, 0, 0);
+    Push_Key(SDL_SCANCODE_TAB, 0, 0);
+    CHECK(Take_One(&e, 0) && Take_One(&e, 0) && !Take_One(&e, 0));
+    CHECK(sWaits == 3);
+}
+
+/* Every letter and digit has the code it has on a Mac. */
+static void Codes(void)
+{
+    Uint8 *down = (Uint8 *)(size_t)SDL_GetKeyboardState(NULL);
+    GkEvent e;
+    GkKeys keys;
+    int i, k, on;
+
+    for (i = 0; i < 36; i++) {
+        const char name[2] = { (char)(i < 26 ? 'A' + i : '0' + i - 26), 0 };
+        SDL_Scancode scan = SDL_GetScancodeFromName(name);
+
+        Push_Key(scan, KMOD_LALT, 0);
+        CHECK(Next(&e, GK_BUSY) && e.code == kCodeOf[i]);
+        down[scan] = 1;
+        GkInput_Keys(keys);
+        for (k = on = 0; k < 128; k++) on += GK_IS_DOWN(keys, k);
+        CHECK(on == 1 && GK_IS_DOWN(keys, kCodeOf[i]));
+        down[scan] = 0;
+    }
+    while (Next(&e, GK_BUSY)) {}
+    SDL_SetModState(KMOD_NONE);
 }
 
 /* The next is a key, and this one */
@@ -171,7 +289,7 @@ static int None(int flags)
 
 static int Whole(void)
 {
-    return (SDL_GetWindowFlags(SDL_GetWindowFromID(1)) & SDL_WINDOW_FULLSCREEN) != 0;
+    return (SDL_GetWindowFlags(Ours()) & SDL_WINDOW_FULLSCREEN) != 0;
 }
 
 /* Those that are the platform's, and those that only look like them */
@@ -213,8 +331,8 @@ static void Keys(void)
     Push_Text("P");
     CHECK(Next(&e, GK_BUSY) && e.key == 'P' && e.held == GK_SHIFT);
     CHECK(!e.again && GkTime_Ticks() - e.when <= GkTime_Ticks() - from);
-    Push_Key(SDL_SCANCODE_LEFT, 0, 1);
-    CHECK(Next(&e, GK_BUSY) && e.key == GK_LEFT && e.again);
+    Push_Key(SDL_SCANCODE_LEFT, 0, 0);
+    CHECK(Next(&e, GK_BUSY) && e.key == GK_LEFT && !e.again);
     Push_Key(SDL_SCANCODE_DOWN, 0, 0);
     CHECK(Next(&e, GK_BUSY) && e.key == GK_DOWN && e.code == GK_CODE_DOWN && !e.again);
     Push_Key(SDL_SCANCODE_RETURN, 0, 0);
@@ -236,7 +354,6 @@ static void More_Keys(void)
     CHECK(Next(&e, GK_BUSY) && e.what == GK_QUIT);
     Push_Key(SDL_SCANCODE_LSHIFT, 0, 0);
     CHECK(None(GK_BUSY));
-    CHECK(None(0));                     /* waits a moment, not for ever */
     Push_Key(SDL_SCANCODE_TAB, 0, 0);
     CHECK(Next(&e, 0) && e.key == GK_TAB);
 }
@@ -266,7 +383,7 @@ static void Mouse(void)
 
 static void Window(void)
 {
-    SDL_Renderer *r = SDL_GetRenderer(SDL_GetWindowFromID(1));
+    SDL_Renderer *r = SDL_GetRenderer(Ours());
     SDL_Event push;
     GkEvent e;
 
@@ -275,7 +392,7 @@ static void Window(void)
     CHECK(!Seen());
     SDL_zero(push);
     push.type = SDL_WINDOWEVENT;
-    push.window.windowID = 1;
+    push.window.windowID = SDL_GetWindowID(Ours());
     push.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
     SDL_PushEvent(&push);
     push.window.event = SDL_WINDOWEVENT_EXPOSED;
@@ -314,7 +431,7 @@ static void Held(void)
 static void Resized(void)
 {
     static Uint32 got[640 * 2 * 480];
-    SDL_Window *w = SDL_GetWindowFromID(1);
+    SDL_Window *w = Ours();
     SDL_Renderer *r = SDL_GetRenderer(w);
     int wide = sPic.w * 2 + 100;
     SDL_Rect strip;
@@ -358,6 +475,15 @@ static void Tidy_Up(void)
     }
 }
 
+/* Bytes that end no name, where the next call will have its own */
+static void Dirty_Stack(void)
+{
+    volatile char rubbish[4000];
+    int i;
+
+    for (i = 0; i < (int)sizeof(rubbish); i++) rubbish[i] = '/';
+}
+
 static void Files(void)
 {
     char b[8];
@@ -365,6 +491,7 @@ static void Files(void)
     Tidy_Up();
     GkFile_Open("GameKit test", GK_TYPE('G', 'K', 't', 's'));
     CHECK(GkFile_Read("None", b, 8) == 0);
+    Dirty_Stack();
     CHECK(GkFile_Write("Settings", "abcdef", 6));
     CHECK(GkFile_Write("Settings", "xyz", 3));
     CHECK(GkFile_Read("Settings", b, 8) == 3 && !memcmp(b, "xyz", 3));
@@ -383,11 +510,13 @@ static void No_File(void)
     CHECK(GkFile_Read("Folder.new", b, 8) == 0);
 }
 
-/* Without GAMEKIT_SAVES, where the system keeps such things */
+/* Without GAMEKIT_SAVES, where the system keeps such things. On a Mac that is
+ * always the user's own Library: a test has no business there. */
 static void Files_At_Home(void)
 {
     char b[8];
 
+    if (strcmp(SDL_GetPlatform(), "Linux")) return;
     setenv("XDG_DATA_HOME", SDL_getenv("GAMEKIT_SAVES"), 1);
     unsetenv("GAMEKIT_SAVES");
     GkFile_Open("GameKit test", 0);
@@ -470,20 +599,23 @@ static void Data(void)
     CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size));
 }
 
-/* Each between two looks at the clock it comes from */
+/* Each between two looks at the clock it comes from, in its own unit */
 static void Time(void)
 {
-    double before = (double)SDL_GetPerformanceCounter(), after, us;
-    Uint32 from = SDL_GetTicks();
-    unsigned long ticks = GkTime_Ticks(), ms = GkTime_Ms();
-    Uint32 to = SDL_GetTicks();
+    static const struct { unsigned long (*now)(void); double a_second; } kClock[3] = {
+        { GkTime_Ticks, 60 }, { GkTime_Ms, 1e3 }, { GkTime_Micros, 1e6 }
+    };
+    double rate = (double)SDL_GetPerformanceFrequency();
+    int i;
 
-    CHECK(ms >= from && ms <= to);
-    CHECK(ticks >= from * 60UL / 1000 && ticks <= to * 60UL / 1000);
-    us = (double)GkTime_Micros();
-    after = (double)SDL_GetPerformanceCounter();
-    CHECK(us >= before * 1e6 / (double)SDL_GetPerformanceFrequency() - 1);
-    CHECK(us <= after * 1e6 / (double)SDL_GetPerformanceFrequency() + 1);
+    for (i = 0; i < 3; i++) {
+        double before = (double)SDL_GetPerformanceCounter(), after;
+        double now = (double)kClock[i].now();
+
+        after = (double)SDL_GetPerformanceCounter();
+        CHECK(now >= before / rate * kClock[i].a_second - 1);
+        CHECK(now <= after / rate * kClock[i].a_second + 1);
+    }
 }
 
 /* All that is opened is given back: the second time takes no more memory than
@@ -541,7 +673,11 @@ TESTS(Sdl)
     Screen();
     Window_And_Pointer();
     Resized();
+    No_Colours();
     Keys();
+    Held_Letter();
+    Waits();
+    Codes();
     More_Keys();
     Own_Keys();
     Mouse();
@@ -558,7 +694,7 @@ TESTS(Sdl)
     Again();
     No_Window();
     GkScreen_Close();
-    CHECK(SDL_GetWindowFromID(1) == NULL);
+    CHECK(Ours() == NULL);
     GkApp_End();
     CHECK(SDL_WasInit(0) == 0);
 }

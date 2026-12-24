@@ -40,7 +40,8 @@ static const struct { unsigned char scan, key, code; } kOther[] = {
 };
 #define OTHERS ((int)(sizeof(kOther) / sizeof(kOther[0])))
 
-static unsigned char sTyping;           /* the key whose letter comes next */
+/* The key whose letter comes next, and whether it is only being held */
+static unsigned char sTyping, sAgain;
 
 static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
 {
@@ -52,11 +53,11 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
         return 1;
     }
     if ((mod & KMOD_ALT) && key == SDLK_RETURN) {
-        if (!e->repeat) GkSdl_Whole_Screen();
+        if (!sAgain) GkSdl_Whole_Screen();
         return 0;
     }
     out->what = GK_KEY;
-    out->again = (unsigned char)(e->repeat != 0);
+    out->again = sAgain;
     for (i = 0; i < OTHERS; i++) {      /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         if (e->keysym.scancode != kOther[i].scan) continue;
         out->key = kOther[i].key;
@@ -79,7 +80,17 @@ static int Take_Text(GkEvent *out, const char *text)
     out->what = GK_KEY;
     out->key = (unsigned char)(c == '`' ? GK_ESC : c);
     out->code = sTyping;
+    out->again = sAgain;
     return 1;
+}
+
+/* A letter is two events of SDL, the key and what it types. In play neither
+ * comes while the key is only being held. */
+static int Take_Typed(GkEvent *out, const SDL_Event *e, int busy)
+{
+    if (e->type == SDL_KEYDOWN) sAgain = (unsigned char)(e->key.repeat != 0);
+    if (sAgain && busy) return 0;
+    return e->type == SDL_KEYDOWN ? Take_Key(out, &e->key) : Take_Text(out, e->text.text);
 }
 
 static int Take_Window(GkEvent *out, int what)
@@ -111,9 +122,8 @@ static int Take(GkEvent *out, const SDL_Event *e, int flags)
 {
     switch (e->type) {
     case SDL_KEYDOWN:
-        return Take_Key(out, &e->key);
     case SDL_TEXTINPUT:
-        return Take_Text(out, e->text.text);
+        return Take_Typed(out, e, flags & GK_BUSY);
     case SDL_MOUSEMOTION:
         return (flags & GK_MOUSE) && At(out, GK_MOVE, e->motion.x, e->motion.y);
     case SDL_MOUSEBUTTONDOWN:
@@ -144,9 +154,7 @@ int GkInput_Next(GkEvent *out, int flags)
     static int began;           /* a pass that is not busy waits once */
     SDL_Event e;
 
-    /* mull-ignore-next: cxx_and_to_or, only when it sleeps */
     while (began || (flags & GK_BUSY) ? SDL_PollEvent(&e)
-                                      /* mull-ignore-next: cxx_replace_scalar_call_nz, only when it sleeps */
                                       : SDL_WaitEventTimeout(&e, 16)) {
         began = 1;                      /* mull-ignore: cxx_assign_const, yes is yes */
         SDL_zerop(out);
@@ -154,7 +162,7 @@ int GkInput_Next(GkEvent *out, int flags)
         out->when = GkTime_Ticks();
         if (Take(out, &e, flags)) return 1;
     }
-    began = 0;                          /* mull-ignore: cxx_assign_const, only when it sleeps */
+    began = 0;
     return 0;
 }
 

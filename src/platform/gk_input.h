@@ -1,6 +1,7 @@
 /*
  * gk_input.h -- What the player and the system did, one event at a time, and
- * which keys are down.
+ * which keys are down. Call it from the game's loop alone, while gk_screen is
+ * open: a click is a place in its picture.
  */
 #ifndef GK_INPUT_H
 #define GK_INPUT_H
@@ -12,10 +13,13 @@ enum {
     GK_MENU,                    /* menu, item; also by a key with Command */
     GK_AWAY, GK_BACK,           /* another program came in front, and went */
     GK_REDRAW,                  /* the picture is lost: draw all of it */
-    GK_QUIT                     /* the system asks for it */
+    GK_QUIT                     /* a PC's window was closed; on a classic Mac
+                                   Quit is an item of the game's own menu */
 };
 
-/* `key` is the letter as typed, or one of these */
+/* `key` is the letter as typed, or one of these. ` is Esc: some Macs have none.
+ * On a PC Ctrl-Q or Cmd-Q is GK_QUIT, and Alt-Return, which gives no event,
+ * changes between a window and the whole screen. */
 enum {
     GK_ENTER = 3, GK_DELETE = 8, GK_TAB = 9, GK_RETURN = 13, GK_ESC = 27,
     GK_LEFT = 28, GK_RIGHT, GK_UP, GK_DOWN
@@ -33,9 +37,11 @@ typedef struct {
 } GkEvent;
 
 /* Call it until it is 0, in every pass of the game's loop.
- * GK_BUSY, in play: a Mac's system is asked only when a key or a click waits,
- * or twice a second. Each time gives other programs some 20 ms on a Mac SE.
- * GK_MOUSE: the pointer is of interest too. */
+ * GK_BUSY, in play: no repeated keys, and a Mac's system is asked only when a
+ * key or a click waits, or twice a second: each time gives other programs some
+ * 20 ms on a Mac SE. Without it a pass may wait for a tick, and then a program
+ * leaves the machine to others: so while the picture is covered, always.
+ * GK_MOUSE: GK_MOVE and GK_RELEASE are wanted too, not only GK_PRESS. */
 enum { GK_BUSY = 1, GK_MOUSE = 2 };
 int GkInput_Next(GkEvent *e, int flags);
 

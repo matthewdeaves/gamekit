@@ -9,10 +9,6 @@
 #include "gk_screen.h"
 #include "gk_sdl.h"
 
-#define SMALL_W 512
-#define SMALL_H 320
-#define BIG_W 640
-#define BIG_H 480
 
 static SDL_Window *sWindow;
 static SDL_Renderer *sRenderer;
@@ -51,9 +47,9 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
 {
     const char *as = SDL_getenv("GAMEKIT_SCREEN");
 
-    sPic.deep = (short)!(as && !strcmp(as, "se"));
-    sPic.w = (short)(sPic.deep ? BIG_W : SMALL_W);
-    sPic.h = (short)(sPic.deep ? BIG_H : SMALL_H);
+    sPic.deep = (short)(ask->colours && !(as && !strcmp(as, "se")));
+    sPic.w = (short)(sPic.deep ? GK_BIG_W : GK_SMALL_W);
+    sPic.h = (short)(sPic.deep ? GK_BIG_H : GK_SMALL_H);
     sPic.rowBytes = (short)(sPic.deep ? sPic.w : sPic.w / 8);
     sPic.bits = (unsigned char *)SDL_calloc((size_t)sPic.h, (size_t)sPic.rowBytes);
     if (!sPic.bits) return 0;
@@ -114,7 +110,7 @@ void GkSdl_Exposed(void)
     SDL_SetRenderDrawColor(sRenderer, 0, 0, 0, 255);
     SDL_RenderClear(sRenderer);
     SDL_RenderCopy(sRenderer, sTexture, NULL, NULL);
-    SDL_RenderPresent(sRenderer);   /* mull-ignore: cxx_remove_void_call, a test sees the renderer, not the glass */
+    SDL_RenderPresent(sRenderer);
 }
 
 void GkScreen_Show(void)

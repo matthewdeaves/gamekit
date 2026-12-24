@@ -1,8 +1,7 @@
 /* test_mac_input.c -- What the Mac's events become, and how seldom the system
  * is asked for them in play. */
 #include <string.h>
-#include "check.h"
-#include "gk_input.h"
+#include "events.h"
 #include "gk_mac.h"
 #include "gk_screen.h"
 #include "gk_time.h"
@@ -15,10 +14,12 @@ struct Menu { short id; };
 #define TOP 30
 
 static struct Window sOurs, sTheirs;
-static WindowPtr sFront = &sOurs, sHit;
+static WindowPtr sOpen = &sOurs, sFront = &sOurs, sHit;
 static EventRecord sQueue[20];
 static short sWaiting, sTaken;  /* in sQueue */
 static int sAsked, sUpdates, sOpened, sDeskClicks, sCovered, sDirect, sAway;
+static int sLooked;             /* for what covers the picture */
+static int sDown[2];            /* keys that are held, besides Left; 0: none */
 static int sLit, sPorts, sShown, sBegun, sEnded;
 static int sRound;              /* the queue ends where it began */
 static UInt32 sSlept;
@@ -31,14 +32,14 @@ static long sChoice;
 /* ---- The rest of the platform ---- */
 
 unsigned long GkTime_Ticks(void) { return sNow; }
-WindowPtr GkMac_Window(void) { return &sOurs; }
+WindowPtr GkMac_Window(void) { return sOpen; }
 short GkMac_Apple(void) { return APPLE; }
 void GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; }
 void GkMac_Suspend(int away) { sAway = away; }
-void GkMac_ToPicture(Point *p) { p->h -= LEFT; p->v -= TOP; }
+void GkMac_ToPicture(Point *p) { CHECK(sOpen); p->h -= LEFT; p->v -= TOP; }
 void GkMac_Mouse(Point *p) { *p = sMouse; GkMac_ToPicture(p); }
 int GkScreen_Direct(void) { return sDirect; }
-int GkScreen_Covered(void) { return sCovered; }
+int GkScreen_Covered(void) { sLooked++; return sCovered; }
 void GkScreen_Pointer(int show) { CHECK(show); sShown++; }
 
 /* ---- The Toolbox ---- */
@@ -70,7 +71,15 @@ Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region)
     return false;
 }
 
-void GetKeys(KeyMap map) { memset(map, 0, 16); ((char *)map)[15] = 0x08; }
+void GetKeys(KeyMap map)
+{
+    unsigned char *k = (unsigned char *)map;
+    int i;
+
+    memset(map, 0, 16);
+    k[GK_CODE_LEFT >> 3] |= 1 << (GK_CODE_LEFT & 7);
+    for (i = 0; i < 2; i++) if (sDown[i]) k[sDown[i] >> 3] |= 1 << (sDown[i] & 7);
+}
 Boolean Button(void) { return sButton; }
 void SetPort(WindowPtr w) { CHECK(w == &sOurs); sPorts++; }
 short FindWindow(Point p, WindowPtr *w) { (void)p; *w = sHit; return sPart; }
@@ -109,9 +118,9 @@ static void Post(short what, unsigned long message, unsigned short modifiers)
 static int One(GkEvent *e, int flags)
 {
     GkEvent more;
-    int got = GkInput_Next(e, flags);
+    int got = Take_One(e, flags);
 
-    if (got && GkInput_Next(&more, flags)) got = 0;
+    if (got && Take_One(&more, flags)) got = 0;
     sWaiting = sTaken = 0;
     return got;
 }
@@ -136,7 +145,10 @@ static void Keys(void)
 static void Digits_And_Held(void)
 {
     GkEvent e;
+    int i;
 
+    for (i = 0; i < 10; i++)
+        CHECK(Key(&e, 0xC1, kCodeOf[26 + i], optionKey) && e.key == '0' + i);
     CHECK(Key(&e, 0xC1, 18, optionKey) && e.key == '1' && e.held == GK_OPTION);
     CHECK(Key(&e, 0x1F, 25, controlKey) && e.key == '9' && e.held == GK_OPTION);
     CHECK(Key(&e, 0xBC, 29, optionKey) && e.key == '0');
@@ -178,21 +190,52 @@ static void Mouse(void)
     sHit = &sOurs;
     sMouse.h = 110;
     sMouse.v = 80;
-    CHECK(GkInput_Next(&e, GK_MOUSE) && e.what == GK_MOVE && e.x == 100 && e.y == 50);
-    CHECK(!GkInput_Next(&e, GK_MOUSE));
+    CHECK(Take_One(&e, GK_MOUSE) && e.what == GK_MOVE && e.x == 100 && e.y == 50);
+    CHECK(e.when == sNow && e.held == 0);
+    sLooked = 0;
+    CHECK(!Take_One(&e, GK_MOUSE) && sLooked == 0);     /* it stands still */
     sButton = true;
     Post(mouseDown, 0, shiftKey);
-    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_PRESS && e.x == 100 && e.y == 50
-          && e.held == GK_SHIFT);
+    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_PRESS);
+    CHECK(e.x == 100 && e.y == 50 && e.held == GK_SHIFT);
+    CHECK(!One(&e, GK_BUSY | GK_MOUSE) && sLooked == 0);
+}
+
+/* It moves with the button and a key held, which are looked at then only. */
+static void Dragged(void)
+{
+    GkEvent e;
+
     sMouse.h = 111;
+    sDown[0] = 0x38;
     CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_MOVE && e.x == 101);
+    CHECK(e.held == GK_SHIFT && sLooked == 1);
+    sMouse.v = 81;
+    sDown[0] = 0x3A;
+    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.y == 51 && e.held == GK_OPTION);
+}
+
+/* The button goes up while the picture is covered, and is told of later. */
+static void Released(void)
+{
+    GkEvent e;
+
     sButton = false;
     sCovered = 1;
     CHECK(!One(&e, GK_BUSY | GK_MOUSE));
     sCovered = 0;
     CHECK(!One(&e, GK_BUSY));
+    sDown[0] = 0x3B;
+    sDown[1] = 0x38;
     CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_RELEASE && e.x == 101);
+    CHECK(e.held == (GK_SHIFT | GK_OPTION) && e.when == sNow);
+    sDown[0] = sDown[1] = 0;
     CHECK(!One(&e, GK_BUSY | GK_MOUSE));
+}
+
+static void Clicks_Elsewhere(void)
+{
+    GkEvent e;
 
     sFront = &sTheirs;                  /* the first click only brings us back */
     Post(mouseDown, 0, 0);
@@ -203,6 +246,22 @@ static void Mouse(void)
     sPart = inDesk;
     Post(mouseDown, 0, 0);
     CHECK(!One(&e, 0));
+}
+
+/* gk_screen is closed: there is no picture for a click to be in. */
+static void No_Picture(void)
+{
+    GkEvent e;
+
+    sPart = inContent;
+    sHit = sFront = &sTheirs;           /* a dialog of the game */
+    Post(mouseDown, 0, 0);
+    CHECK(!One(&e, 0));
+    sOpen = NULL;
+    sMouse.h++;
+    CHECK(!One(&e, GK_MOUSE));
+    sOpen = sFront = &sOurs;
+    CHECK(One(&e, GK_MOUSE) && e.what == GK_MOVE);
 }
 
 static void Windows_And_Programs(void)
@@ -262,6 +321,10 @@ TESTS(Mac_Input)
     Digits_And_Held();
     Menus();
     Mouse();
+    Dragged();
+    Released();
+    Clicks_Elsewhere();
+    No_Picture();
     Windows_And_Programs();
     Seldom();
     GkInput_Keys(keys);

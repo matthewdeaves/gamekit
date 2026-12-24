@@ -636,6 +636,27 @@ static void Without_Memory(const Machine *m, int direct)
     sFailAt = 0;
 }
 
+/* A game without colours has the small picture on a colour Mac too, and the
+ * monitor and the menu bar are left alone. */
+static void No_Colours(void)
+{
+    GkScreenAsk ask;
+    GkPic p;
+
+    Switch_On(&kMachine[7]);
+    ask.title = "Test";
+    ask.colours = NULL;
+    ask.direct = 1;
+    CHECK(GkScreen_Open(&ask, &p));
+    CHECK(!p.deep && p.w == GK_SMALL_W && p.h == GK_SMALL_H && !GkScreen_Direct());
+    CHECK(sMode == 1 && sBar == BAR);
+    sX = 160;
+    sY = (short)(BAR + (624 - BAR - 320) / 2);
+    sShields = 0;
+    Showing(&p, 0);
+    GkScreen_Close();
+}
+
 /* The picture's colours are those that were asked for. */
 static void Colours(void)
 {
@@ -796,6 +817,7 @@ TESTS(Mac_Screen)
     Without_Memory(&kMachine[4], 0);
     Without_Memory(&kMachine[7], 0);
     Colours();
+    No_Colours();
     No_Room();
     Long_Title();
     Other_Colours();

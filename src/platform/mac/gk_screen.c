@@ -16,10 +16,6 @@
 #include "gk_mac.h"
 #include "gk_screen.h"
 
-#define SMALL_W 512             /* a Mac SE below its menu bar, in tiles */
-#define SMALL_H 320
-#define BIG_W 640
-#define BIG_H 480
 #define PLAIN_BOX 2
 
 static WindowPtr sWindow;
@@ -44,7 +40,9 @@ int GkScreen_Direct(void) { return sGlass != NULL && sPic.bits == sGlass; }
 
 /* ---- Opening ---- */
 
-static CTabHandle Make_Colours(const unsigned char (*rgb)[3])
+typedef const unsigned char (*Colours)[3];
+
+static CTabHandle Make_Colours(Colours rgb)
 {
     CTabHandle t = (CTabHandle)NewHandleClear(
         (long)sizeof(ColorTable) + 255L * (long)sizeof(ColorSpec));
@@ -64,12 +62,12 @@ static CTabHandle Make_Colours(const unsigned char (*rgb)[3])
     return t;
 }
 
-static int Open_World(const unsigned char (*rgb)[3])
+static int Open_World(Colours rgb)
 {
     Rect r;
     PixMapHandle pm;
 
-    SetRect(&r, 0, 0, BIG_W, BIG_H);
+    SetRect(&r, 0, 0, GK_BIG_W, GK_BIG_H);
     sColours = Make_Colours(rgb);
     if (sColours == NULL || NewGWorld(&sWorld, 8, &r, sColours, NULL, 0) != noErr
         || sWorld == NULL) return 0;
@@ -83,10 +81,10 @@ static int Open_World(const unsigned char (*rgb)[3])
 
 static int Open_Buffer(void)
 {
-    sBits.baseAddr = NewPtrClear((long)(SMALL_W / 8) * SMALL_H);
+    sBits.baseAddr = NewPtrClear((long)(GK_SMALL_W / 8) * GK_SMALL_H);
     if (sBits.baseAddr == NULL) return 0;
-    sBits.rowBytes = SMALL_W / 8;
-    SetRect(&sBits.bounds, 0, 0, SMALL_W, SMALL_H);
+    sBits.rowBytes = GK_SMALL_W / 8;
+    SetRect(&sBits.bounds, 0, 0, GK_SMALL_W, GK_SMALL_H);
     sPic.bits = (unsigned char *)sBits.baseAddr;
     sPic.rowBytes = sBits.rowBytes;
     return 1;
@@ -144,7 +142,7 @@ static int Is_Big(long quickdraw)
     if (!sColourQD || quickdraw < gestalt32BitQD) return 0;
     main = GetMainDevice();             /* its top left is 0, 0 */
     return (**(**main).gdPMap).pixelSize > 1
-        && (**main).gdRect.right >= BIG_W && (**main).gdRect.bottom >= BIG_H;
+        && (**main).gdRect.right >= GK_BIG_W && (**main).gdRect.bottom >= GK_BIG_H;
 }
 
 /* The picture in the middle of the window, on a word of it */
@@ -155,32 +153,34 @@ static void Place(const Rect *all)
 }
 
 /* What the Mac can show, and all of its screen for the window */
-static void Choose(Rect *all)
+static void Choose(Rect *all, int colours)
 {
     long version;
 
     sColourQD = (short)(Gestalt(gestaltQuickdrawVersion, &version) == noErr
                         && version >= gestalt8BitQD);
-    sPic.deep = (short)Is_Big(version);
+    sPic.deep = (short)(colours && Is_Big(version));
     if (sPic.deep) (void)GkFull_Enter();
     *all = sColourQD ? (**GetMainDevice()).gdRect : qd.screenBits.bounds;
     if (!sPic.deep) all->top = (short)(all->top + GetMBarHeight());
-    sPic.w = (short)(sPic.deep ? BIG_W : SMALL_W);
-    sPic.h = (short)(sPic.deep ? BIG_H : SMALL_H);
+    sPic.w = (short)(sPic.deep ? GK_BIG_W : GK_SMALL_W);
+    sPic.h = (short)(sPic.deep ? GK_BIG_H : GK_SMALL_H);
 }
 
 static int Open_All(const GkScreenAsk *ask, GkPic *out)
 {
     Rect all;
+    Colours rgb;
 
-    Choose(&all);
+    Choose(&all, ask->colours != NULL);
+    rgb = sPic.deep ? ask->colours : NULL;
     if (all.bottom - all.top < sPic.h) return 0;        /* a taller menu bar than ours */
     Place(&all);
     if (!sColourQD) Find_Glass(&all);
     if (sGlass != NULL && ask->direct) {
         sPic.bits = sGlass;
         sPic.rowBytes = qd.screenBits.rowBytes;
-    } else if (!(sPic.deep ? Open_World(ask->colours) : Open_Buffer())) {
+    } else if (!(rgb ? Open_World(rgb) : Open_Buffer())) {
         return 0;
     }
     sChanged.w = sPic.w;
