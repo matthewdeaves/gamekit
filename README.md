@@ -61,8 +61,8 @@ int main(int argc, char **argv)
 
 This program is compiled with the tests. The game keeps the time: nothing in
 GameKit waits for the screen, and a loop without a clock runs a thousand times a
-second on a PC. `demo/demo.c` shows the rest: menus,
-sounds, a kept file, drawing without a buffer, and what each call costs.
+second on a PC. `demo/demo.c` shows the rest: menus, sounds, music, a kept file,
+drawing without a buffer, and what each call costs.
 
 ## What there is
 
@@ -78,6 +78,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_wire` | numbers and names to and from a message, with a limit |
 | `gk_snd` | the samples in a sound's data |
 | `gk_name` | players' names, made fit to show |
+| `tune` | the notes of a piece made into samples, a tick at a time |
 
 | Platform, `src/platform` | |
 |---|---|
@@ -85,6 +86,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_screen` | the picture on the screen; the monitor and menu bar given back |
 | `gk_input` | what the player and the system did; which keys are down |
 | `gk_sound` | short sounds, the more important one wins |
+| `gk_tune` | music: pieces with layers, figures in their harmony, fades |
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |
 | `gk_report` | what a timing build found, on the screen and in a file |
@@ -109,6 +111,12 @@ A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
 says what each of our games deletes and calls instead, and lists the changes of
 each version. Crown and Tusk draws its cells and makes its copies with it (its
 0e72aba): the one worked example so far.
+
+Music: `gk_music(MUSIC folder)` takes what the composer's program wrote, makes
+`music.h` with the numbers of the pieces, and `${MUSIC}` goes into the program
+with its sources (`cmake/music.cmake`, `cmake/demo.cmake`). A Mac plays the notes
+with short waves; a PC makes the same piece with room and more voices when the
+game starts, so no recording is shipped.
 
 ## Building and testing
 

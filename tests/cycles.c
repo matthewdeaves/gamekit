@@ -11,6 +11,8 @@
 #include "gk_font.h"
 #include "gk_name.h"
 #include "gk_wire.h"
+#include "tune.h"
+#include "tune_data.h"
 
 #define ROW  64                 /* the SE's screen */
 #define HIGH 342
@@ -104,6 +106,21 @@ static void Rest(void)
     COST("tidy a name", (void)GkName_Tidy(name, sizeof(name), "Anna", 4, GK_ASCII));
 }
 
+/* All of this, 60 times a second, is what music takes of a Mac SE. */
+static void Music(void)
+{
+    static unsigned char room[2 * 16 * 256], out[TUNE_SLOW], words[740];
+    TuneBank bank;
+    Tune t;
+
+    Make_Bank();
+    Tune_Bank(&bank, sBankBytes, room);
+    (void)Tune_Start(&t, &bank, kTune, sizeof(kTune));
+    COST("music, a tick of 2 voices and a drum", (void)Tune_Tick(&t, out));
+    COST("music, a tick unheard", (void)Tune_Tick(&t, 0));
+    COST("music, a tick to the hardware", Tune_Words(words, out, TUNE_SLOW));
+}
+
 void Sim_Main(int a, int b)
 {
     (void)a;
@@ -114,5 +131,6 @@ void Sim_Main(int a, int b)
     Copies();
     Text();
     Rest();
+    Music();
     Ask(0, 0);
 }

@@ -8,6 +8,7 @@
 
 #define GK_SND_HEAD 22          /* the sound header, up to the samples */
 #define GK_SND_RATE 11127L
+#define GK_SND_TICK 185         /* samples */
 
 typedef struct {
     unsigned char *at;          /* the first; even when the data is */

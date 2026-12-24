@@ -16,6 +16,8 @@
 #include "gk_screen.h"
 #include "gk_sound.h"
 #include "gk_time.h"
+#include "gk_tune.h"
+#include "music.h"
 
 #define CELLS  6
 #define SIDE   24
@@ -27,8 +29,8 @@
 #define REPORT "GameKit Demo Report"
 
 enum { BLUE = 2, GOLD };        /* after GK_WHITE and GK_BLACK */
-enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_EVENTS = 4 };
-enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_QUIT = 5 };
+enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_MUSIC, LINE_EVENTS = 5 };
+enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_MUSIC, ITEM_QUIT = 6 };
 
 typedef struct { short x, y, dx, dy; } Mover;
 
@@ -38,7 +40,8 @@ static GkPic sPic, sBack;       /* sBack: what lies behind the cells, in 1 bit *
 static Mover sMover[CELLS];
 static short sBall[SIDE][4];    /* 4 bytes of mask, 4 of ink; as short: even */
 static char sEvent[EVENTS][LETTERS + 1];
-static int sQuit, sDirect = 1, sSound = 1, sRedraw;
+static int sQuit, sDirect = 1, sSound = 1, sRedraw, sMusic, sLayer = 1;
+static int sTunes;              /* what music costs here */
 static unsigned char sLaunches;
 
 /* ---- Text ---- */
@@ -103,6 +106,11 @@ static void Behind(short x, short y, short w, short h)
 
 static void Draw_Page(void)
 {
+    static const char *const kMusic[] = {
+        "No music on this machine",
+        "M: music, slow here  L: its layer  F: a figure  E: its end",
+        "M: music  L: its layer  F: a figure  E: its end"
+    };
     char line[LETTERS + 1] = "GameKit demo: ", name[24];
     short i;
 
@@ -119,6 +127,7 @@ static void Draw_Page(void)
     Add(line, GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
     Write_Line(LINE_WHO, line);
     Write_Line(LINE_KEYS, "Space: bell  S: sound  B: bench  D: buffer  Esc: quit");
+    Write_Line(LINE_MUSIC, kMusic[sTunes]);
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
     sRedraw = 0;
 }
@@ -298,12 +307,35 @@ static int Open(void)
     return 1;
 }
 
+/* A figure where there is a harmony for it, else the bell */
+static void Do_Music(int c)
+{
+    switch (c) {
+    case 'm':
+        sMusic = !sMusic;
+        GkTune_Play(sMusic ? MUSIC_BALL : GK_SILENCE, 30);
+        break;
+    case 'l':
+        sLayer = !sLayer;
+        GkTune_Layers(sLayer ? 3 : 1);
+        break;
+    case 'f':
+        if (!GkTune_Figure(FIGURE_UP)) GkSound_Play(0);
+        break;
+    case 'e':
+        sMusic = 0;
+        GkTune_Play(MUSIC_END, 10);
+        break;
+    }
+}
+
 static void Do(int c)
 {
     switch (c) {
     case ' ': GkSound_Play(0); break;
     case 'b': Bench(); break;
     case GK_ESC: sQuit = 1; break;
+    case 'm': case 'l': case 'f': case 'e': Do_Music(c); break;
     case 's':
         sSound = !sSound;
         GkSound_On(sSound);
@@ -319,7 +351,7 @@ static void Do(int c)
 
 static void Take(const GkEvent *e)
 {
-    static const char kItem[] = { 0, 's', 'b', 'd', 0, GK_ESC };
+    static const char kItem[] = { 0, 's', 'b', 'd', 'm', 0, GK_ESC };
 
     Note(e);
     if (e->what == GK_KEY) Do(e->key);
@@ -327,6 +359,7 @@ static void Take(const GkEvent *e)
     if (e->what == GK_BACK || e->what == GK_REDRAW) sRedraw = 1;
     if (e->what == GK_BACK || e->what == GK_MENU)   /* shown for the other */
         GkScreen_Pointer(!GkScreen_Direct());
+    if (e->what == GK_AWAY || e->what == GK_BACK) GkTune_On(e->what == GK_BACK);
     if (e->what == GK_QUIT) sQuit = 1;
 }
 
@@ -358,6 +391,7 @@ int main(int argc, char **argv)
     Start_Cells();
     sQuit = !Open();
     (void)GkSound_Open(1000, kRank, 1);
+    sTunes = GkTune_Open();
     while (!sQuit) {
         int covered = GkScreen_Covered();
 
@@ -366,6 +400,7 @@ int main(int argc, char **argv)
         if (sRedraw) Draw_Page();
         Frame();
     }
+    GkTune_Close();
     GkSound_Close();
     GkScreen_Close();
     GkApp_End();

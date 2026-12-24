@@ -1,0 +1,201 @@
+/*
+ * gk_tune.c -- see gk_tune.h. What the game says is an order. The interrupt that
+ * makes the next tick takes it: from then on the tune is its alone, so neither
+ * ever waits for the other. While nothing runs, the tune is the game's.
+ */
+#include <Gestalt.h>
+#include <Memory.h>
+#include "gk_data.h"
+#include "gk_music.h"
+#include "gk_tune.h"
+#include "tune.h"
+
+#define TUNES 32
+#define BANK  128               /* 'TBNK': + 0 a 68000, + 1 a 68020, + 2 better */
+#define TUNE  1000              /* 'TUNE': + 100 for each step */
+
+typedef struct { short piece, fade, take; } Order;
+typedef struct { unsigned char *data; long size; } Piece;
+
+static const GkMusicOut *sOut;  /* NULL: no music */
+static Piece sPiece[TUNES];
+static unsigned char *sBankData;
+static Ptr sWaves;
+static TuneBank sBank;
+static Tune sTune;
+static short sTake, sOff;
+
+/* From the game to the interrupt; `given` is set last. */
+static Order sOrder;
+static volatile short sGiven, sFigure, sBreak, sLayers = 255;
+/* The interrupt's */
+static Order sNext;
+static volatile short sWaits;   /* sNext comes after the fade */
+
+/* ---- At interrupt level ---- */
+
+static void Begin(void)
+{
+    const Piece *p = sPiece;
+
+    sWaits = 0;
+    if (sNext.piece < 0) return;
+    p += sNext.piece;
+    if (!Tune_Start(&sTune, &sBank, p->data, p->size)) return;
+    Tune_Take(&sTune, sNext.take);
+    Tune_Layers(&sTune, (unsigned char)sLayers);
+}
+
+static void Obey(void)
+{
+    if (sGiven) {
+        sNext = sOrder;
+        sGiven = 0;
+        sWaits = 1;
+        Tune_Fade(&sTune, sNext.fade);
+    }
+    Tune_Layers(&sTune, (unsigned char)sLayers);
+    if (sBreak) Tune_Break(&sTune, sBreak);
+    if (sFigure) (void)Tune_Figure(&sTune, (short)(sFigure - 1));
+    sBreak = sFigure = 0;
+}
+
+static int Next(unsigned char *out)
+{
+    Obey();
+    if (Tune_Tick(&sTune, out)) return 1;
+    if (!sWaits) return 0;
+    Begin();
+    return Tune_Tick(&sTune, out);
+}
+
+/* ---- */
+
+/* Which of the three banks */
+static short Kind(void)
+{
+#if defined(__powerpc__) || defined(__ppc__)
+    return 2;
+#else
+    long cpu;
+
+    if (Gestalt(gestaltProcessorType, &cpu) != noErr || cpu < gestalt68020) return 0;
+    return (short)(cpu < gestalt68040 ? 1 : 2);
+#endif
+}
+
+static int Load(short kind)
+{
+    long size;
+    short i;
+
+    sBankData = GkData_Load(GK_TYPE('T', 'B', 'N', 'K'), (short)(BANK + kind), &size);
+    if (sBankData == NULL) return 0;
+    size = Tune_BankSize(sBankData, size);
+    sWaves = size ? NewPtr(size) : NULL;
+    if (sWaves == NULL) return 0;
+    Tune_Bank(&sBank, sBankData, sWaves);
+    sTune.bank = &sBank;
+    for (i = 0; i < TUNES; i++)
+        sPiece[i].data = GkData_Load(GK_TYPE('T', 'U', 'N', 'E'),
+            (short)(TUNE + 100 * kind + i), &sPiece[i].size);
+    return 1;
+}
+
+static void Unload(void)
+{
+    short i;
+
+    for (i = 0; i < TUNES; i++) {
+        GkData_Free(sPiece[i].data);
+        sPiece[i].data = NULL;
+    }
+    if (sWaves) DisposePtr(sWaves);
+    GkData_Free(sBankData);
+    sWaves = NULL;
+    sBankData = NULL;
+}
+
+int GkTune_Open(void)
+{
+    const short kind = Kind();
+
+    if (Load(kind)) {
+        if (kGkChannel.open(sBank.samples)) sOut = &kGkChannel;
+#if !defined(__powerpc__) && !defined(__ppc__)
+        else if (kGkSe.open(sBank.samples)) sOut = &kGkSe;
+#endif
+    }
+    if (sOut == NULL) {
+        Unload();
+        return GK_TUNE_NONE;
+    }
+    GkLeave_Open(GkTune_Close);
+    return kind ? GK_TUNE_FREE : GK_TUNE_DEAR;
+}
+
+void GkTune_Close(void)
+{
+    if (sOut == NULL) return;
+    GkLeave_Close();
+    sOut->close();
+    sOut = NULL;
+    sTune.data = NULL;
+    sGiven = sWaits = sFigure = sBreak = 0;
+    Unload();
+}
+
+void GkTune_Play(short piece, short fade)
+{
+    if (sOut == NULL) return;
+    if (piece >= TUNES || piece < 0 || sPiece[piece].data == NULL) piece = GK_SILENCE;
+    if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
+    sGiven = 0;
+    sOrder.piece = piece;
+    sOrder.fade = fade;
+    sOrder.take = sTake;
+    sGiven = 1;
+    if (!sOff && piece >= 0 && !sOut->running()) (void)sOut->go(Next);
+}
+
+void GkTune_Take(short take)
+{
+    sTake = take;
+}
+
+void GkTune_Layers(short bits)
+{
+    sLayers = bits;
+}
+
+int GkTune_Playing(void)
+{
+    if (sGiven) return sOrder.piece >= 0;
+    if (sWaits) return sNext.piece >= 0;
+    return sTune.data != NULL;
+}
+
+int GkTune_Figure(short figure)
+{
+    if (sOut == NULL || !sOut->running() || !Tune_Has(&sTune, figure)) return 0;
+    sFigure = (short)(figure + 1);
+    return 1;
+}
+
+void GkTune_Break(short ticks)
+{
+    sBreak = ticks;
+}
+
+void GkTune_Volume(short percent)
+{
+    if (sOut) sOut->volume(percent);
+}
+
+void GkTune_On(int on)
+{
+    sOff = (short)!on;
+    if (sOut == NULL) return;
+    if (sOff) sOut->halt();
+    else if (GkTune_Playing() && !sOut->running()) (void)sOut->go(Next);
+}

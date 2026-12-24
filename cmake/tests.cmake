@@ -1,7 +1,7 @@
 # The tests on a PC.   ctest --output-on-failure
 option(SANITIZE "The address and undefined sanitizers" OFF)
 if(SANITIZE)
-    foreach(layer gk_core gk_platform gk_help)
+    foreach(layer gk_core gk_studio gk_platform gk_help)
         if(TARGET ${layer})
             target_compile_options(${layer} PUBLIC -g -fsanitize=address,undefined
                 -fno-sanitize-recover=undefined)
@@ -28,7 +28,7 @@ function(gk_test name)
     add_test(NAME ${name} COMMAND test_${name})
 endfunction()
 
-foreach(name bits1 pic font wire name dirty voice snd)
+foreach(name bits1 pic font wire name dirty voice snd tune)
     gk_test(${name})
 endforeach()
 gk_test(help ON gk_help)
@@ -54,6 +54,10 @@ gk_mac_test(mac_file FROM gk_file.c)
 gk_mac_test(mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c)
 gk_mac_test(mac_68k_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c WITH MAC_68K)
 gk_mac_test(old_mac_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c WITH OLD_MAC)
+gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c)
+gk_mac_test(mac_68k_tune SOURCE mac_tune FROM gk_tune.c gk_channel.c gk_leave.c WITH MAC_68K)
+gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se_music.c gk_leave.c gk_speaker.c
+    WITH OLD_MAC)
 gk_mac_test(mac_screen FROM gk_screen.c gk_full.c WITH __ppc__)
 gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c WITH OLD_MAC)
 # the sanitizer would else put locals on a stack of its own
@@ -64,6 +68,9 @@ set_tests_properties(mac_time old_mac_time PROPERTIES
 if(TARGET gk_platform)
     # the test has functions of its own in the place of SDL's
     gk_test(sdl_sound FROM src/platform/gk_sound.c src/platform/sdl/gk_speaker.c ON PkgConfig::SDL2 SEES src/platform)
+    # and with the demo's music; the studio is C11
+    gk_test(sdl_tune FROM src/platform/sdl/gk_tune.c ${GK_DEMO_MUSIC} ON gk_studio PkgConfig::SDL2
+        SEES src/platform ${GK_DEMO_MUSIC_DIR})
     foreach(screen big se)
         set(dir ${CMAKE_CURRENT_BINARY_DIR}/sdl_${screen})
         file(MAKE_DIRECTORY ${dir})

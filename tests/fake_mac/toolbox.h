@@ -23,6 +23,8 @@ typedef const unsigned char *ConstStr255Param;
 typedef unsigned char **StringHandle;
 typedef unsigned int OSType, ResType;
 typedef void *UniversalProcPtr;
+typedef void (*ProcPtr)(void);
+typedef struct QElem *QElemPtr;
 typedef struct { UInt32 hi, lo; } UnsignedWide;
 enum { false, true };
 enum { noErr = 0, ioErr = -36, eofErr = -39, fnfErr = -43, dupFNErr = -48 };
@@ -32,6 +34,9 @@ Ptr  GetApplLimit(void);
 void SetApplLimit(void *limit);
 void MaxApplZone(void);
 Ptr  LMGetCurStackBase(void);
+Ptr  LMGetUTableBase(void);
+Ptr  LMGetROMBase(void);
+Ptr  LowMem(long address);      /* in gk_se_music.c on a Mac */
 UInt32 LMGetTicks(void);
 
 /* Traps, Time Manager */
@@ -39,6 +44,11 @@ enum { OSTrap, ToolTrap };
 #define _Unimplemented 0xA89F
 #define _SoundDispatch 0xA800
 UniversalProcPtr NGetTrapAddress(unsigned short trap, int type);
+void NSetTrapAddress(UniversalProcPtr to, unsigned short trap, int type);
+enum { kPascalStackBased = 0 };
+#define GetCurrentArchitecture() 0
+UniversalProcPtr NewRoutineDescriptor(ProcPtr p, int kind, int cpu);
+long SetCurrentA5(void);
 void Microseconds(UnsignedWide *now);
 
 /* Handles and resources */
@@ -116,6 +126,8 @@ short OpenDeskAcc(ConstStr255Param name);
 /* Starting up */
 #define gestaltProcessorType 'proc'
 #define gestalt68000 1
+#define gestalt68020 3
+#define gestalt68040 5
 extern struct { void *thePort; BitMap screenBits; } qd;
 void MoreMasters(void);
 void InitGraf(void *port);
@@ -190,6 +202,8 @@ GDHandle GetMainDevice(void);
 long GetCTSeed(void);
 Handle NewHandleClear(long size);
 void DisposeHandle(Handle h);
+Ptr NewPtr(long size);
+Ptr NewPtrSys(long size);
 Ptr NewPtrClear(long size);
 void DisposePtr(Ptr p);
 SInt8 HGetState(Handle h);
@@ -252,22 +266,43 @@ OSErr FindSymbol(CFragConnectionID id, ConstStr255Param name, Ptr *at, CFragSymb
 
 /* Sound */
 typedef struct SndChannel *SndChannelPtr;
+#define rate22khz 0x56EE8BA3UL
+#define rate11khz 0x2B7745D1UL
+enum { kMiddleC = 60 };
+typedef struct {
+    Ptr samplePtr;
+    unsigned long length, sampleRate, loopStart, loopEnd;
+    unsigned char encode, baseFrequency, sampleArea[1];
+} SoundHeader;
 typedef struct { unsigned short cmd; short param1; long param2; } SndCommand;
 typedef struct { unsigned char majorRev, minorRev; } NumVersion;
 typedef struct {
     struct {
+        QElemPtr qLink;
         volatile short ioResult;
         short ioRefNum;
         Ptr ioBuffer;
         long ioReqCount;
     } ioParam;
 } ParamBlockRec;
-enum { quietCmd = 3, flushCmd = 4, bufferCmd = 81, sampledSynth = 5, initMono = 0x80 };
+struct QElem { QElemPtr qLink; };
+typedef struct DCtl {
+    Ptr dCtlDriver;
+    struct { QElemPtr qHead; } dCtlQHdr;
+} *DCtlPtr, **DCtlHandle;
+void Call_Fill(Ptr fill);       /* in gk_se_music.c on a Mac */
+enum { quietCmd = 3, flushCmd = 4, callBackCmd = 13, volumeCmd = 46, bufferCmd = 81 };
+enum { sampledSynth = 5, initMono = 0x80 };
 #ifdef __powerpc__              /* it returns a struct: see gk_speaker.c */
 NumVersion SndSoundManagerVersion(void);
 #endif
-OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, void *callback);
+typedef void (*SndCallBackProcPtr)(SndChannelPtr c, SndCommand *what);
+typedef SndCallBackProcPtr SndCallBackUPP;
+SndCallBackUPP NewSndCallBackUPP(SndCallBackProcPtr p);
+void DisposeSndCallBackUPP(SndCallBackUPP p);
+OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, SndCallBackUPP callback);
 OSErr SndDisposeChannel(SndChannelPtr c, Boolean now);
+OSErr SndDoCommand(SndChannelPtr c, const SndCommand *what, Boolean now);
 OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what);
 OSErr PBWriteAsync(ParamBlockRec *p);
 OSErr KillIO(short driver);

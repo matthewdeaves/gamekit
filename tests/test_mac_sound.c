@@ -95,7 +95,7 @@ NumVersion SndSoundManagerVersion(void)
 long Version_Long(void) { return (long)sManager << 24 | 0x208003; }
 #endif
 
-OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, void *callback)
+OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, SndCallBackUPP callback)
 {
     CHECK(*c == NULL && synth == sampledSynth && init == initMono && !callback);
     if (sChannels == sMostChannels) return -1;

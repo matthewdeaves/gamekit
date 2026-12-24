@@ -52,7 +52,13 @@ if(GK_PLATFORM STREQUAL "mac")
 elseif(GAMEKIT_SDL)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
-    gk_layer(gk_platform FROM ${GK_FILES} ON gk_core PkgConfig::SDL2 SEES
+    # makes a game's music from its notes; its shelf needs C11's atomics
+    file(GLOB GK_STUDIO CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/studio/*.c)
+    gk_layer(gk_studio FROM ${GK_STUDIO} ON m SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/studio)
+    set_target_properties(gk_studio PROPERTIES C_STANDARD 11)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/platform/sdl/gk_tune.c
+        PROPERTIES COMPILE_OPTIONS -std=c11)
+    gk_layer(gk_platform FROM ${GK_FILES} ON gk_core gk_studio PkgConfig::SDL2 SEES
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 endif()
 
@@ -63,6 +69,8 @@ if(GK_PLATFORM STREQUAL "sdl")
     gk_layer(gk_help FROM ${GK_HELP} SEES ${CMAKE_CURRENT_SOURCE_DIR}/tests/help ON gk_core)
     set_target_properties(gk_help PROPERTIES EXCLUDE_FROM_ALL ON)
 endif()
+
+include(cmake/music.cmake)      # gk_music(), for a game too
 
 if(GK_OWN)
     enable_testing()

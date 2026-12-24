@@ -1,0 +1,11 @@
+piece The Ball Is Home
+feeling happy: home
+ticks 8 8
+part lead reed
+part bass bass
+section a 1
+walk C.16
+voices g3 c4 e4
+lead g4.2 c5.2 e5.4 c5.6 r.2
+bass c4.4 g4.4 c4.6 r.2
+order a

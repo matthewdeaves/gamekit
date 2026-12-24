@@ -29,3 +29,6 @@ put 16: 292
 put 32: 358
 get 32: 350
 tidy a name: 936
+music, a tick of 2 voices and a drum: 23322
+music, a tick unheard: 2038
+music, a tick to the hardware: 6460

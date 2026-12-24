@@ -16,6 +16,7 @@ resource 'MENU' (129, "File") {
         "Sound", noIcon, "S", check, plain;
         "Bench", noIcon, "B", noMark, plain;
         "Change Buffer", noIcon, "D", noMark, plain;
+        "Music", noIcon, "M", noMark, plain;
         "-", noIcon, noKey, noMark, plain;
         "Quit", noIcon, "Q", noMark, plain
     }

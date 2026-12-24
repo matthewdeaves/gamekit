@@ -1,0 +1,23 @@
+; GameKit's demo: a small band, so that its data stays small.
+instrument reed   harmonics 1 .5 .6 .2 .3 .1
+  attack 8 fall .35 hold 10 release 3 gate 1 vibrato 7 delay 14
+  detune 5 room .2 bright .9
+instrument tin    harmonics 1 .1 .5 .05 .1 .2
+  attack 15 fall .5 hold 0 release 2 gate 0
+  detune 3 room .35 bright 1
+instrument bass   harmonics .6 1 .7 .4 .3 .2 .1
+  attack 15 fall .3 hold 8 release 4 gate 1
+  detune 2 room .05 bright .8
+drum tick  from 1700 to 1350 bend .01 tone .55 noise .08 dull 0 length .03 room .3
+drum thud  from 620 to 210  bend .03 tone .9  noise .25 dull .5 length .06
+ring .6  damp .5
+figure up    tin  -1  R5.4 T5.4 Q5.8
+figure down  reed -1  Q4.4 R4.8
+mix ball      loud -21  lead 0 alto -2 bass -1 drum 0
+mix ball.se             lead 0 alto -2 bass -1 drum 0
+mix end       loud -21  lead 0 bass -1
+mix end.se              lead 0 bass -1
+mix up        loud -15  lead 0
+mix up.se     loud -15  lead 0
+mix down      loud -15  lead 0
+mix down.se   loud -15  lead 0

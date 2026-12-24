@@ -1,0 +1,338 @@
+/* test_tune.c -- The player, with a tune whose every sample is known. */
+#include "check.h"
+#include "tune.h"
+#include "tune_data.h"
+
+static unsigned char sRoom[2 * 16 * 256];
+static TuneBank sBank;
+static unsigned char sOut[TUNE_SLOW + 1];
+
+/* The next tick's first sample over silence. 99: over; 98: not all the same,
+ * apart from a drum that ends. */
+static int Next(Tune *t)
+{
+    int i;
+
+    sOut[TUNE_SLOW] = 77;
+    if (!Tune_Tick(t, sOut)) return 99;
+    CHECK(sOut[TUNE_SLOW] == 77);
+    for (i = 1; i < TUNE_SLOW; i++)
+        if (sOut[i] != sOut[0] && sOut[i] != sOut[0] - 10) return 98;
+    return sOut[0] - 128;
+}
+
+static void Skip(Tune *t, int ticks)
+{
+    while (ticks-- > 0) (void)Tune_Tick(t, 0);
+}
+
+static int Start(Tune *t)
+{
+    return Tune_Start(t, &sBank, kTune, sizeof(kTune));
+}
+
+static void Banks(void)
+{
+    CHECK(Tune_BankSize(sBankBytes, 7) == 0);
+    CHECK(Tune_BankSize(kTune, 8) == 0);
+    CHECK(Tune_BankSize(sBankBytes, 8) == (long)sizeof(sRoom));
+    sBankBytes[2] = 1;                  /* an older one */
+    CHECK(Tune_BankSize(sBankBytes, 8) == 0);
+    sBankBytes[2] = 2;
+    Tune_Bank(&sBank, sBankBytes, sRoom);
+    CHECK(sBank.samples == TUNE_SLOW && sBank.figures == 1);
+    CHECK((signed char)sRoom[0] == 2 && sRoom[15 * 256] == 64 && sRoom[14 * 256 + 255] == 51);
+    CHECK((signed char)sRoom[31 * 256] == -32);
+}
+
+static void Refused(void)
+{
+    static const unsigned char kWrong[5][2] = { { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 3, 2 }, { 4, 9 } };
+    unsigned char bad[sizeof(kTune)];
+    Tune t;
+    int i;
+
+    CHECK(!Tune_Start(&t, &sBank, kTune, 11));
+    CHECK(Next(&t) == 99 && sOut[0] == 128 && sOut[TUNE_SLOW - 1] == 128);
+    CHECK(!Tune_Tick(&t, 0) && !Tune_Figure(&t, 0));
+    Tune_Take(&t, 1);                   /* neither has anything to do */
+    Tune_Break(&t, 5);
+    for (i = 0; i < 5; i++) {
+        memcpy(bad, kTune, sizeof(bad));
+        bad[kWrong[i][0]] = kWrong[i][1];
+        CHECK(!Tune_Start(&t, &sBank, bad, sizeof(bad)));
+    }
+}
+
+/* What sounds in each tick: 64 + 41 (two levels less) + the drum's 10 */
+static void Heard(void)
+{
+    Tune t;
+    int i, round;
+
+    CHECK(Start(&t));
+    for (round = 0; round < 2; round++) {
+        CHECK(Next(&t) == 64 + 41 + 10);
+        CHECK(sOut[TUNE_SLOW - 1] == 128 + 115);
+        CHECK(Next(&t) == 115 && sOut[HITS - TUNE_SLOW] == 128 + 105);  /* its end */
+        for (i = 2; i < 12; i++) CHECK(Next(&t) == 105);
+        for (i = 12; i < 18; i++) CHECK(Next(&t) == 41);                /* a rest */
+        for (i = 18; i < 24; i++) CHECK(Next(&t) == 51 + 41);           /* no accent */
+        for (i = 0; i < 12; i++) CHECK(Next(&t) == 51);                 /* the next section */
+    }
+}
+
+static void Ends(void)
+{
+    unsigned char once[sizeof(kTune)];
+    Tune t;
+
+    memcpy(once, kTune, sizeof(once));
+    once[5] = 0;
+    CHECK(Tune_Start(&t, &sBank, once, sizeof(once)));
+    Skip(&t, 35);
+    CHECK(Next(&t) == 51 && Next(&t) == 99 && Next(&t) == 99);
+}
+
+/* With nobody to hear it, it still comes to the same place. */
+static void Unheard(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    Skip(&t, 1);
+    CHECK(Next(&t) == 105);             /* the drum was not kept for later */
+    Skip(&t, 17);
+    CHECK(Next(&t) == 51 + 41);
+}
+
+static void Layers(void)
+{
+    Tune t;
+    int i;
+
+    (void)Start(&t);
+    Tune_Layers(&t, 0);                 /* 0 is always there */
+    CHECK(Next(&t) == 64);
+    Tune_Layers(&t, 2);
+    for (i = 1; i < 12; i++) CHECK(Next(&t) == 64);
+    CHECK(Next(&t) == 0);               /* a bar, but its note began before */
+    Skip(&t, 11);
+    CHECK(Next(&t) == 51);
+    Tune_Layers(&t, 1);
+    Skip(&t, 10);
+    CHECK(Next(&t) == 51);
+    CHECK(Next(&t) == 64);              /* and gone where the bar ends */
+}
+
+static void Silences(void)
+{
+    Tune t;
+    int i;
+
+    (void)Start(&t);
+    (void)Next(&t);
+    Tune_Break(&t, 20);
+    CHECK(Next(&t) == 10);              /* the drum's rest */
+    for (i = 2; i < 24; i++) CHECK(Next(&t) == 0);      /* no note within begins */
+    CHECK(Next(&t) == 51);
+}
+
+static void Fades(void)
+{
+    Tune t;
+    int i;
+
+    (void)Start(&t);
+    Tune_Fade(&t, 16);                  /* a level a tick */
+    CHECK(Next(&t) == 51 + 32 + 10);
+    CHECK(Next(&t) == 41 + 26 + 10);
+    for (i = 2; i < 12; i++) (void)Next(&t);
+    CHECK(Next(&t) == 2 && Next(&t) == 0 && Next(&t) == 0);
+    CHECK(Next(&t) == 99);
+    (void)Start(&t);
+    Tune_Fade(&t, 0);
+    CHECK(Next(&t) == 99);
+    (void)Start(&t);
+    Tune_Fade(&t, 32767);               /* slower than it can count: still ends */
+    Skip(&t, 4095);
+    CHECK(Tune_Tick(&t, 0) == 0);
+}
+
+static void Drums_Do_Not_Fade(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    Tune_Fade(&t, 100);
+    Skip(&t, 36);                       /* six levels less */
+    (void)Next(&t);
+    CHECK(t.voice[2].hits == 0);
+    (void)Start(&t);
+    Tune_Fade(&t, 1000);
+    Skip(&t, 36);
+    (void)Next(&t);
+    CHECK(t.voice[2].hits == HITS - TUNE_SLOW);
+}
+
+/* In the place of the second voice: 4 levels a tick up to 15, one down */
+static void Figures(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    Skip(&t, 2);
+    CHECK(Tune_Has(&t, 0) && !Tune_Has(&t, 1) && !Tune_Has(&t, -1));
+    CHECK(!Tune_Figure(&t, 1) && Tune_Figure(&t, 0));
+    CHECK(Next(&t) == 64 - 2);          /* level 4 */
+    CHECK(t.figure.wave == sBank.scaled + 16 * 256);
+    CHECK(Next(&t) == 64 - 6 && Next(&t) == 64 - 16 && Next(&t) == 64 - 32);
+    CHECK(Next(&t) == 64 - 5);          /* let go two ticks before its end */
+    CHECK(Next(&t) == 64);
+    CHECK(Next(&t) == 64 - 2);          /* the fifth */
+    Skip(&t, 5);
+    CHECK(Next(&t) == 41);              /* the voice is back */
+    CHECK(Tune_Figure(&t, 0));          /* now it is A minor */
+    Skip(&t, 1);
+    CHECK(t.figure.step > 0 && t.figure.at);
+    Skip(&t, 8);
+    CHECK(Tune_Has(&t, 0));             /* the last tick with it */
+    Skip(&t, 1);
+    CHECK(!Tune_Figure(&t, 0));         /* no harmony is said for this section */
+    (void)Start(&t);
+    Skip(&t, 23);                       /* the last two ticks with it */
+    CHECK(Tune_Figure(&t, 0));
+    Skip(&t, 2);
+    CHECK(t.figure.at && !t.chord);     /* its second note has nothing to go by */
+    Skip(&t, 12);
+    CHECK(!t.figure.at && !t.figure.on);
+}
+
+static void Pitches(void)
+{
+    Tune t;
+    unsigned long c, a;
+
+    (void)Start(&t);
+    Skip(&t, 2);
+    c = t.voice[0].step;
+    CHECK(c == 6311482UL >> 4);         /* C4: four octaves under C8 */
+    (void)Tune_Figure(&t, 0);
+    Skip(&t, 1);
+    CHECK(t.figure.step == c >> 1);
+    Skip(&t, 9);
+    (void)Tune_Figure(&t, 0);
+    Skip(&t, 1);
+    a = t.figure.step;
+    CHECK(a == 10614605UL >> 5);
+    Skip(&t, 6);
+    CHECK(t.figure.step == 7951969UL >> 4);     /* and E above, a fifth */
+}
+
+static void Takes(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    Tune_Take(&t, 1);
+    CHECK(Next(&t) == 51);
+    Skip(&t, 11);
+    CHECK(Next(&t) == 115);
+    (void)Start(&t);
+    Tune_Take(&t, 4);                   /* it wraps */
+    CHECK(Next(&t) == 115);
+    Tune_Take(&t, -1);                  /* that is none */
+    CHECK(Next(&t) == 115);
+}
+
+/* Shape, sway and phase of a voice with the second instrument */
+static void Shapes(void)
+{
+    unsigned char other[sizeof(kTune)];
+    Tune t;
+    unsigned long before;
+
+    memcpy(other, kTune, sizeof(other));
+    other[12] = 1;
+    (void)Tune_Start(&t, &sBank, other, sizeof(other));
+    Tune_Layers(&t, 0);
+    CHECK(Next(&t) == -2 && Next(&t) == -6 && Next(&t) == -16 && Next(&t) == -32);
+    CHECK(Next(&t) == -25 && Next(&t) == -20 && Next(&t) == -16);
+    CHECK(Next(&t) == -13 && Next(&t) == -10 && Next(&t) == -8);
+    before = t.voice[0].phase;
+    CHECK(Next(&t) == -1 && Next(&t) == 0);     /* released: 8 levels at once */
+    CHECK(t.voice[0].phase != before && !t.voice[0].on);
+}
+
+static void Swayed(void)
+{
+    unsigned char other[sizeof(kTune)];
+    Tune t;
+    unsigned long before, step;
+
+    memcpy(other, kTune, sizeof(other));
+    other[12] = 1;
+    (void)Tune_Start(&t, &sBank, other, sizeof(other));
+    (void)Next(&t);
+    step = t.voice[0].step;
+    CHECK(t.voice[0].phase == ((step * TUNE_SLOW) & 0xFFFFFFUL));
+    before = t.voice[0].phase;
+    (void)Next(&t);                     /* not before its delay */
+    CHECK(t.voice[0].phase == ((before + step * TUNE_SLOW) & 0xFFFFFFUL));
+    before = t.voice[0].phase;
+    (void)Next(&t);
+    step += (step >> 8) * 3 * 8 >> 6;
+    CHECK(t.voice[0].phase == ((before + step * TUNE_SLOW) & 0xFFFFFFUL));
+}
+
+static void Muted(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    t.mute = 1;
+    CHECK(Next(&t) == 41 + 10);
+    t.mute = 4;
+    CHECK(Next(&t) == 105);
+}
+
+static void Words(void)
+{
+    unsigned char words[4 * 20 + 1], in[20];
+    int i, n, wrong = 0;
+
+    for (i = 0; i < 20; i++) in[i] = (unsigned char)(i + 1);
+    for (n = 0; n <= 20; n++) {
+        memset(words, 99, sizeof(words));
+        Tune_Words(words, in, (short)n);
+        for (i = 0; i < 20; i++) {
+            const int want = i < n ? in[i] : 99;
+
+            if (words[4 * i] != want || words[4 * i + 2] != want) wrong++;
+            if (words[4 * i + 1] != 99 || words[4 * i + 3] != 99) wrong++;
+        }
+        if (words[80] != 99) wrong++;
+    }
+    CHECK(wrong == 0);                  /* the low bytes are the disk drive's */
+}
+
+TESTS(Test_Tune)
+{
+    Make_Bank();
+    Banks();
+    Refused();
+    Heard();
+    Ends();
+    Unheard();
+    Layers();
+    Silences();
+    Fades();
+    Drums_Do_Not_Fade();
+    Figures();
+    Pitches();
+    Takes();
+    Shapes();
+    Swayed();
+    Muted();
+    Words();
+}

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "check.h"
+#include "fake_speaker.h"
 #include "gk_data.h"
 #include "gk_sound.h"
 #include "gk_time.h"
@@ -12,31 +13,10 @@
 #define SOUNDS 9
 #define ONE (32767 / (128 * 3))         /* a step of a sample, of three voices */
 
-static SDL_AudioSpec sSpec;
-static int sNoAudio, sNoDevice, sRuns, sOpen, sLocked, sLocks, sLoaded, sPaused = 1;
+static int sLocked, sLocks, sLoaded, sPaused = 1;
 static unsigned long sNow = 1000;
 
 unsigned long GkTime_Ticks(void) { return sNow; }
-
-int SDL_InitSubSystem(Uint32 what)
-{
-    CHECK(what == SDL_INIT_AUDIO);
-    if (sNoAudio) return -1;
-    sRuns++;
-    return 0;
-}
-
-void SDL_QuitSubSystem(Uint32 what) { CHECK(what == SDL_INIT_AUDIO && !sOpen); sRuns--; }
-
-SDL_AudioDeviceID SDL_OpenAudioDevice(const char *name, int record,
-    const SDL_AudioSpec *want, SDL_AudioSpec *got, int changes)
-{
-    CHECK(!name && !record && !got && !changes && sRuns == 1);
-    sSpec = *want;
-    if (sNoDevice) return 0;
-    sOpen++;
-    return 7;
-}
 
 void SDL_CloseAudioDevice(SDL_AudioDeviceID d) { CHECK(d == 7 && !sLocked); sOpen--; sPaused = 1; }
 void SDL_LockAudioDevice(SDL_AudioDeviceID d) { CHECK(d == 7 && sOpen && !sLocked); sLocked = 1; sLocks++; }

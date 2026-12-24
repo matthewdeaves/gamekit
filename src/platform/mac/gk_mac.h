@@ -6,6 +6,7 @@
 #define GK_MAC_H
 
 #include <Windows.h>
+#include "gk_snd.h"
 
 WindowPtr GkMac_Window(void);
 
@@ -17,5 +18,12 @@ void GkMac_Exposed(void);               /* the system wants the window again */
 void GkMac_Suspend(int away);           /* another program came or went */
 void GkMac_ToPicture(Point *p);         /* from the screen's coordinates */
 void GkMac_Mouse(Point *p);             /* where it is now, in the picture's */
+
+/* From gk_speaker.c to the music */
+int GkMac_Manager(void);                /* Sound Manager 3 is here */
+/* The music has the driver of an old Mac: effects are lent to it, one at a
+ * time, and it plays them itself. What is `length` 0 is over. */
+void GkMac_Lend(int on);
+volatile GkSnd *GkMac_Lent(void);
 
 #endif

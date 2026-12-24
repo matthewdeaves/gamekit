@@ -22,8 +22,11 @@ games come to it.
 8. **One C source for every machine.** What differs is behind the headers of
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
-10. **Under 3,000 lines** for the plain part and the Mac (now 2,920), **under
-    1,000** for SDL2 (now 560). Past that, something here is a game.
+10. **Under 3,000 lines** for the plain part and the Mac (now 2,970), **under
+    1,000** for SDL2 (now 860). Past that, something here is a game. The music
+    is counted by itself, **under 2,200** with `src/studio` (now 2,050): five
+    games order music, the same score is played in three ways, and one of them
+    needs interrupts, which no game should have to get right twice.
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.
@@ -41,6 +44,9 @@ numbers.
   part, the Mac's and SDL's each: target `mutants`. One that lives gets a test,
   or its code goes, or a `mull-ignore` with the reason why nothing differs. "The
   sanitizer stops" is one: `tools/check.sh sanitize` fails, and was seen to.
+- `src/core/tune.*` came from the composer's repo and is changed here; so is
+  `src/studio`, whose tests stay there. `demo/music` is made by its `compose`
+  from `demo/music/scores`.
 - Standard tools only; shell as short glue; no Python.
 - A routine that got slower shows in `tests/cycles.txt`; where its cycles go,
   `WHERE=GkDirty_Add cmake --build out/68k --target profile` in the box `mac`. The PC never runs the
@@ -52,6 +58,8 @@ numbers.
 ## Rules
 
 - Run `tools/check.sh` and `health` before a commit. Commit files by name.
+  GitHub's Actions are off while the repo is private: these two and `mutants`
+  are the steps of `ci.yml`, in containers, all but macOS.
 - A change of a header is a change in four games: say in the commit what they
   must do.
 - No machine names, addresses, ROMs or system files here.

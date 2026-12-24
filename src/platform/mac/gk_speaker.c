@@ -3,7 +3,8 @@
  * FuseBots. With Sound Manager 3: three channels, bufferCmd. Before it, a Mac
  * SE with System 6 above all: straight to the Sound Driver, one voice, an
  * asynchronous Write of a free-form record and KillIO to stop it. There is no
- * interrupt code here.
+ * interrupt code here; while music plays on such a Mac, gk_se_music.c has the
+ * driver and is lent the effects.
  */
 #include <Devices.h>
 #include <Files.h>
@@ -11,7 +12,9 @@
 #include <Sound.h>
 #include <Traps.h>
 #include <string.h>
+#include "gk_mac.h"
 #include "gk_speaker.h"
+#include "gk_time.h"
 #include "gk_voice.h"
 
 #define DRIVER (-4)             /* .Sound */
@@ -19,6 +22,10 @@
 static SndChannelPtr sChannel[GK_VOICES];
 static short sVoices, sDriver;
 static ParamBlockRec sWrite;    /* the driver's one request */
+static GkSnd sWritten;          /* what it plays, from tick sBegan on */
+static unsigned long sBegan;
+static volatile GkSnd sLent;
+static volatile short sLending;
 
 /* Not SndSoundManagerVersion() on a 68k Mac. It returns a 4-byte struct, which
  * the trap leaves on the stack as Pascal does, but which the compiler expects
@@ -31,7 +38,7 @@ pascal long Version_Long(void) FOURWORDINLINE(0x203C, 0x000C, 0x0008, 0xA800);
 #define MANAGER_VERSION() ((Version_Long() >> 24) & 0xFF)
 #endif
 
-static int Has_Manager(void)
+int GkMac_Manager(void)
 {
     return NGetTrapAddress(_SoundDispatch, ToolTrap)
                != NGetTrapAddress(_Unimplemented, ToolTrap)
@@ -40,7 +47,7 @@ static int Has_Manager(void)
 
 short GkSpeaker_Open(void)
 {
-    sDriver = (short)!Has_Manager();
+    sDriver = (short)!GkMac_Manager();
     if (sDriver) return 1;
     for (sVoices = 0; sVoices < GK_VOICES; sVoices++) {
         sChannel[sVoices] = NULL;
@@ -71,6 +78,8 @@ void GkSpeaker_Stop(short voice)
     if (!sDriver) {
         Command(voice, quietCmd, 0);
         Command(voice, flushCmd, 0);
+    } else if (sLending) {
+        sLent.length = 0;
     } else if (Writing()) {
         (void)KillIO(DRIVER);
     }
@@ -90,12 +99,37 @@ static void Write_Out(const GkSnd *s)
     sWrite.ioParam.ioBuffer = (Ptr)form;
     sWrite.ioParam.ioReqCount = (s->length + 6) & ~1L;
     (void)PBWriteAsync(&sWrite);
+    sWritten = *s;
+    sBegan = GkTime_Ticks();
 }
+
+/* The interrupt may look between any two of these. */
+static void Lend(unsigned char *at, long length)
+{
+    sLent.length = 0;
+    sLent.at = at;
+    sLent.length = length;
+}
+
+/* An effect that plays goes on where it is. */
+void GkMac_Lend(int on)
+{
+    const long gone = (long)(GkTime_Ticks() - sBegan) * GK_SND_TICK;
+
+    sLending = (short)on;
+    sLent.length = 0;
+    if (!on || !Writing()) return;
+    (void)KillIO(DRIVER);
+    if (gone < sWritten.length) Lend(sWritten.at + gone, sWritten.length - gone);
+}
+
+volatile GkSnd *GkMac_Lent(void) { return &sLent; }
 
 void GkSpeaker_Start(short voice, const GkSnd *s)
 {
     GkSpeaker_Stop(voice);
     if (!sDriver) Command(voice, bufferCmd, (long)(s->at - GK_SND_HEAD));
+    else if (sLending) Lend(s->at, s->length);
     else if (!Writing()) Write_Out(s);
 }
 

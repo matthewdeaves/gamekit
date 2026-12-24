@@ -1,3 +1,4 @@
 # What `cmake --build b --target mutants` changes: see tools/mutants.cmake
 mutators: [cxx_all, cxx_logical]
-excludePaths: [tests/, demo/]
+# src/studio is the composer's, whose repo has its tests; here it only has to be the same
+excludePaths: [tests/, demo/, src/studio/]

@@ -58,6 +58,9 @@ calls from them, all in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and
 | The Menu Manager holds the program while a menu is open | the game's menu hook stays its own. In it: no `GkInput`, no `GkScreen` |
 | `Alert` and dialogs | `GkFull_MenuBar(1)`, the dialog, `GkFull_MenuBar(0)`, `SetPort(GkMac_Window())`, draw all |
 | Sounds must have their header at byte 20 and 11127 Hz (`gk_snd.h`) | true of `tools/sounds.c` in three games, not of FuseBots' |
+| Music on a Mac SE takes a quarter of its time (`GK_TUNE_DEAR`) | on the title and the cards; in a lobby a switch that starts off; never in play |
+| `GkTune_On(0)` at `GK_AWAY`, `GkTune_On(1)` at `GK_BACK` | other programs need the driver of an old Mac |
+| `GkTune_Open` after `GkSound_Open`, closed before it; 35 KB more | FuseBots' SE has to find them |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down |
 | `GkScreen_Open` that fails has put everything back by itself | say why, in a dialog, and leave |
 | GameKit logs nothing | log what a call returns |
@@ -310,4 +313,4 @@ call here says so in this list.
 
 | Version | What a game must know |
 |---|---|
-| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment, and a save cut short between its two last calls is taken up by the next. `GkName_Number` is gone: one game wanted it. `colours` may be 0: a game in black and white. `GkSound_Open` copies the ranks. On a Mac `GK_MOVE` and `GK_RELEASE` tell `held` and `when` too, and a call to `GkInput_Next` that gives an event sets every field of it. `GK_BUSY` leaves out repeated keys on a PC as on a Mac. `GkTime_*` on a PC no longer begins again after 49 days |
+| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment, and a save cut short between its two last calls is taken up by the next. `GkName_Number` is gone: one game wanted it. `colours` may be 0: a game in black and white. `GkSound_Open` copies the ranks. On a Mac `GK_MOVE` and `GK_RELEASE` tell `held` and `when` too, and a call to `GkInput_Next` that gives an event sets every field of it. `GK_BUSY` leaves out repeated keys on a PC as on a Mac. `GkTime_*` on a PC no longer begins again after 49 days. New: `gk_tune`, and `gk_music()` for a game's CMakeLists.txt; on a PC GameKit now needs a compiler with C11's atomics |

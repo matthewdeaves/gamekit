@@ -1,0 +1,300 @@
+/*
+ * gk_tune.c -- see gk_tune.h. A thread makes all pieces at the start, a second
+ * or two for a game, those that are wanted first. The mixer runs in SDL's audio
+ * thread; what it uses is changed under the lock of the device. A piece that is
+ * not ready begins when it is.
+ */
+#include <SDL.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include "gk_tune.h"
+#include "gk_tunes.h"
+#include "shelf.h"
+
+#define RATE   22050
+#define TRIADS 24               /* major on each of 12 roots, then minor */
+#define SOFT   (1.0f / 441)     /* a sample: 20 ms from nothing to all */
+
+typedef struct { short *at; long n; } Samples;
+
+static SDL_AudioDeviceID sDevice;
+static SDL_Thread *sWorker;
+static Shelf sShelf;
+static Samples *sFigure;        /* of figure f in triad t: [f * TRIADS + t] */
+static atomic_int sFigures;     /* so many of them are made */
+
+/* What sounds */
+static struct {
+    int piece, next;            /* -1: none */
+    int take, layers, heard;    /* heard: until the bar ends */
+    long at, bar, toBar, rest;  /* samples */
+    float fade, level, open, volume;    /* fade: a sample's part of it */
+    float gain[STUDIO_LAYERS];
+    Samples figure;             /* what is left of it */
+} sNow;
+
+static long Samples_Of(double ticks)
+{
+    return (long)(ticks * RATE / STUDIO_TICKS);
+}
+
+/* ---- The worker ---- */
+
+static int Make_Figure(void)
+{
+    const int n = atomic_load(&sFigures);
+    StudioTriad triad = { 0, 0, 2 };
+
+    if (n >= kGkTunes.band->figures * TRIADS) return 0;
+    triad.root = (unsigned char)(n % 12);
+    triad.minor = (unsigned char)(n % TRIADS >= 12);
+    sFigure[n].n = Studio_MakeFigure(sShelf.studio, n / TRIADS, &triad, RATE, &sFigure[n].at);
+    atomic_store(&sFigures, n + 1);
+    return 1;
+}
+
+static int SDLCALL Work(void *unused)
+{
+    (void)unused;
+    while (!atomic_load(&sShelf.stop))
+        if (!Shelf_Work(&sShelf) && !Make_Figure()) SDL_Delay(50);
+    return 0;
+}
+
+/* ---- The mixer ---- */
+
+/* Where a take begins: a few sections after another. */
+static long Take_At(const StudioPiece *p, int sections, int take)
+{
+    long steps = 0;
+    int i, first;
+
+    if (sections <= 0) return 0;
+    first = take % (p->orders / sections) * sections;
+    for (i = 0; i < first; i++) steps += p->section[p->order[i]].steps;
+    return Samples_Of(steps * (p->even + p->odd) / 2.0);
+}
+
+static void Begin(void)
+{
+    const GkTuneShape *shape;
+    int i;
+
+    sNow.piece = sNow.next;
+    sNow.next = -1;
+    sNow.fade = 0;
+    if (sNow.piece < 0) return;
+    shape = &kGkTunes.shape[sNow.piece];
+    sNow.level = 1;
+    sNow.at = Take_At(&kGkTunes.piece[sNow.piece], shape->take, sNow.take);
+    sNow.bar = sNow.toBar = Samples_Of(shape->bar);
+    sNow.heard = sNow.layers;
+    for (i = 0; i < STUDIO_LAYERS; i++) sNow.gain[i] = (float)(sNow.heard >> i & 1);
+}
+
+static float Toward(float now, int on)
+{
+    if (on) return now + SOFT < 1 ? now + SOFT : 1;
+    return now - SOFT > 0 ? now - SOFT : 0;
+}
+
+/* The next sample of the piece, and its time goes on. */
+static float One(const short *const *layer, long samples)
+{
+    float sum = 0;
+    int i;
+
+    for (i = 0; i < STUDIO_LAYERS; i++) {
+        if (layer[i] == NULL) continue;
+        sNow.gain[i] = Toward(sNow.gain[i], sNow.heard >> i & 1);
+        sum += layer[i][sNow.at] * sNow.gain[i];
+    }
+    sNow.open = Toward(sNow.open, sNow.rest == 0);
+    if (sNow.rest) sNow.rest--;
+    sum *= sNow.level * sNow.open;
+    sNow.level -= sNow.fade;
+    if (--sNow.toBar <= 0) {
+        sNow.toBar = sNow.bar;
+        sNow.heard = sNow.layers;
+    }
+    if (++sNow.at >= samples) {
+        sNow.at = 0;
+        if (!kGkTunes.piece[sNow.piece].loops) sNow.level = 0;
+    }
+    if (sNow.level <= 0) Begin();
+    return sum;
+}
+
+/* Samples of one piece, at most n; how many. */
+static int Run(float *out, int n)
+{
+    const int piece = sNow.piece;
+    const short *layer[STUDIO_LAYERS];
+    long samples = 0;
+    int i, did;
+
+    if (piece < 0 || !Shelf_Ready(&sShelf, piece)) return n;
+    for (i = 0; i < STUDIO_LAYERS; i++)
+        layer[i] = Shelf_Take(&sShelf, piece, i, &samples);
+    for (did = 0; did < n && sNow.piece == piece; did++) out[did] = One(layer, samples);
+    for (i = 0; i < STUDIO_LAYERS; i++)
+        if (layer[i]) Shelf_Give(&sShelf, piece);
+    return did;
+}
+
+static void SDLCALL Mix(void *unused, Uint8 *stream, int bytes)
+{
+    static float sum[1024];
+    Sint16 *out = (Sint16 *)stream;
+    int n = bytes / (int)sizeof(*out), i, did;
+
+    (void)unused;
+    for (; n > 0; n -= did, out += did) {
+        did = n < 1024 ? n : 1024;
+        SDL_zeroa(sum);
+        for (i = 0; i < did; i += Run(sum + i, did - i)) { }
+        for (i = 0; i < did; i++) {
+            if (sNow.figure.n > 0) {
+                sum[i] += *sNow.figure.at++;
+                sNow.figure.n--;
+            }
+            sum[i] *= sNow.volume;
+            out[i] = (Sint16)SDL_clamp(sum[i], -32767, 32767);
+        }
+    }
+}
+
+/* ---- */
+
+static int Open_Device(void)
+{
+    SDL_AudioSpec want;
+
+    SDL_zero(want);
+    want.freq = RATE;
+    want.format = AUDIO_S16SYS;
+    want.channels = 1;
+    want.samples = 512;
+    want.callback = Mix;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return 0;
+    sDevice = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
+    if (!sDevice) SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    return sDevice != 0;
+}
+
+int GkTune_Open(void)
+{
+    const int all = kGkTunes.pieces;
+    int i;
+
+    SDL_zero(sNow);
+    sNow.piece = sNow.next = -1;
+    sNow.layers = -1;
+    sNow.open = sNow.volume = 1;
+    atomic_store(&sFigures, 0);
+    if (!Shelf_Open(&sShelf, kGkTunes.band, kGkTunes.piece, all, RATE)) return GK_TUNE_NONE;
+    for (i = 0; i < all; i++) Shelf_Want(&sShelf, i, 1);
+    sFigure = (Samples *)calloc((size_t)(kGkTunes.band->figures * TRIADS + 1), sizeof(*sFigure));
+    if (sFigure && Open_Device()) sWorker = SDL_CreateThread(Work, "music", NULL);
+    if (!sWorker) {
+        GkTune_Close();
+        return GK_TUNE_NONE;
+    }
+    SDL_PauseAudioDevice(sDevice, 0);
+    return GK_TUNE_FREE;
+}
+
+void GkTune_Close(void)
+{
+    int i;
+
+    if (!sShelf.studio) return;
+    Shelf_Stop(&sShelf);
+    if (sWorker) SDL_WaitThread(sWorker, NULL);
+    sWorker = NULL;
+    if (sDevice) {
+        SDL_CloseAudioDevice(sDevice);
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    }
+    sDevice = 0;
+    for (i = 0; i < atomic_load(&sFigures); i++) free(sFigure[i].at);
+    free(sFigure);
+    sFigure = NULL;
+    Shelf_Close(&sShelf);
+}
+
+void GkTune_Play(short piece, short fade)
+{
+    const long n = Samples_Of(fade);
+
+    if (!sDevice) return;
+    if (piece < 0 || piece >= kGkTunes.pieces) piece = GK_SILENCE;
+    if (piece >= 0) Shelf_Want(&sShelf, piece, 2);      /* before the others */
+    SDL_LockAudioDevice(sDevice);
+    sNow.next = piece;
+    if (sNow.piece >= 0 && Shelf_Ready(&sShelf, sNow.piece))
+        sNow.fade = n > 0 && 1.0f / n < SOFT ? 1.0f / n : SOFT;
+    else Begin();
+    SDL_UnlockAudioDevice(sDevice);
+}
+
+void GkTune_Take(short take)
+{
+    SDL_LockAudioDevice(sDevice);
+    sNow.take = take;
+    SDL_UnlockAudioDevice(sDevice);
+}
+
+void GkTune_Layers(short bits)
+{
+    SDL_LockAudioDevice(sDevice);
+    sNow.layers = bits | 1;
+    SDL_UnlockAudioDevice(sDevice);
+}
+
+int GkTune_Playing(void)
+{
+    int is;
+
+    SDL_LockAudioDevice(sDevice);
+    is = sNow.fade > 0 ? sNow.next >= 0 : sNow.piece >= 0;
+    SDL_UnlockAudioDevice(sDevice);
+    return sDevice && is;
+}
+
+int GkTune_Figure(short figure)
+{
+    const StudioTriad *t;
+    int n, ok = 0;
+
+    if (!sDevice || figure < 0 || figure >= kGkTunes.band->figures) return 0;
+    SDL_LockAudioDevice(sDevice);
+    t = sNow.piece < 0 ? NULL
+      : Studio_TriadAt(&kGkTunes.piece[sNow.piece], sNow.at, RATE);
+    if (t) {
+        n = figure * TRIADS + t->root % 12 + (t->minor ? 12 : 0);
+        ok = n < atomic_load(&sFigures) && sFigure[n].n > 0;
+        if (ok) sNow.figure = sFigure[n];
+    }
+    SDL_UnlockAudioDevice(sDevice);
+    return ok;
+}
+
+void GkTune_Break(short ticks)
+{
+    SDL_LockAudioDevice(sDevice);
+    sNow.rest = Samples_Of(ticks);
+    SDL_UnlockAudioDevice(sDevice);
+}
+
+void GkTune_Volume(short percent)
+{
+    SDL_LockAudioDevice(sDevice);
+    sNow.volume = (float)percent / 100;
+    SDL_UnlockAudioDevice(sDevice);
+}
+
+void GkTune_On(int on)
+{
+    SDL_PauseAudioDevice(sDevice, !on);
+}
