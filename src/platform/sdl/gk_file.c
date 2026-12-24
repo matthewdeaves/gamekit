@@ -49,7 +49,6 @@ int GkFile_Write(const char *name, const void *bytes, long size)
     char path[PATH], fresh[PATH];
 
     SDL_snprintf(path, sizeof(path), "%s%s", sFolder, name);
-    /* mull-ignore-next: cxx_replace_scalar_call_nz,cxx_replace_scalar_call_zr, the last call's is still on the stack */
     SDL_snprintf(fresh, sizeof(fresh), "%s%s.new", sFolder, name);
     if (Fill(fresh, bytes, size) && rename(fresh, path) == 0) return 1;
     remove(fresh);

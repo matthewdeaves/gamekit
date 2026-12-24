@@ -475,15 +475,6 @@ static void Tidy_Up(void)
     }
 }
 
-/* Bytes that end no name, where the next call will have its own */
-static void Dirty_Stack(void)
-{
-    volatile char rubbish[4000];
-    int i;
-
-    for (i = 0; i < (int)sizeof(rubbish); i++) rubbish[i] = '/';
-}
-
 static void Files(void)
 {
     char b[8];
@@ -491,12 +482,23 @@ static void Files(void)
     Tidy_Up();
     GkFile_Open("GameKit test", GK_TYPE('G', 'K', 't', 's'));
     CHECK(GkFile_Read("None", b, 8) == 0);
-    Dirty_Stack();
     CHECK(GkFile_Write("Settings", "abcdef", 6));
     CHECK(GkFile_Write("Settings", "xyz", 3));
     CHECK(GkFile_Read("Settings", b, 8) == 3 && !memcmp(b, "xyz", 3));
     CHECK(GkFile_Read("Settings", b, 2) == 2);
     CHECK(GkFile_Read("None", b, 8) == 0);
+}
+
+/* It is written beside the old one, never into it. */
+static void Beside(void)
+{
+    char path[300], b[8];
+
+    SDL_snprintf(path, sizeof(path), "%s/Settings.new", SDL_getenv("GAMEKIT_SAVES"));
+    mkdir(path, 0700);                  /* no file can be there */
+    CHECK(!GkFile_Write("Settings", "12345", 5));
+    CHECK(GkFile_Read("Settings", b, 8) == 3 && !memcmp(b, "xyz", 3));
+    rmdir(path);
 }
 
 /* A file that cannot take its place leaves nothing behind. */
@@ -684,6 +686,7 @@ TESTS(Sdl)
     Window();
     Held();
     Files();
+    Beside();
     No_File();
     Full_Disk();
     Text();
