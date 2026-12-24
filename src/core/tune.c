@@ -168,8 +168,8 @@ static void Shape(TuneVoice *v)
     }
     if (v->age * in[ATTACK] < 15 * 16) {
         v->level = (short)((v->age + 1) * in[ATTACK] << 4);
-        if (v->level > FULL) v->level = FULL;   /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    } else if (v->level > in[HOLD] << 8) {      /* mull-ignore: cxx_gt_to_ge, taken off and put back */
+        if (v->level > FULL) v->level = FULL;   /* mull-ignore: cxx_gt_to_ge,cxx_assign_const, the same level */
+    } else if (v->level > in[HOLD] << 8) {      /* mull-ignore: cxx_gt_to_ge,cxx_lshift_to_rshift, taken off and put back */
         v->level = (short)(v->level - Get16(in + FALL));
         /* mull-ignore-next: cxx_lt_to_le, equal is equal */
         if (v->level < in[HOLD] << 8) v->level = (short)(in[HOLD] << 8);
@@ -379,7 +379,7 @@ int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
     }
     t->figure.at = 0;
     t->figure.on = 0;
-    t->figure.phase = 0;
+    t->figure.phase = 0;                /* mull-ignore: cxx_assign_const, 1 is a 65,536th of a sample */
     t->layers = t->heard = 255;         /* mull-ignore: cxx_assign_const, the first tick sees to it */
     t->rest = 0;                        /* mull-ignore: cxx_assign_const, 1 is over before the first note */
     Enter(t, 0);

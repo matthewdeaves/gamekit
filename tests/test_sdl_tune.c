@@ -214,21 +214,21 @@ static void Minor_Figure(void)
     const long at = (long)(4.5 * 128 * RATE / STUDIO_TICKS);
     const StudioTriad *t = Studio_TriadAt(&kGkTunes.piece[MUSIC_BALL], at, RATE);
     Studio *s = Studio_Open(kGkTunes.band, NULL, NULL);
-    short *down;
+    short *up;
     long n, i;
 
-    n = Studio_MakeFigure(s, FIGURE_DOWN, t, RATE, &down);
+    n = Studio_MakeFigure(s, FIGURE_UP, t, RATE, &up);
     CHECK(t && t->minor && t->root > 0 && n > 3000);
     GkTune_Take(1);
     GkTune_Play(MUSIC_BALL, 0);
     Mix((int)(at - (long)(4 * 128 * RATE / STUDIO_TICKS)));
-    CHECK(GkTune_Figure(FIGURE_DOWN));
+    CHECK(GkTune_Figure(FIGURE_UP));
     Mix(3000);
-    for (i = 0; i < 3000 && sOut[i] == sLayer[0][at + i] + sLayer[1][at + i] + down[i]; i++) { }
+    for (i = 0; i < 3000 && sOut[i] == sLayer[0][at + i] + sLayer[1][at + i] + up[i]; i++) { }
     CHECK(i == 3000);
     GkTune_Play(GK_SILENCE, 0);
     Mix((int)n);
-    free(down);
+    free(up);
     Studio_Close(s);
 }
 
@@ -274,9 +274,10 @@ TESTS(Sdl_Tune)
     CHECK(GkTune_Open() == GK_TUNE_FREE && !GkTune_Playing());
     Work_All();                         /* it makes all, asked or not */
     GkTune_Take(0);
+    GkTune_Layers(0);                   /* the tune is not there from the start */
     GkTune_Play(MUSIC_BALL, 0);
     Mix(1000);
-    CHECK(Same(0, 1000, 0, 3) == 1000);
+    CHECK(Same(0, 1000, 0, 1) == 1000);
     GkTune_Close();
     free(sLayer[0]);
     free(sLayer[1]);

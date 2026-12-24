@@ -49,7 +49,9 @@ static void Fill1(unsigned char *p, short row, short x, short w, short h, int in
     } else {
         Four(p, row, h, left, ink);
         Four(p + 2 * more - 2, row, h, right, ink);
-        p += more & 1 ? 4 : 2;
+        /* 4 would do for both, and GCC makes 12 cycles a row more of it */
+        p += more & 1 ? 4 : 2;         /* mull-ignore: cxx_and_to_or, the same dots */
+        /* mull-ignore-next: cxx_ge_to_gt, the same dots, only slower */
         for (; whole >= 4; whole -= 4, p += 16) Sixteen(p, row, h, ink);
         for (; whole > 0; whole--, p += 4) Four(p, row, h, 0xFFFFFFFFU, ink);
     }

@@ -24,7 +24,7 @@ games come to it.
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
 10. **Under 3,000 lines** for the plain part and the Mac without the font's
-    table (now 2,996), **under 1,000** for SDL2 (now 870). Past that,
+    table (now 2,997), **under 1,000** for SDL2 (now 870). Past that,
     something here is a game. The music is counted by itself, **under 2,200** with `src/studio` (now 2,050): five
     games order music, the same score is played in three ways, and one of them
     needs interrupts, which no game should have to get right twice.

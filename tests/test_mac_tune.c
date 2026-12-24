@@ -335,6 +335,7 @@ static void Takes_Over(void)
     GkTune_On(0);
     CHECK(sKills == 2 && sQueue == NULL && sTask == sRom.b + 0x1000 + 0x02D0);
     GkSpeaker_Start(0, &s);
+    CHECK(sWrites == 5 && sQueue);              /* without the tune, to the driver */
     sNow += 6;                                  /* over, the driver has not said so */
     GkTune_On(1);
     (void)Tick();

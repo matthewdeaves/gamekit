@@ -11,7 +11,7 @@ struct Menu { short id, items, inserted, checked; };
 __typeof__(qd) qd;
 
 static struct Menu sMenu[2] = { { 128, 0, 0, 0 }, { 129, 0, 0, 0 } };
-static int sSteps, sDrawn, sLeft, sMasters, sFlushed;
+static int sSteps, sDrawn, sLeft, sMasters, sFlushed, sArrow;
 static long sCpu;
 static struct Window sBoxIs;
 static WindowPtr sBox, sPort;
@@ -39,6 +39,7 @@ void InitDialogs(void *resume) { CHECK(!resume); Step(7); }
 void InitCursor(void)
 {
     if (!sBox) Step(8);
+    else sArrow++;
 }
 
 void SetRect(Rect *r, short left, short top, short right, short bottom)
@@ -161,7 +162,7 @@ TESTS(Mac_App)
     Owner();
     sFlushed = 0;
     GkApp_Say("No room");
-    CHECK(!strcmp(sSaid, "No room") && sWaited == 2 && sBoxes == 1 && sFlushed == 1);
+    CHECK(!strcmp(sSaid, "No room") && sWaited == 2 && sBoxes == 1 && sFlushed == 1 && sArrow == 1);
     sNoBox = 1;
     GkApp_Say("");
     CHECK(sWaited == 2 && sBoxes == 1);

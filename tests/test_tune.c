@@ -232,6 +232,9 @@ static void Pitches(void)
     CHECK(t.figure.step == 7951969UL >> 4);     /* and E above, a fifth */
 }
 
+/* Room for a tune of a test's own */
+static unsigned char sOwn[sizeof(kTune) + 16];
+
 static void Takes(void)
 {
     Tune t;
@@ -245,6 +248,11 @@ static void Takes(void)
     Tune_Take(&t, 4);                   /* it wraps */
     CHECK(Next(&t) == 115);
     Tune_Take(&t, -1);                  /* that is none */
+    CHECK(Next(&t) == 115);
+    memcpy(sOwn, kTune, sizeof(kTune));
+    sOwn[9] = 2;                        /* both sections are the only take */
+    (void)Tune_Start(&t, &sBank, sOwn, sizeof(kTune));
+    Tune_Take(&t, 1);
     CHECK(Next(&t) == 115);
 }
 
@@ -302,8 +310,6 @@ static void Muted(void)
 }
 
 /* Any bytes for the first voice, in a section of 24 ticks, the others silent */
-static unsigned char sOwn[sizeof(kTune) + 16];
-
 static int Start_Own(Tune *t, const unsigned char *events, int size)
 {
     memcpy(sOwn, kTune, sizeof(kTune));
@@ -326,6 +332,30 @@ static void Swings(void)
     for (i = 0; i < 8; i++) CHECK(Next(&t) == 0);
     for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
     CHECK(Next(&t) == 0 && Next(&t) == 0);
+}
+
+/* An even number of steps leaves the turn as it was. */
+static void Swings_On(void)
+{
+    static const unsigned char kEvents[8] = { KEY | LOUD, 1, 0, 2, KEY | LOUD, 1, 0, 4 };
+    Tune t;
+    int i;
+
+    CHECK(Start_Own(&t, kEvents, 8));
+    for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
+    for (i = 0; i < 6; i++) CHECK(Next(&t) == 0);
+    for (i = 0; i < 2; i++) CHECK(Next(&t) == 64);
+    for (i = 0; i < 12; i++) CHECK(Next(&t) == 0);
+}
+
+/* Higher than its instrument has a wave for: the highest there is */
+static void High(void)
+{
+    static const unsigned char kHigh[2] = { (KEY + 12) | LOUD, 4 };
+    Tune t;
+
+    (void)Start_Own(&t, kHigh, 2);
+    CHECK(Next(&t) == 64 && t.voice[0].wave == sBank.scaled);
 }
 
 /* What still sounds goes on over a bar, unless its layer goes there. */
@@ -371,21 +401,22 @@ static void Low_Figure(void)
     CHECK(Next(&t) == 64 + 41);
 }
 
-/* As many voices as there can be */
+/* As many voices as there can be, and a figure */
 static void Eight(void)
 {
     static const unsigned char kEight[] = {
-        'T', 'U', 2, 1, 8, 1, 1, 4, 4, 1, 16, 255,
+        'T', 'U', 2, 1, 8, 1, 1, 4, 4, 1, 16, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0,
-        0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50,
-        KEY, 4
+        0, 16, 0, 52, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50,
+        KEY, 4, 0, 4
     };
     Tune t;
 
     memset(&t, 77, sizeof(t));
     CHECK(Tune_Start(&t, &sBank, kEight, sizeof(kEight)));
-    CHECK(Next(&t) == 51);
+    CHECK(Next(&t) == 51 && Tune_Figure(&t, 0));
+    CHECK(Next(&t) == 51 - 2 && Next(&t) == 51 - 6 && Next(&t) == 51 - 16);
 }
 
 static void Drum_Of_A_Faded_Tune(void)
@@ -476,6 +507,8 @@ TESTS(Test_Tune)
     Swayed();
     Muted();
     Swings();
+    Swings_On();
+    High();
     Over_The_Bar();
     Low_Figure();
     Eight();
