@@ -12,7 +12,8 @@ typedef struct { short x, y, w, h; } GkArea;
 typedef struct {
     GkArea a[GK_DIRTY_MOST];
     short n;                    /* 0 when all has been shown */
-    short w, h;                 /* the picture's size, w a multiple of 16 */
+    short w, h;                 /* the picture's size, at most 32,000 each, w a
+                                   multiple of 16 */
 } GkDirty;
 
 /* Takes in a rectangle, cut to the picture. One that comes near one of the

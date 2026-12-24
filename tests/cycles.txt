@@ -15,15 +15,15 @@ copy 48 x 24: 2656
 copy 64 x 64: 5854
 copy 128 x 64: 9268
 copy the screen: 131458
-20 letters: 8856
-20 letters over a picture: 10098
-20 letters between bytes: 43300
-20 large letters: 50708
-fill 64 x 64: 16510
-fill 200 x 20 at 19: 9898
-frame 64 x 64: 12224
-dirty, a new one: 802
-dirty, joined: 1156
+20 letters: 8882
+20 letters over a picture: 10124
+20 letters between bytes: 43326
+20 large letters: 50734
+fill 64 x 64: 16472
+fill 200 x 20 at 19: 9860
+frame 64 x 64: 12380
+dirty, a new one: 680
+dirty, joined: 1018
 put 8: 232
 put 16: 292
 put 32: 358

@@ -85,9 +85,15 @@ static void Way_Up(void)
 
 TESTS(Font)
 {
+    int i;
+
     sGot = Up_To_The_Edge(sizeof(sWant));
     Everywhere();
     Way_Up();
+    for (i = 0; i < 16; i++) {          /* a short is too short for the right edge */
+        One("W@g~", i & 1, 32760 - i, i & 2 ? 0 : 32760, GK_BLACK, GK_WHITE, 1 + (i >> 3));
+        One("W@g~", i & 1, 3, 32760, GK_BLACK, GK_WHITE, 1 + (i >> 3));
+    }
     One("\x01\x1F \x7F\x80\xFF", 0, 0, 0, GK_BLACK, GK_WHITE, 1);
     One("\x01\x1F \x7F\x80\xFF", 1, 3, 9, 200, 77, 1);
 }

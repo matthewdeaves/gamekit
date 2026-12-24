@@ -111,14 +111,14 @@ static void Deep(unsigned char *top, const char *text, short n, short size,
 void GkFont_Text(const GkPic *to, short x, short y, const char *text,
                  short ink, short paper, short size)
 {
-    short side = (short)(8 * size), n, end;
+    short side = (short)(8 * size), n, room;
     unsigned char *top;
     Pen pen;
 
     if (y < 0 || y + side > to->h) return;
     for (; x < 0 && *text; text++) x = (short)(x + side);
-    for (n = 0, end = (short)(x + side); text[n] && end <= to->w; n++)
-        end = (short)(end + side);
+    room = (short)(to->w - x);          /* and not x + side, which may not fit in a short */
+    for (n = 0; text[n] && room >= side; n++) room = (short)(room - side);
     top = to->bits + (long)to->rowBytes * y + (to->deep ? x : x >> 3);
     if (to->deep) {
         Deep(top, text, n, size, to->rowBytes, ink, paper);

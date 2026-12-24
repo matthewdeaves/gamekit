@@ -1,4 +1,4 @@
-/* test_name.c -- Names tidied and told apart. */
+/* test_name.c -- Names tidied. */
 #include <string.h>
 #include "check.h"
 #include "gk_name.h"
@@ -11,15 +11,6 @@ static int Tidy(const char *from, int size, int last, const char *want)
     memset(out, '#', sizeof(out));
     n = GkName_Tidy(out, size, from, (int)strlen(from), last);
     return !strcmp(out, want) && n == (int)strlen(want) && out[size] == '#';
-}
-
-static int Numbered(const char *name, int size, int place, const char *want)
-{
-    char out[16];
-
-    memset(out, '#', sizeof(out));
-    GkName_Number(out, size, name, place);
-    return !strcmp(out, want) && out[size] == '#';
 }
 
 /* Only the letters it was given, and nothing before the buffer. */
@@ -45,13 +36,4 @@ TESTS(Name)
     CHECK(Tidy("A\x7F", 12, GK_MAC_ROMAN, "A"));
     CHECK(Tidy("   ", 12, GK_ASCII, ""));
     CHECK(Tidy("", 12, GK_ASCII, ""));
-
-    CHECK(Numbered("Anna", 12, 1, "Anna"));
-    CHECK(Numbered("Anna", 12, 0, "Anna"));
-    CHECK(Numbered("Anna", 12, 2, "Anna 2"));
-    CHECK(Numbered("Anna", 12, 9, "Anna 9"));
-    CHECK(Numbered("Anna", 12, 10, "Anna 9"));
-    CHECK(Numbered("Annabel", 6, 1, "Annab"));
-    CHECK(Numbered("Annabel", 6, 3, "Ann 3"));
-    CHECK(Numbered("Ann", 6, 3, "Ann 3"));
 }

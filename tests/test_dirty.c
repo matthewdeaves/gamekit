@@ -41,8 +41,8 @@ static void Cut(void)
     GkDirty_Add(&sList, 17, 5, 1, 1);
     CHECK(sList.n == 1 && Is(0, 16, 5, 16, 1));
     Clear();
-    GkDirty_Add(&sList, -5, -3, 30, 10);
-    CHECK(sList.n == 1 && Is(0, 0, 0, 32, 7));
+    GkDirty_Add(&sList, -5, -3, 21, 10);
+    CHECK(sList.n == 1 && Is(0, 0, 0, 16, 7));
     Clear();
     GkDirty_Add(&sList, 120, 55, 30, 10);
     CHECK(sList.n == 1 && Is(0, 112, 55, 16, 5));
@@ -56,7 +56,16 @@ static void Cut(void)
     GkDirty_Add(&sList, 0, -9, 5, 9);
     GkDirty_Add(&sList, 5, 5, 0, 5);
     GkDirty_Add(&sList, 5, 5, 5, 0);
+    GkDirty_Add(&sList, 32760, 0, 100, 5);
+    GkDirty_Add(&sList, 0, 32760, 5, 100);
+    GkDirty_Add(&sList, -32760, 0, -100, 5);
+    GkDirty_Add(&sList, 0, -32760, 5, -100);
     CHECK(sList.n == 0);
+    GkDirty_Add(&sList, 0, 0, 32767, 32767);
+    CHECK(sList.n == 1 && Is(0, 0, 0, WIDE, HIGH));
+    Clear();
+    GkDirty_Add(&sList, 40, 20, 32760, 32760);
+    CHECK(sList.n == 1 && Is(0, 32, 20, WIDE - 32, HIGH - 20));
 }
 
 /* 8 pixels apart become one, 9 do not; up, down and to both sides. */

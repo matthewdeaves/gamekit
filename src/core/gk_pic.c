@@ -48,12 +48,23 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
                 short colour)
 {
     unsigned char *p;
+    short room;
 
-    /* mull-ignore-next: cxx_lt_to_le, 0 less, and equal is equal */
-    if (x < 0) { w = (short)(w + x); x = 0; }
-    if (y < 0) { h = (short)(h + y); y = 0; }   /* mull-ignore: cxx_lt_to_le, 0 less */
-    if (x + w > to->w) w = (short)(to->w - x);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    if (y + h > to->h) h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    /* cut in this order: the right edge as given may not fit in a short */
+    if (x < 0) {                                /* mull-ignore: cxx_lt_to_le, 0 less */
+        if (w <= 0) return;                     /* mull-ignore: cxx_le_to_lt, below */
+        w = (short)(w + x);
+        x = 0;
+    }
+    if (y < 0) {                                /* mull-ignore: cxx_lt_to_le, 0 less */
+        if (h <= 0) return;                     /* mull-ignore: cxx_le_to_lt, below */
+        h = (short)(h + y);
+        y = 0;
+    }
+    room = (short)(to->w - x);
+    if (w > room) w = room;                     /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    room = (short)(to->h - y);
+    if (h > room) h = room;                     /* mull-ignore: cxx_gt_to_ge, equal is equal */
     if (w <= 0 || h <= 0) return;       /* mull-ignore: cxx_le_to_lt, of 0 rows nothing is drawn */
     p = to->bits + (long)to->rowBytes * y;
     if (!to->deep) {
@@ -66,8 +77,14 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
 void GkPic_Frame(const GkPic *to, short x, short y, short w, short h,
                  short colour)
 {
+    const short right = (short)(x + w - 1), bottom = (short)(y + h - 1);
+
+    if (w <= 0 || h <= 0) return;
     GkPic_Fill(to, x, y, w, 1, colour);
-    GkPic_Fill(to, x, (short)(y + h - 1), w, 1, colour);
+    /* a far edge whose place does not fit in a short is not in the picture */
+    if (bottom >= y)                            /* mull-ignore: cxx_ge_to_gt, one row is drawn */
+        GkPic_Fill(to, x, bottom, w, 1, colour);
     GkPic_Fill(to, x, y, 1, h, colour);
-    GkPic_Fill(to, (short)(x + w - 1), y, 1, h, colour);
+    if (right >= x)                             /* mull-ignore: cxx_ge_to_gt, one column too */
+        GkPic_Fill(to, right, y, 1, h, colour);
 }
