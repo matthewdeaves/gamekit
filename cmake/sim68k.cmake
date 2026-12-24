@@ -1,0 +1,48 @@
+# A plain C program run on a simulated 68000 that counts its cycles, for a game
+# too, in the 68000 toolchain's build:
+#   include(${GAMEKIT_DIR}/cmake/sim68k.cmake)
+#   gk_simulated(NAME FROM file.c... ON library...)     NAME.elf, see ask.h
+#   gk_simulated_test(NAME FROM file.c... ON library...)
+# the second for a test with TESTS() of check.h: `ctest` runs it as NAME_on_68000.
+# ${GK_SIM} is the simulator, for a test that looks at the cycles. Where they go:
+#   PROFILE=1 [WHERE=Function] ./sim68k NAME.elf
+include_guard()
+find_program(GK_HOST_CC NAMES gcc cc HINTS /usr/bin REQUIRED)
+string(REGEX REPLACE "gcc$" "ld.real" GK_LD ${CMAKE_C_COMPILER})
+set(GK_SIM_DIR ${CMAKE_CURRENT_LIST_DIR}/../tools/sim68k)
+set(GK_CHECK_DIR ${CMAKE_CURRENT_LIST_DIR}/../tests/help)
+set(GK_SIM ${CMAKE_CURRENT_BINARY_DIR}/sim68k)
+add_custom_command(OUTPUT ${GK_SIM} DEPENDS ${GK_SIM_DIR}/sim.c
+    COMMAND ${GK_HOST_CC} -O2 -Wall -Wextra -o ${GK_SIM} ${GK_SIM_DIR}/sim.c)
+add_custom_target(simulator ALL DEPENDS ${GK_SIM})
+foreach(lib c gcc)
+    execute_process(COMMAND ${CMAKE_C_COMPILER} -print-file-name=lib${lib}.a
+        OUTPUT_VARIABLE GK_LIB_${lib} OUTPUT_STRIP_TRAILING_WHITESPACE)
+endforeach()
+
+# There is no Mac about it, so it is linked by hand.
+function(gk_simulated name)
+    cmake_parse_arguments(A "" "" "FROM;ON" ${ARGN})
+    add_library(sim_${name} OBJECT ${A_FROM})
+    target_link_libraries(sim_${name} PRIVATE ${A_ON})
+    target_include_directories(sim_${name} PRIVATE ${GK_SIM_DIR} ${GK_CHECK_DIR})
+    target_compile_definitions(sim_${name} PRIVATE SIMULATED)
+    target_compile_options(sim_${name} PRIVATE -std=gnu89 -O1 -Wall -Wextra -Werror)
+    set(elf ${CMAKE_CURRENT_BINARY_DIR}/${name}.elf)
+    set(libs)
+    foreach(lib ${A_ON})
+        list(APPEND libs $<TARGET_FILE:${lib}>)
+    endforeach()
+    add_custom_command(OUTPUT ${elf} COMMAND_EXPAND_LISTS
+        DEPENDS sim_${name} $<TARGET_OBJECTS:sim_${name}> ${A_ON} ${GK_SIM_DIR}/link.ld
+        COMMAND ${GK_LD} --gc-sections -e Begin -T ${GK_SIM_DIR}/link.ld -o ${elf}
+            $<TARGET_OBJECTS:sim_${name}> ${libs} ${GK_LIB_c} ${GK_LIB_gcc})
+    add_custom_target(${name}_elf ALL DEPENDS ${elf})
+endfunction()
+
+function(gk_simulated_test name)
+    gk_simulated(${name} ${ARGN})
+    add_test(NAME ${name}_on_68000 COMMAND ${GK_SIM} ${name}.elf)
+    set_tests_properties(${name}_on_68000 PROPERTIES
+        PASS_REGULAR_EXPRESSION "[1-9][0-9]* checks, 0 failed")
+endfunction()

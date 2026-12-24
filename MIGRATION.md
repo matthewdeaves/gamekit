@@ -62,7 +62,7 @@ calls from them, all in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and
 | `GkTune_On(0)` at `GK_AWAY`, `GkTune_On(1)` at `GK_BACK` | other programs need the driver of an old Mac |
 | `GkTune_Open` after `GkSound_Open`, closed before it; 35 KB more | FuseBots' SE has to find them |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down |
-| `GkScreen_Open` that fails has put everything back by itself | say why, in a dialog, and leave |
+| `GkScreen_Open` that fails has put everything back by itself | `GkApp_Say(GkScreen_Why())`, and leave |
 | GameKit logs nothing | log what a call returns |
 | `GkFile` uses the Preferences folder where there is one | a file that lay beside the program is not found again |
 
@@ -280,12 +280,6 @@ Traps:
   `src/platform/sdl` was never compiled against that: until it was, link
   `gk_core` there, and leave step 5 out.
 
-## Not in this list
-
-The simulator for the 68000 (`tools/sim68k`) is copied by the games still. The
-one here has small functions and counts the same cycles; take it over when the
-game's own is next touched.
-
 ## Tests and benches, any time
 
 These need no step before them, and no bench after them but a look at the report.
@@ -294,6 +288,7 @@ These need no step before them, and no bench after them but a look at the report
 |---|---|---|
 | Crown and Tusk | in `tests/test_net.c` `Packet`, `Put_Packet`, `Deliver`, the dice; in `tools/render.c` `Shot`; in `tests/test_view.c` `Differing` | `gk_help`: `GkNet`, `GkLook_Save`, `GkLook_Differ` with the field as area |
 | Deep Ping | `tests/pretend_net.h` but for what it checks of each message; `Pixel` and `Differ` in `tests/test_view.c`; `Save` in `tools/render.c` | the same |
+| Crown and Tusk, PeerChess, railway | `tools/sim68k/sim.c`, `ask.h`, `link.ld`, and what compiles and links for them | `cmake/sim68k.cmake`: `gk_simulated`, `gk_simulated_test` |
 | all four | the lines, the files and the page of their `bench.c`: `Write_To`, `Show_Report`, `Wait_Key`; `WriteReport` to `WaitForKey` in FuseBots; `Write`, `Show` in PeerChess | `GkReport_Line`, `GkReport_Save`, `GkReport_Show` |
 
 - `GkNet` gives messages out one by one: the loop that calls the session stays in
@@ -311,6 +306,25 @@ These need no step before them, and no bench after them but a look at the report
 A game writes the commit it was built with into its CLAUDE.md. Whoever changes a
 call here says so in this list.
 
-| Version | What a game must know |
-|---|---|
-| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment, and a save cut short between its two last calls is taken up by the next. `GkName_Number` is gone: one game wanted it. `colours` may be 0: a game in black and white. `GkSound_Open` copies the ranks. On a Mac `GK_MOVE` and `GK_RELEASE` tell `held` and `when` too, and a call to `GkInput_Next` that gives an event sets every field of it. `GK_BUSY` leaves out repeated keys on a PC as on a Mac. `GkTime_*` on a PC no longer begins again after 49 days. New: `gk_tune`, and `gk_music()` for a game's CMakeLists.txt; on a PC GameKit now needs a compiler with C11's atomics |
+**0.1.0**, not released:
+
+- `GkSound_Open` returns the number of voices, and copies the ranks.
+- Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new
+  file first, which costs a Mac one more file for a moment; a save cut short
+  between its last two calls is taken up by the next.
+- `GkName_Number` is gone: one game wanted it.
+- `colours` may be 0: a game in black and white. `GkScreen_Why` and `GkApp_Say`
+  tell the player why a game does not start.
+- On a Mac `GK_MOVE` and `GK_RELEASE` tell `held` and `when` too; a call to
+  `GkInput_Next` that gives an event sets every field of it. `GK_BUSY` leaves
+  out repeated keys on a PC as on a Mac.
+- `GkTime_*` on a PC no longer begins again after 49 days.
+- New: `gk_tune`, and `gk_music()` for a game's CMakeLists.txt. On a PC GameKit
+  now needs a compiler with C11's atomics.
+- `GkWire_Read` opens constant bytes. A `Put` costs 30 cycles more.
+- The menu bar and the monitor come back on every way out. What a game must undo
+  itself goes to `mac/gk_leave.h`: PeerChess's `mac/leave.c` is not needed.
+- `gk_sounds()` makes the sounds from WAV files: of the games' `tools/sounds.c`
+  only the making stays, not the header and the text for Rez.
+- `cmake/sim68k.cmake` and `tools/sim68k` are for the games too: their copies
+  can go. `check.h` is in `tests/help`.

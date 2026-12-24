@@ -1,6 +1,6 @@
 /*
  * tune_data.h -- A bank and a tune small enough to reckon by hand; the format is
- * in src/music/tune.c. A wave here is one height all along, so that a sample is
+ * in src/core/tune.c. A wave here is one height all along, so that a sample is
  * the sum of what sounds: at full level 64 and -32, and a drum 10.
  */
 #ifndef TUNE_DATA_H

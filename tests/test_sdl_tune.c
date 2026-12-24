@@ -85,7 +85,7 @@ static int Same(int from, int n, long at, int layers)
     for (i = from; i < n; i++, at++) {
         const long k = at % sBallLong;
 
-        if (!Near(sOut[i], sLayer[0][k] + (layers & 2 ? sLayer[1][k] : 0))) break;
+        if (sOut[i] != sLayer[0][k] + (layers & 2 ? sLayer[1][k] : 0)) break;
     }
     return i;
 }
@@ -119,9 +119,12 @@ static void Waits(void)
 {
     CHECK(GkTune_Open() == GK_TUNE_FREE && !sPaused);
     CHECK(sSpec.freq == RATE && sSpec.channels == 1 && sSpec.format == AUDIO_S16SYS);
+    CHECK(sSpec.samples == 512);
     Mix(500);
     CHECK(Silent(0, 500) && !GkTune_Playing());
     GkTune_Play(MUSIC_END, 0);
+    Mix(500);
+    CHECK(GkTune_Playing());            /* it was not passed over */
     GkTune_Play(MUSIC_BALL, 100);
     CHECK(GkTune_Playing() && !GkTune_Figure(FIGURE_UP));
     Mix(500);
@@ -153,6 +156,7 @@ static void Layers(void)
     int i;
 
     GkTune_Play(MUSIC_BALL, 0);         /* 20 ms to fade the one before */
+    CHECK(GkTune_Playing());
     Mix(441);
     CHECK(Near(sOut[440], 0));
     GkTune_Layers(0);
@@ -204,6 +208,30 @@ static void Next_One(void)
     CHECK(Silent(0, 100) && !GkTune_Figure(FIGURE_UP));
 }
 
+/* In the harmony of the moment: a minor one */
+static void Minor_Figure(void)
+{
+    const long at = (long)(4.5 * 128 * RATE / STUDIO_TICKS);
+    const StudioTriad *t = Studio_TriadAt(&kGkTunes.piece[MUSIC_BALL], at, RATE);
+    Studio *s = Studio_Open(kGkTunes.band, NULL, NULL);
+    short *down;
+    long n, i;
+
+    n = Studio_MakeFigure(s, FIGURE_DOWN, t, RATE, &down);
+    CHECK(t && t->minor && t->root > 0 && n > 3000);
+    GkTune_Take(1);
+    GkTune_Play(MUSIC_BALL, 0);
+    Mix((int)(at - (long)(4 * 128 * RATE / STUDIO_TICKS)));
+    CHECK(GkTune_Figure(FIGURE_DOWN));
+    Mix(3000);
+    for (i = 0; i < 3000 && sOut[i] == sLayer[0][at + i] + sLayer[1][at + i] + down[i]; i++) { }
+    CHECK(i == 3000);
+    GkTune_Play(GK_SILENCE, 0);
+    Mix((int)n);
+    free(down);
+    Studio_Close(s);
+}
+
 static void Takes_And_Rounds(void)
 {
     const long second = (long)(4 * 128 * RATE / STUDIO_TICKS);
@@ -216,6 +244,10 @@ static void Takes_And_Rounds(void)
     for (i = sBallLong - second - 3000; i > 50000; i -= 50000) Mix(50000);
     Mix((int)i + 2000);
     CHECK(Same(0, (int)i + 2000, sBallLong - i, 3) == (int)i + 2000);
+    GkTune_Take(4);                     /* the first again */
+    GkTune_Play(MUSIC_BALL, 0);
+    Mix(2000);
+    CHECK(Same(441, 2000, 0, 3) == 2000 || Same(442, 2000, 0, 3) == 2000);
     GkTune_Take(0);
     GkTune_Play(GK_SILENCE, 0);
     CHECK(!GkTune_Playing());
@@ -234,11 +266,17 @@ TESTS(Sdl_Tune)
     Layers();
     Quiet();
     Next_One();
+    Minor_Figure();
     Takes_And_Rounds();
     GkTune_Close();
     CHECK(sOpen == 0 && sRuns == 0 && sJoined);
     GkTune_Close();
     CHECK(GkTune_Open() == GK_TUNE_FREE && !GkTune_Playing());
+    Work_All();                         /* it makes all, asked or not */
+    GkTune_Take(0);
+    GkTune_Play(MUSIC_BALL, 0);
+    Mix(1000);
+    CHECK(Same(0, 1000, 0, 3) == 1000);
     GkTune_Close();
     free(sLayer[0]);
     free(sLayer[1]);

@@ -12,6 +12,7 @@
 #include <TextEdit.h>
 #include <ToolUtils.h>
 #include <Windows.h>
+#include <string.h>
 #include "gk_app.h"
 #include "gk_mac.h"
 #include "gk_name.h"
@@ -52,6 +53,26 @@ int GkApp_Start(long stack, const short *menus)
 void GkApp_End(void)
 {
     ExitToShell();
+}
+
+/* No Alert: that needs resources, and this comes when little works. */
+void GkApp_Say(const char *line)
+{
+    WindowPtr box;
+    EventRecord e;
+    Rect r;
+
+    SetRect(&r, 96, 100, 416, 160);
+    box = NewWindow(NULL, &r, (ConstStr255Param)"", true, dBoxProc,
+                    (WindowPtr)-1L, false, 0);
+    if (box == NULL) return;
+    SetPort(box);
+    InitCursor();
+    SetRect(&r, 12, 12, 308, 52);
+    TETextBox(line, (long)strlen(line), &r, teFlushDefault);
+    FlushEvents(mDownMask | keyDownMask, 0);
+    while (!GetNextEvent(mDownMask | keyDownMask, &e)) SystemTask();
+    DisposeWindow(box);
 }
 
 void GkApp_Check(short menu, short item, int on)

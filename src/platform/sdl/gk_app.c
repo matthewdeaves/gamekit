@@ -18,6 +18,12 @@ void GkApp_End(void)
     SDL_Quit();
 }
 
+void GkApp_Say(const char *line)
+{
+    SDL_Log("%s", line);        /* where no window can be */
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Sorry", line, NULL);
+}
+
 void GkApp_Check(short menu, short item, int on)
 {
     (void)menu;

@@ -9,6 +9,7 @@
 #include "gk_screen.h"
 #include "open.h"
 #include "toolbox.h"
+#include "exit.h"
 
 #define CELLS_H (sMac->h / 2)   /* a region's, of 2 x 2 pixels */
 #define CELLS_W (sMac->w / 2)
@@ -699,11 +700,12 @@ static void No_Room(void)
 
     Switch_On(&kMachine[4]);
     sUnlockable = 1;
-    CHECK(!Open(0, &pic) && As_It_Was());
+    CHECK(!Open(0, &pic) && As_It_Was() && strstr(GkScreen_Why(), "memory"));
     sUnlockable = 0;
     Switch_On(&kMachine[0]);
     sBar = 23;                          /* a system with a higher menu bar */
     CHECK(!Open(1, &pic) && sLive == 0 && !GkScreen_Direct());
+    CHECK(strstr(GkScreen_Why(), "340") != NULL);
 }
 
 /* The screen's 256 colours are another program's: CopyBits has to look. */
@@ -775,7 +777,10 @@ static void Full(void)
         CHECK(sBar == BAR && sBarDrawn == drawn + 1 && sStrip == kMachine[i].strip);
         GkFull_MenuBar(0);
         GkFull_Leave();
-        CHECK(As_It_Was());
+        CHECK(As_It_Was() && sTrap == &sExit);
+        (void)GkFull_Enter();
+        ExitToShell();                  /* without a word */
+        CHECK(As_It_Was() && sExits == i - 1);
         GkFull_Leave();                 /* once more does no harm */
         CHECK(As_It_Was());
     }

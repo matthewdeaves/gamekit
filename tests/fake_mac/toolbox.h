@@ -101,11 +101,13 @@ typedef struct {
 typedef struct EvQEl { struct EvQEl *qLink; short evtQWhat; } EvQEl;
 typedef struct { EvQEl *qHead; } QHdr;
 enum { mouseDown = 1, keyDown = 3, autoKey = 5, updateEvt = 6, osEvt = 15 };
-enum { everyEvent = 0xFFFF, autoKeyMask = 0x20 };
+enum { everyEvent = 0xFFFF, mDownMask = 2, keyDownMask = 8, autoKeyMask = 0x20 };
 enum { cmdKey = 0x100, shiftKey = 0x200, optionKey = 0x800, controlKey = 0x1000 };
 enum { charCodeMask = 0xFF, keyCodeMask = 0xFF00, resumeFlag = 1, suspendResumeMessage = 1 };
 enum { inDesk, inMenuBar, inSysWindow, inContent };
 QHdr *GetEvQHdr(void);
+Boolean GetNextEvent(int mask, EventRecord *e);
+void SystemTask(void);
 Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region);
 void GetKeys(KeyMap map);
 Boolean Button(void);
@@ -169,6 +171,8 @@ WindowPtr NewWindow(void *room, const Rect *r, ConstStr255Param title, Boolean s
 WindowPtr NewCWindow(void *room, const Rect *r, ConstStr255Param title, Boolean seen,
                      short kind, WindowPtr behind, Boolean box, long refCon);
 void ShowWindow(WindowPtr w);
+enum { dBoxProc = 1, teFlushDefault = 0 };
+void TETextBox(const void *text, long length, const Rect *box, int just);
 void DisposeWindow(WindowPtr w);
 void CalcVisBehind(WindowPeek w, RgnHandle r);
 void PaintBehind(WindowPeek w, RgnHandle r);

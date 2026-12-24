@@ -9,7 +9,6 @@
 #include "gk_screen.h"
 #include "gk_sdl.h"
 
-
 static SDL_Window *sWindow;
 static SDL_Renderer *sRenderer;
 static SDL_Texture *sTexture;
@@ -60,6 +59,11 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
     if (Open_Window(ask->title)) return 1;
     GkScreen_Close();
     return 0;
+}
+
+const char *GkScreen_Why(void)
+{
+    return SDL_GetError();
 }
 
 void GkScreen_Close(void)

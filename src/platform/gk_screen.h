@@ -25,6 +25,7 @@ typedef struct {
  * It takes some 310 KB for the large picture, 20 for the small one, and none
  * when `direct` is so. */
 int  GkScreen_Open(const GkScreenAsk *ask, GkPic *out);
+const char *GkScreen_Why(void);         /* after a 0: a line for the player */
 void GkScreen_Close(void);              /* the screen is as it was */
 
 int  GkScreen_Direct(void);             /* it was asked for, and is so */

@@ -20,7 +20,8 @@ function(gk_test name)
         set(A_SOURCE ${name})
     endif()
     add_executable(test_${name} tests/test_${A_SOURCE}.c ${A_FROM})
-    target_include_directories(test_${name} PRIVATE ${A_SEES})
+    target_include_directories(test_${name} PRIVATE tests/help
+        ${GK_DEMO_MUSIC_DIR} ${A_SEES})
     target_compile_definitions(test_${name} PRIVATE ${A_WITH})
     target_compile_options(test_${name} PRIVATE -std=gnu89 -O1 -Wall -Wextra -Werror
         -Wno-multichar)
@@ -50,6 +51,7 @@ gk_mac_test(old_mac_time SOURCE mac_time FROM gk_time.c gk_stack.c WITH OLD_MAC)
 gk_mac_test(mac_app FROM gk_app.c)
 gk_mac_test(old_mac_app SOURCE mac_app FROM gk_app.c WITH OLD_MAC)
 gk_mac_test(mac_input FROM gk_input.c)
+gk_mac_test(mac_leave FROM gk_leave.c)
 gk_mac_test(mac_file FROM gk_file.c)
 gk_mac_test(mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c)
 gk_mac_test(mac_68k_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c WITH MAC_68K)
@@ -58,8 +60,8 @@ gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c)
 gk_mac_test(mac_68k_tune SOURCE mac_tune FROM gk_tune.c gk_channel.c gk_leave.c WITH MAC_68K)
 gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se_music.c gk_leave.c gk_speaker.c
     WITH OLD_MAC)
-gk_mac_test(mac_screen FROM gk_screen.c gk_full.c WITH __ppc__)
-gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c WITH OLD_MAC)
+gk_mac_test(mac_screen FROM gk_screen.c gk_full.c gk_leave.c WITH __ppc__)
+gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c gk_leave.c WITH OLD_MAC)
 # the sanitizer would else put locals on a stack of its own
 set_tests_properties(mac_time old_mac_time PROPERTIES
     ENVIRONMENT ASAN_OPTIONS=detect_stack_use_after_return=0)

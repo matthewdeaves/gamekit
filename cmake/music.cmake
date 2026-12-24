@@ -39,7 +39,7 @@ data 'TBNK' (130) { $$read(\"${folder}/mac22/band.bank\") };\n")
             endif()
             math(EXPR first "${first} + 100")
         endforeach()
-        # the sections of a take and the ticks of a bar: see src/music/tune.c
+        # the sections of a take and the ticks of a bar: see src/core/tune.c
         file(READ ${folder}/mac22/${name}.tune head OFFSET 9 LIMIT 2 HEX)
         string(REGEX REPLACE "(..)(..)" "    { 0x\\1, 0x\\2 },\n" head ${head})
         string(APPEND shape "${head}")

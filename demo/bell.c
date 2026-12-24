@@ -1,42 +1,38 @@
-/* bell.c -- Makes the demo's one sound, 'snd ' 1000, on the PC that builds it,
- * as bytes for gk_data.h and as text for Rez:
- *   bell DATA-FILE REZ-FILE */
+/* bell.c -- Makes the demo's one sound, on the PC that builds it:
+ *   bell FILE.wav */
 #include <math.h>
 #include <stdio.h>
 
 #define RATE    11127
 #define SAMPLES 5000
-#define HEAD    42
 
-static const unsigned char kHead[HEAD] = {
-    0, 1, 0, 1, 0, 5, 0, 0, 0, 0x80,        /* format 1, sampled, mono */
-    0, 1, 0x80, 0x51, 0, 0, 0, 0, 0, 20,    /* bufferCmd: header at 20 */
-    0, 0, 0, 0, 0, 0, SAMPLES >> 8, SAMPLES & 255,
-    0x2B, 0x77, 0x45, 0xD1,                 /* 11127.27 Hz */
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 60
-};
-
-static int Byte(int i)
+static void Put(long v, int bytes, FILE *f)
 {
-    double t = (double)(i - HEAD) / RATE;
-
-    if (i < HEAD) return kHead[i];
-    return (int)(128 + 100 * exp(-t * 8) * sin(6.2832 * 880 * t));
+    for (; bytes > 0; bytes--, v >>= 8) fputc((int)(v & 255), f);
 }
 
 int main(int argc, char **argv)
 {
-    FILE *data = argc == 3 ? fopen(argv[1], "wb") : NULL;
-    FILE *rez = argc == 3 ? fopen(argv[2], "w") : NULL;
+    FILE *f = argc == 2 ? fopen(argv[1], "wb") : NULL;
     int i;
 
-    if (!data || !rez) return 1;
-    fprintf(rez, "data 'snd ' (1000, \"bell\") {");
-    for (i = 0; i < HEAD + SAMPLES; i++) {
-        fputc(Byte(i), data);
-        if (i % 32 == 0) fprintf(rez, "%s\n    $\"", i ? "\"" : "");
-        fprintf(rez, "%02X", (unsigned)Byte(i));
+    if (!f) return 1;
+    fputs("RIFF", f);
+    Put(36 + SAMPLES, 4, f);
+    fputs("WAVEfmt ", f);
+    Put(16, 4, f);
+    Put(1, 2, f);               /* plain samples, one channel */
+    Put(1, 2, f);
+    Put(RATE, 4, f);
+    Put(RATE, 4, f);
+    Put(1, 2, f);               /* a byte each */
+    Put(8, 2, f);
+    fputs("data", f);
+    Put(SAMPLES, 4, f);
+    for (i = 0; i < SAMPLES; i++) {
+        const double t = (double)i / RATE;
+
+        fputc((int)(128 + 100 * exp(-t * 8) * sin(6.2832 * 880 * t)), f);
     }
-    fprintf(rez, "\"\n};\n");
-    return fclose(data) != 0 || fclose(rez) != 0;
+    return fclose(f) != 0;
 }

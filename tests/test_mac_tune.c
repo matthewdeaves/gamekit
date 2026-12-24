@@ -14,9 +14,17 @@
 #include "tune_data.h"
 #include "toolbox.h"
 
+static unsigned long sNow = 500;
+static char sNoTrap;
+#ifdef OLD_MAC
+#define OTHER_TRAP(trap) &sNoTrap
+#else
+#define OTHER_TRAP(trap) ((trap) == _SoundDispatch ? (UniversalProcPtr)&sNow : &sNoTrap)
+#endif
+#include "exit.h"
+
 enum { FIRST = 64 + 41 + 10, SECOND = 51 };     /* the tune's two sections */
 
-static unsigned long sNow = 500;
 static int sLoaded, sRoom, sNoRoom;
 static int sNoBank, sWrong;     /* not there; of another kind */
 #ifdef OLD_MAC
@@ -73,46 +81,6 @@ static Ptr Room(long size)
 
 Ptr NewPtr(long size) { CHECK(size == 2 * 16 * 256); return Room(size); }
 void DisposePtr(Ptr p) { CHECK(p != NULL); sRoom--; free(p); }
-
-/* ---- ExitToShell ---- */
-
-static char sExit;              /* the system's own */
-static UniversalProcPtr sTrap = &sExit;
-static int sExits;
-#ifdef OLD_MAC
-static char sNoTrap;
-#endif
-
-UniversalProcPtr NGetTrapAddress(unsigned short trap, int type)
-{
-    CHECK(type == ToolTrap);
-    if (trap == 0xA9F4) return sTrap;
-#ifdef OLD_MAC
-    return &sNoTrap;
-#else
-    return trap == _SoundDispatch ? (UniversalProcPtr)&sNow : NULL;
-#endif
-}
-
-void NSetTrapAddress(UniversalProcPtr to, unsigned short trap, int type)
-{
-    CHECK(trap == 0xA9F4 && type == ToolTrap);
-    sTrap = to;
-}
-
-UniversalProcPtr NewRoutineDescriptor(ProcPtr p, int kind, int cpu)
-{
-    CHECK(kind == kPascalStackBased && cpu == 0);
-    return (UniversalProcPtr)p;
-}
-
-long SetCurrentA5(void) { return 0; }
-
-void ExitToShell(void)
-{
-    if (sTrap == &sExit) sExits++;
-    else ((void (*)(void))sTrap)();
-}
 
 /* The other way to be heard */
 static int Not_Here(short samples) { return samples < 0; }
@@ -172,6 +140,7 @@ void Call_Fill(Ptr fill)
     CHECK(fill == sRom.b + 0x1000 + 0x02D0);
     sFills++;
     if (sQueue) Finish(0);
+    sCount = (short)(sQueue != NULL);           /* once more, or no more */
     memset(sWords, 128, sizeof(sWords));
 }
 
@@ -179,7 +148,11 @@ OSErr PBWriteAsync(ParamBlockRec *p)
 {
     ParamBlockRec *last = sQueue;
 
-    CHECK(p->ioParam.ioRefNum == -4 && p->ioParam.qLink == NULL);
+    const short *form = (const short *)p->ioParam.ioBuffer;
+
+    CHECK(p->ioParam.ioRefNum == -4 && p->ioParam.qLink == NULL && p != sQueue);
+    if (form && form[2] == 0)                   /* music: at the hardware's speed */
+        CHECK(form[0] == 0 && form[1] == 1 && p->ioParam.ioReqCount == 6 + 4 * 370);
     sWrites++;
     if (sRefuses) { p->ioParam.ioResult = -1; return -1; }
     p->ioParam.ioResult = 1;
@@ -211,13 +184,11 @@ static int Tick(void)
     if (sCount && --sCount == 0 && sTask) {
         if (sTask == sRom.b + 0x1000 + 0x02D0) {
             Call_Fill(sTask);
-            sCount = (short)(sQueue != NULL);
         } else {
             memcpy(&jump, sTask, sizeof(jump));
             memcpy(&task, sTask + sizeof(jump), sizeof(task));
             CHECK(jump == 0x4EF9);
             (*task)();
-            if (sQueue && !sCount) sCount = 1;
         }
     }
     for (i = 0; i < 740; i += 2)
@@ -317,6 +288,31 @@ static void Over(void)
     CHECK(sQueue == NULL && sWrites == 2);
 }
 
+/* The driver still has our last silence when the next tune comes, and then an
+ * effect, for which the driver is free again. */
+static void At_Once(void)
+{
+    static unsigned char data[6 + 100];
+    const int writes = sWrites;
+    GkSnd s;
+    int i;
+
+    GkTune_Play(2, 0);
+    for (i = 0; i < 37; i++) (void)Tick();
+    CHECK(!GkTune_Playing() && sQueue != NULL);
+    GkTune_Play(2, 0);
+    CHECK(sWrites == writes + 2 && sQueue && Tick() == 0 && Tick() == FIRST);
+    for (i = 0; i < 40; i++) (void)Tick();
+    CHECK(sQueue == NULL);
+    s.at = data + 6;
+    s.length = 100;
+    GkSpeaker_Start(0, &s);
+    CHECK(sWrites == writes + 3 && sQueue);
+    (void)Tick();
+    sWrites = writes;                           /* for those that follow */
+    sKills = 0;
+}
+
 /* An effect that plays goes on in the tune's hands from where it is. */
 static void Takes_Over(void)
 {
@@ -400,6 +396,7 @@ TESTS(Mac_Tune)
     Plays();
     Effects_First();
     Over();
+    At_Once();
     Takes_Over();
     Somebody_Else();
     Will_Not();
@@ -412,10 +409,10 @@ const GkMusicOut kGkSe = { Not_Here, NULL, NULL, NULL, NULL, NULL };
 
 static struct SndChannel { SndCallBackUPP back; int open; } sChannel;
 static SndCommand sIn[8];       /* the queue */
-static int sWaiting, sQuiet, sNoChannel, sUpps, sCommands;
+static int sNoManager, sWaiting, sQuiet, sNoChannel, sUpps, sCommands;
 static long sVolume;
 
-int GkMac_Manager(void) { return 1; }
+int GkMac_Manager(void) { return !sNoManager; }
 
 SndCallBackUPP NewSndCallBackUPP(SndCallBackProcPtr p) { sUpps++; return p; }
 void DisposeSndCallBackUPP(SndCallBackUPP p) { CHECK(p != NULL); sUpps--; }
@@ -466,7 +463,7 @@ static int Buffer(void)
     int i;
 
     if (!sWaiting) return 999;
-    CHECK(sWaiting >= 2 && buffer.cmd == bufferCmd && back.cmd == callBackCmd);
+    CHECK(sWaiting >= 2 && buffer.cmd == bufferCmd && !buffer.param1 && back.cmd == callBackCmd);
     CHECK(h->length == 4UL * (unsigned long)sSamples && h->encode == 0);
     CHECK(h->sampleRate == (sSamples == 370 ? rate22khz : rate11khz));
     CHECK(h->baseFrequency == kMiddleC && h->loopStart == 0 && h->loopEnd == 0);
@@ -490,6 +487,9 @@ static void None(void)
     sWrong = 0;
     sNoRoom = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
+    sNoManager = 1;
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
+    sNoManager = 0;
     sNoChannel = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoChannel = 0;
@@ -539,6 +539,13 @@ static void Plays(void)
 /* Two buffers of what was made before come first. */
 static void Orders(void)
 {
+    GkTune_Play(GK_SILENCE, 100);
+    (void)Buffer();                             /* it fades now */
+    CHECK(!GkTune_Playing());
+    GkTune_Play(0, 100);
+    CHECK(GkTune_Playing());
+    (void)Buffer();
+    CHECK(GkTune_Playing());
     GkTune_Take(1);
     GkTune_Play(0, 4);
     CHECK(GkTune_Playing());
@@ -577,6 +584,20 @@ static void Figure_In_Time(void)
     CHECK(Heard(0) == -2 && Heard(1) == -6);
 }
 
+/* So many ticks and no more: the first voice's next note is at tick 18. */
+static void Break_In_Time(void)
+{
+    GkTune_Play(0, 0);
+    (void)Buffer();
+    (void)Buffer();
+    (void)Buffer();
+    GkTune_Break(5);                            /* from tick 12 on */
+    (void)Buffer();
+    (void)Buffer();
+    CHECK(Buffer() == 0);
+    CHECK(Buffer() == 0 && Heard(1) == 0 && Heard(2) == 51);
+}
+
 static void Ends(void)
 {
     int i;
@@ -586,6 +607,9 @@ static void Ends(void)
     CHECK(Heard(3) == SECOND && !GkTune_Playing());
     CHECK(Buffer() == 999 || Buffer() == 999);
     CHECK(!GkTune_Figure(0));
+    GkTune_Play(2, 0);
+    while (sWaiting == 4) (void)Buffer();
+    CHECK(sWaiting == 2 && !GkTune_Playing());  /* the last buffer, silent */
     GkTune_Play(0, 100);                        /* nothing to fade: at once */
     CHECK(Buffer() == FIRST);
     GkTune_Play(GK_SILENCE, 0);
@@ -612,8 +636,9 @@ static void Off(void)
     CHECK(Buffer() == 41);                      /* where it was, 12 ticks on */
     GkTune_On(0);
     GkTune_Play(GK_SILENCE, 0);
+    quiet = sQuiet;
     GkTune_On(1);
-    CHECK(sWaiting == 0);
+    CHECK(sWaiting == 0 && sQuiet == quiet);
 }
 
 static void Ways_Out(void)
@@ -647,6 +672,7 @@ TESTS(Mac_Tune)
     Plays();
     Orders();
     Figure_In_Time();
+    Break_In_Time();
     Ends();
     Off();
     Ways_Out();

@@ -24,7 +24,7 @@ static void Order(void)
     CHECK(!w.bad && w.at == 15);
     CHECK(!memcmp(b, kWant, 15) && b[15] == '#');
 
-    GkWire_Open(&w, b, 15);
+    GkWire_Read(&w, b, 15);
     CHECK(GkWire_Get8(&w) == 0xFE);
     CHECK(GkWire_Get16(&w) == 0x1234);
     CHECK(GkWire_Get32(&w) == 0x89ABCDEFUL);
@@ -76,9 +76,12 @@ static void Letters(void)
     char out[8];
     GkWire w;
 
-    GkWire_Open(&w, (void *)"\x1F ~\x7F\x80z", 7);
+    GkWire_Read(&w, "\x1F ~\x7F\x80z", 7);
     GkWire_GetText(&w, out, 7);
     CHECK(!strcmp(out, "? ~??z"));
+    GkWire_Read(&w, "abcd", 4);         /* a constant: a write would stop us */
+    GkWire_Put8(&w, 1);
+    CHECK(w.bad && w.at == 0 && GkWire_Get8(&w) == 0);
 }
 
 TESTS(Wire)

@@ -7,7 +7,13 @@ void GkWire_Open(GkWire *w, void *bytes, long size)
     w->p = (unsigned char *)bytes;
     w->at = 0;
     w->size = size;
-    w->bad = 0;
+    w->bad = w->reads = 0;
+}
+
+void GkWire_Read(GkWire *w, const void *bytes, long size)
+{
+    GkWire_Open(w, (void *)bytes, size);        /* Room() keeps the promise */
+    w->reads = 1;
 }
 
 /* The next n bytes, or 0 from the first time that they are not there. */
@@ -23,16 +29,22 @@ static unsigned char *Take(GkWire *w, long n)
     return p;
 }
 
+static unsigned char *Room(GkWire *w, long n)
+{
+    w->bad |= w->reads;
+    return Take(w, n);
+}
+
 void GkWire_Put8(GkWire *w, unsigned v)
 {
-    unsigned char *p = Take(w, 1);
+    unsigned char *p = Room(w, 1);
 
     if (p) p[0] = (unsigned char)v;
 }
 
 void GkWire_Put16(GkWire *w, unsigned v)
 {
-    unsigned char *p = Take(w, 2);
+    unsigned char *p = Room(w, 2);
 
     if (!p) return;
     p[0] = (unsigned char)(v >> 8);
@@ -41,7 +53,7 @@ void GkWire_Put16(GkWire *w, unsigned v)
 
 void GkWire_Put32(GkWire *w, unsigned long v)
 {
-    unsigned char *p = Take(w, 4);
+    unsigned char *p = Room(w, 4);
 
     if (!p) return;
     p[0] = (unsigned char)(v >> 24);
@@ -52,7 +64,7 @@ void GkWire_Put32(GkWire *w, unsigned long v)
 
 void GkWire_PutText(GkWire *w, const char *text, int field)
 {
-    unsigned char *p = Take(w, field);
+    unsigned char *p = Room(w, field);
 
     if (!p) return;
     for (; field > 0 && *text; field--) *p++ = (unsigned char)*text++;

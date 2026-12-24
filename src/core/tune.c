@@ -99,7 +99,7 @@ static void Enter(Tune *t, short number)
     t->bar = 0;
     t->chord = chord ? t->data + chord - 2 : 0;
     t->chordLeft = 0;
-    for (i = 0; i < t->voices; i++) {
+    for (i = 0; i < t->voices; i++) {   /* mull-ignore: cxx_lt_to_le, no voice too many is heard */
         const unsigned short at = Get16(s + 4 + 2 * i);
 
         t->voice[i].at = at ? t->data + at : 0;
@@ -117,7 +117,7 @@ static void Pitch(const TuneBank *b, TuneVoice *v, short note)
 
     v->step = kStep[note % 12] >> (7 - octave);
     if (b->samples == TUNE_FAST) v->step >>= 1;
-    if (wave < 0) wave = 0;
+    if (wave < 0) wave = 0;             /* mull-ignore: cxx_lt_to_le, 0 is 0 */
     if (wave >= in[WAVES]) wave = (short)(in[WAVES] - 1);
     v->wave = b->scaled + (long)(in[WAVE] + wave) * (TUNE_WAVE * TUNE_LEVELS);
 }
@@ -163,14 +163,15 @@ static void Shape(TuneVoice *v)
     if (v->left < in[GATE]) v->held = 0;
     if (!v->held) {
         v->level = (short)(v->level - (in[RELEASE] << 4));
-        if (v->level < 0) v->level = v->on = 0;
+        if (v->level < 0) v->on = 0;
         return;
     }
     if (v->age * in[ATTACK] < 15 * 16) {
         v->level = (short)((v->age + 1) * in[ATTACK] << 4);
-        if (v->level > FULL) v->level = FULL;
-    } else if (v->level > in[HOLD] << 8) {
+        if (v->level > FULL) v->level = FULL;   /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    } else if (v->level > in[HOLD] << 8) {      /* mull-ignore: cxx_gt_to_ge, taken off and put back */
         v->level = (short)(v->level - Get16(in + FALL));
+        /* mull-ignore-next: cxx_lt_to_le, equal is equal */
         if (v->level < in[HOLD] << 8) v->level = (short)(in[HOLD] << 8);
     }
     v->age++;
@@ -191,7 +192,7 @@ static unsigned long Sway(const TuneVoice *v)
     const short age = (short)(v->age - v->instr[DELAY]);
     const short depth = v->instr[VIBRATO];
 
-    if (depth == 0 || age <= 0) return v->step;
+    if (depth == 0 || age <= 0) return v->step;     /* mull-ignore: cxx_le_to_lt, it begins with 0 */
     return (unsigned long)((long)v->step
         + (((long)(short)(v->step >> 8) * (short)(kSway[age & 15] * depth)) >> 6));
 }
@@ -201,7 +202,7 @@ static void Let_Go(Tune *t)
 {
     short i;
 
-    for (i = 0; i < t->voices; i++)
+    for (i = 0; i < t->voices; i++)     /* mull-ignore: cxx_lt_to_le, no voice too many is heard */
         if (!Heard(t, &t->voice[i])) t->voice[i].held = 0;
 }
 
@@ -233,7 +234,6 @@ static void Next_Of_Figure(Tune *t)
     TuneVoice *v = &t->figure;
     const short code = (short)(v->at[0] - 1);
 
-    v->held = 0;
     if (code < 0 || !t->chord) {        /* the next section has no harmony */
         v->at = 0;
         return;
@@ -275,7 +275,7 @@ void Tune_Layers(Tune *t, unsigned char bits)
 void Tune_Break(Tune *t, short ticks)
 {
     t->rest = ticks;
-    if (ticks > 0 && t->data) Let_Go(t);
+    if (t->data) Let_Go(t);
 }
 
 /* Who sounds, and with which wave; how many. */
@@ -358,6 +358,7 @@ int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
 
     t->data = 0;
     t->bank = b;
+    /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
     if (size < HEAD || tune[0] != 'T' || tune[1] != 'U' || tune[2] != 2
         || tune[3] * TUNE_SLOW != b->samples || tune[4] > TUNE_VOICES) return 0;
     t->data = tune;
@@ -365,23 +366,22 @@ int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
     t->sections = tune[6];
     t->fade = t->faded = 0;
     t->mute = 0;
-    for (i = 0; i < t->voices; i++) {
+    for (i = 0; i < t->voices; i++) {   /* mull-ignore: cxx_lt_to_le, no voice too many is heard */
         TuneVoice *v = &t->voice[i];
         const unsigned char instr = tune[HEAD + 2 * i];
 
         v->drums = instr == DRUMS;
         v->instr = v->drums ? 0 : b->instr + instr * INSTR;
-        v->on = v->held = 0;
-        v->hits = v->level = v->age = v->soft = 0;
-        v->phase = v->step = 0;
+        v->on = 0;
+        v->hits = 0;
+        v->phase = 0;
         v->layer = (unsigned char)(1 << (tune[HEAD + 1 + 2 * i] >> 4));
     }
     t->figure.at = 0;
-    t->figure.on = t->figure.held = 0;
-    t->figure.level = t->figure.age = 0;
-    t->figure.phase = t->figure.step = 0;
-    t->layers = t->heard = 255;
-    t->rest = 0;
+    t->figure.on = 0;
+    t->figure.phase = 0;
+    t->layers = t->heard = 255;         /* mull-ignore: cxx_assign_const, the first tick sees to it */
+    t->rest = 0;                        /* mull-ignore: cxx_assign_const, 1 is over before the first note */
     Enter(t, 0);
     return 1;
 }
@@ -390,14 +390,15 @@ void Tune_Take(Tune *t, short take)
 {
     const short a_take = t->data ? t->data[9] : 0;
 
+    /* mull-ignore-next: cxx_ge_to_gt, a tune starts with take 0 */
     if (a_take && take >= 0) Enter(t, (short)(take % (t->sections / a_take) * a_take));
 }
 
 void Tune_Fade(Tune *t, short ticks)
 {
-    if (ticks < 1) ticks = 1;
+    if (ticks < 1) ticks = 1;           /* mull-ignore: cxx_lt_to_le, 1 is 1 */
     t->fade = (short)((TUNE_LEVELS << 8) / ticks);
-    if (t->fade < 1) t->fade = 1;
+    if (t->fade < 1) t->fade = 1;       /* mull-ignore: cxx_lt_to_le, 1 is 1 */
 }
 
 /* The next section where one ends, and the fade. 0: it is over. */
@@ -432,6 +433,7 @@ int Tune_Tick(Tune *t, unsigned char *out)
     if (t->figure.at && t->figure.left == 0) Next_Of_Figure(t);
     if (t->figure.on) Shape(&t->figure);
     if (out) Sum(t, out);
+    /* mull-ignore-next: cxx_lt_to_le, no voice too many is heard */
     else for (v = t->voice; v < end; v++) v->hits = 0;
     return 1;
 }

@@ -24,10 +24,10 @@ add_custom_target(health
     COMMAND lizard -C 15 -L 80 -a 7 --warnings_only src tests demo tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction
         --check-level=exhaustive --suppress=unusedFunction:tests/cycles.c
-        --suppress=staticFunction:src/studio/studio.c --std=c89 -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio src tests tools
+        --suppress=staticFunction:src/studio/studio.c --std=c89 -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=warning,performance,portability
         --check-level=exhaustive --suppress=missingIncludeSystem --std=c89
-        -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio src tests demo tools
+        -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests demo tools
     ${tidy}
     COMMAND shellcheck --severity=warning tools/box.sh tools/check.sh
     COMMAND jscpd --min-lines 8 --min-tokens 50 --threshold 0 --reporters console

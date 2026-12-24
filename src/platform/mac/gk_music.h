@@ -21,9 +21,4 @@ typedef struct {
 extern const GkMusicOut kGkChannel;
 extern const GkMusicOut kGkSe;          /* on a 68k Mac only */
 
-/* A program that ends without a word leaves neither code of ours nor sound
- * behind: `undo` is called first. One at a time. */
-void GkLeave_Open(void (*undo)(void));
-void GkLeave_Close(void);
-
 #endif

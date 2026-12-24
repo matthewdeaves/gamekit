@@ -168,6 +168,7 @@ int GkInput_Next(GkEvent *out, int flags)
 
 static void Set(GkKeys keys, int code)
 {
+    /* mull-ignore-next: cxx_rshift_to_lshift, the sanitizer stops */
     keys[code >> 3] |= (unsigned char)(1 << (code & 7));
 }
 

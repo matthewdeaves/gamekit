@@ -6,6 +6,7 @@
 #include <Gestalt.h>
 #include <Memory.h>
 #include "gk_data.h"
+#include "gk_leave.h"
 #include "gk_music.h"
 #include "gk_tune.h"
 #include "tune.h"
@@ -106,7 +107,7 @@ static void Unload(void)
 {
     short i;
 
-    for (i = 0; i < TUNES; i++) {
+    for (i = 0; i < TUNES; i++) {       /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         GkData_Free(sPiece[i].data);
         sPiece[i].data = NULL;
     }
@@ -130,27 +131,28 @@ int GkTune_Open(void)
         Unload();
         return GK_TUNE_NONE;
     }
-    GkLeave_Open(GkTune_Close);
+    GkLeave_Do(GkTune_Close);
     return kind ? GK_TUNE_FREE : GK_TUNE_DEAR;
 }
 
 void GkTune_Close(void)
 {
     if (sOut == NULL) return;
-    GkLeave_Close();
+    GkLeave_Forget(GkTune_Close);
     sOut->close();
     sOut = NULL;
     sTune.data = NULL;
-    sGiven = sWaits = sFigure = sBreak = 0;
+    sGiven = sWaits = 0;
     Unload();
 }
 
 void GkTune_Play(short piece, short fade)
 {
     if (sOut == NULL) return;
+    /* mull-ignore-next: cxx_assign_const, all below 0 are silence */
     if (piece >= TUNES || piece < 0 || sPiece[piece].data == NULL) piece = GK_SILENCE;
     if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
-    sGiven = 0;
+    sGiven = 0;                         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
     sOrder.piece = piece;
     sOrder.fade = fade;
     sOrder.take = sTake;

@@ -302,7 +302,11 @@ static int Open(void)
     ask.colours = (const unsigned char (*)[3])sColours;
     ask.direct = sDirect;
     sRedraw = 1;
-    if (!GkScreen_Open(&ask, &sPic) || !Make_Back()) return 0;
+    if (!GkScreen_Open(&ask, &sPic)) {
+        GkApp_Say(GkScreen_Why());
+        return 0;
+    }
+    if (!Make_Back()) return 0;
     GkScreen_Pointer(!GkScreen_Direct());
     return 1;
 }

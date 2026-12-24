@@ -1,32 +1,41 @@
 /*
- * gk_leave.c -- see gk_music.h. ExitToShell is patched because everything ends
- * there: Quit, a library that gives up, "Force Quit" of Mac OS and the button
- * of a debugger. The memory of the program is then given away, and an interrupt
- * that still comes for our music would run whatever lies there next. A Mac that
- * stops with a bomb starts anew, and needs nothing from us.
+ * gk_leave.c -- see gk_leave.h. From PeerChess mac/leave.c b16b04a. The system
+ * keeps a patch of this trap for the program alone, but the memory of the
+ * program is given away behind it: an interrupt that still comes for us would
+ * run whatever lies there next.
  */
 #include <MixedMode.h>
 #include <OSUtils.h>
 #include <Patches.h>
 #include <Processes.h>
-#include "gk_music.h"
+#include <stddef.h>
+#include "gk_leave.h"
 
 #define EXIT 0xA9F4             /* the trap */
+#define MOST 4
 
 static UniversalProcPtr sWas, sOurs;    /* sWas NULL: it is as it was */
-static void (*sUndo)(void);
+static void (*sUndo[MOST])(void);
+static short sMany;
+
+static void Put_Back(void)
+{
+    if (sWas) NSetTrapAddress(sWas, EXIT, ToolTrap);
+    sWas = NULL;
+}
 
 static pascal void Leave(void)
 {
     (void)SetCurrentA5();
-    GkLeave_Close();
-    (*sUndo)();
+    Put_Back();                 /* first: what fails in there leaves too */
+    while (sMany > 0) (*sUndo[--sMany])();
     ExitToShell();
 }
 
-void GkLeave_Open(void (*undo)(void))
+void GkLeave_Do(void (*undo)(void))
 {
-    sUndo = undo;
+    GkLeave_Forget(undo);
+    if (sMany < MOST) sUndo[sMany++] = undo;
     if (sOurs == NULL)
         sOurs = (UniversalProcPtr)NewRoutineDescriptor((ProcPtr)Leave,
             kPascalStackBased, GetCurrentArchitecture());
@@ -35,8 +44,12 @@ void GkLeave_Open(void (*undo)(void))
     NSetTrapAddress(sOurs, EXIT, ToolTrap);
 }
 
-void GkLeave_Close(void)
+void GkLeave_Forget(void (*undo)(void))
 {
-    if (sWas) NSetTrapAddress(sWas, EXIT, ToolTrap);
-    sWas = NULL;
+    short i, kept = 0;
+
+    for (i = 0; i < sMany; i++)
+        if (sUndo[i] != undo) sUndo[kept++] = sUndo[i];
+    sMany = kept;
+    if (sMany == 0) Put_Back();
 }

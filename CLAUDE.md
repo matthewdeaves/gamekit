@@ -16,15 +16,16 @@ games come to it.
 5. **No memory in play.** What must be allocated is allocated in an `Open` and
    does not move until `Close`.
 6. **What it takes from the Mac it gives back**: menu bar, Control Strip,
-   monitor, pointer, sound driver.
+   monitor, pointer, sound driver; also when the program is ended without a
+   word (`mac/gk_leave.h`).
 7. **The plain part knows no system.** `src/core` is C and `string.h`. GameKit
    depends on neither PeerTalk nor clog: results are return values.
 8. **One C source for every machine.** What differs is behind the headers of
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
-10. **Under 3,000 lines** for the plain part and the Mac (now 2,970), **under
-    1,000** for SDL2 (now 860). Past that, something here is a game. The music
-    is counted by itself, **under 2,200** with `src/studio` (now 2,050): five
+10. **Under 3,000 lines** for the plain part and the Mac without the font's
+    table (now 2,996), **under 1,000** for SDL2 (now 870). Past that,
+    something here is a game. The music is counted by itself, **under 2,200** with `src/studio` (now 2,050): five
     games order music, the same score is played in three ways, and one of them
     needs interrupts, which no game should have to get right twice.
 

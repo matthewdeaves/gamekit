@@ -30,7 +30,10 @@ int main(int argc, char **argv)
     (void)argc; (void)argv;
     ask.colours = colours;                      /* white, and 255 times black */
     if (!GkApp_Start(32768L, 0)) return 1;      /* the stack; no menus */
-    if (!GkScreen_Open(&ask, &pic)) return 1;
+    if (!GkScreen_Open(&ask, &pic)) {
+        GkApp_Say(GkScreen_Why());
+        return 1;
+    }
     GkPic_Fill(&pic, 0, 0, pic.w, pic.h, GK_WHITE);
     GkFont_Text(&pic, 16, 16, "Esc ends it", GK_BLACK, GK_WHITE, 1);
     GkScreen_Touched(0, 0, pic.w, pic.h);
@@ -59,10 +62,71 @@ int main(int argc, char **argv)
 }
 ```
 
-This program is compiled with the tests. The game keeps the time: nothing in
-GameKit waits for the screen, and a loop without a clock runs a thousand times a
-second on a PC. `demo/demo.c` shows the rest: menus, sounds, music, a kept file,
-drawing without a buffer, and what each call costs.
+The game keeps the time: nothing in GameKit waits for the screen, and a loop
+without a clock runs a thousand times a second on a PC. `demo/demo.c` shows the
+rest: menus, sounds, music, a kept file, drawing without a buffer, and what each
+call costs.
+
+## From nothing to a running program
+
+The program above is `ball.c`. Beside it goes `CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.15)
+project(Ball C)
+set(GAMEKIT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/gamekit CACHE PATH "GameKit's folder")
+add_subdirectory(${GAMEKIT_DIR} ${CMAKE_BINARY_DIR}/gamekit)
+if(COMMAND add_application)             # Retro68: a Mac program
+    add_application(Ball ball.c ball.r CREATOR Ball)
+else()
+    add_executable(Ball ball.c)
+endif()
+target_link_libraries(Ball gk_platform)
+```
+
+and `ball.r`, what a Mac asks of the program. Without `acceptSuspendResumeEvents`
+the next program would have no menu bar; the numbers are its memory, here room
+for the large picture (310 KB), and the least it starts with, enough on a Mac SE:
+
+```rez
+#include "Retro68APPL.r"
+
+resource 'SIZE' (-1) {
+    dontSaveScreen, acceptSuspendResumeEvents, enableOptionSwitch,
+    canBackground, multiFinderAware, backgroundAndForeground,
+    dontGetFrontClicks, ignoreChildDiedEvents, is32BitCompatible,
+    reserved, reserved, reserved, reserved, reserved, reserved, reserved,
+    1024 * 1024,
+    256 * 1024
+};
+```
+
+With GameKit in the folder `gamekit`, for Linux or a modern Mac (it needs
+`cmake`, `pkg-config` and SDL2: `apt install build-essential cmake libsdl2-dev
+pkg-config`, or `brew install cmake pkgconf sdl2`):
+
+```sh
+cmake -B build && cmake --build build && build/Ball
+```
+
+and for classic Macs, in the image that has [Retro68](https://github.com/autc04/Retro68),
+a compiler for them; for a PowerPC the last folder names are
+`powerpc-apple-macos/cmake/retroppc.toolchain.cmake`:
+
+```sh
+docker run --rm -v "$PWD:/ball" -w /ball ghcr.io/matthewdeaves/retro68 sh -c '
+    cmake -B build68k -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake &&
+    cmake --build build68k'
+```
+
+`build68k/Ball.dsk` is an 800 KB disk with the program on it. In the emulator
+[Mini vMac](https://www.gryphel.com/c/minivmac/) start a Mac Plus or SE from a
+system disk (its ROM and System are yours to find: they are Apple's), drop
+`Ball.dsk` on the window, open the disk and then Ball. For a real Mac there is
+`Ball.bin`, a MacBinary file: bring it over by network or serial line and let
+StuffIt Expander or the like open it.
+
+These three files are built with GameKit's own tests, for every kind of machine.
 
 ## What there is
 
@@ -90,27 +154,32 @@ Each header is one screen long and is the manual of its part.
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |
 | `gk_report` | what a timing build found, on the screen and in a file |
-| `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac` | a Mac only: the stack, the menu bar, the window for dialogs |
+| `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the stack, the menu bar, the window for dialogs, what is undone at the end |
 
 What the calls cost on a 68000 is in `tests/cycles.txt` (processor cycles, a
 Mac SE has some 7.8 million a second) and `demo/bench-se.txt` (an emulated SE).
 
 ## Taking it into a game
 
-```cmake
-add_subdirectory(${GAMEKIT_DIR} ${CMAKE_BINARY_DIR}/gamekit)
-target_link_libraries(MyGame gk_platform)       # or gk_core alone
-```
+`add_subdirectory` and `gk_platform` as above, or `gk_core` alone for the plain
+part. A game names a folder that stands still, a clone at a commit or a git
+worktree, and not one that is being worked in: CMake says which commit it took,
+and warns when that folder has changes that are in none.
 
 For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
 looked for, and there is only `gk_core`. For a game's own tests on a PC there is
-`gk_help`, never linked into a game: `tests/help/gk_net.h`, a network that loses
-and delays, and `gk_look.h`, which compares and saves pictures.
+`gk_help`, never linked into a game: `tests/help/check.h`, `gk_net.h`, a network
+that loses and delays, and `gk_look.h`, which compares and saves pictures. The
+same test on a simulated 68000, with its cycles: `cmake/sim68k.cmake`.
 
 A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
 says what each of our games deletes and calls instead, and lists the changes of
 each version. Crown and Tusk draws its cells and makes its copies with it (its
 0e72aba): the one worked example so far.
+
+Sounds: `gk_sounds(SOUNDS 1000 step.wav bang.wav)` makes the sounds 0 and 1 of
+`GkSound_Open(1000, ...)` out of WAV files with one channel, of any rate, and
+`${SOUNDS}` goes into the program with its sources (`cmake/sounds.cmake`).
 
 Music: `gk_music(MUSIC folder)` takes what the composer's program wrote, makes
 `music.h` with the numbers of the pieces, and `${MUSIC}` goes into the program
@@ -120,7 +189,11 @@ game starts, so no recording is shipped.
 
 ## Building and testing
 
-Everything runs in containers; `tools/box.sh` names the images.
+Everything runs in containers. `tools/box.sh` names the two images; another one
+goes in `GAMEKIT_MAC_IMAGE` (`ghcr.io/matthewdeaves/retro68` does) and
+`GAMEKIT_PC_IMAGE`. Without them, on Debian or Ubuntu: what
+`.github/workflows/ci.yml` installs, and then `cmake -B build && cmake --build
+build && ctest --test-dir build`.
 
 ```sh
 tools/check.sh                  # all that must pass before a commit:

@@ -24,9 +24,9 @@ fill 200 x 20 at 19: 9860
 frame 64 x 64: 12380
 dirty, a new one: 680
 dirty, joined: 1018
-put 8: 232
-put 16: 292
-put 32: 358
+put 8: 266
+put 16: 322
+put 32: 392
 get 32: 350
 tidy a name: 936
 music, a tick of 2 voices and a drum: 23322

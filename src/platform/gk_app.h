@@ -11,6 +11,10 @@
 int  GkApp_Start(long stack, const short *menus);
 void GkApp_End(void);
 
+/* A line in a box of its own, until a key or a click: why the game cannot go
+ * on. On a Mac the menu bar may be away. */
+void GkApp_Say(const char *line);
+
 /* Ticks or clears an item. Elsewhere there are no menus. */
 void GkApp_Check(short menu, short item, int on);
 

@@ -137,7 +137,8 @@ static Ptr Find(void)
 
     if (dce == NULL || *dce == NULL) return NULL;
     task = (Ptr)(*dce)->dCtlDriver + FILL_AT;
-    if (task < rom || task >= rom + ROM_SIZE || ((long)task & 1) != 0
+    /* mull-ignore-next: cxx_ge_to_gt, nor does a task begin where the ROM ends */
+    if ((unsigned long)task - (unsigned long)rom >= ROM_SIZE || ((long)task & 1) != 0
         || memcmp(task, kFill, sizeof(kFill)) != 0) return NULL;
     return task;
 }

@@ -2,6 +2,7 @@
 #include "check.h"
 #include "tune.h"
 #include "tune_data.h"
+#include "demo_tunes.h"      /* the demo's, as bytes: cmake/demo.cmake */
 
 static unsigned char sRoom[2 * 16 * 256];
 static TuneBank sBank;
@@ -26,8 +27,10 @@ static void Skip(Tune *t, int ticks)
     while (ticks-- > 0) (void)Tune_Tick(t, 0);
 }
 
+/* Nothing may be read that a start has not set. */
 static int Start(Tune *t)
 {
+    memset(t, 77, sizeof(*t));
     return Tune_Start(t, &sBank, kTune, sizeof(kTune));
 }
 
@@ -294,6 +297,144 @@ static void Muted(void)
     CHECK(Next(&t) == 41 + 10);
     t.mute = 4;
     CHECK(Next(&t) == 105);
+    t.mute = 2;
+    CHECK(Next(&t) == 64);
+}
+
+/* Any bytes for the first voice, in a section of 24 ticks, the others silent */
+static unsigned char sOwn[sizeof(kTune) + 16];
+
+static int Start_Own(Tune *t, const unsigned char *events, int size)
+{
+    memcpy(sOwn, kTune, sizeof(kTune));
+    memcpy(sOwn + sizeof(kTune), events, (size_t)size);
+    sOwn[25] = sizeof(kTune);
+    sOwn[27] = sOwn[29] = 0;
+    memset(t, 77, sizeof(*t));
+    return Tune_Start(t, &sBank, sOwn, sizeof(sOwn));
+}
+
+/* An odd number of steps begins with the even one of 4 ticks, or the odd of 2. */
+static void Swings(void)
+{
+    static const unsigned char kEvents[8] = { KEY | LOUD, 3, 0, 3, KEY | LOUD, 1, 0, 1 };
+    Tune t;
+    int i;
+
+    CHECK(Start_Own(&t, kEvents, 8));
+    for (i = 0; i < 10; i++) CHECK(Next(&t) == 64);
+    for (i = 0; i < 8; i++) CHECK(Next(&t) == 0);
+    for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
+    CHECK(Next(&t) == 0 && Next(&t) == 0);
+}
+
+/* What still sounds goes on over a bar, unless its layer goes there. */
+static void Over_The_Bar(void)
+{
+    static const unsigned char kLong[2] = { KEY | LOUD, 8 };
+    Tune t;
+
+    (void)Start_Own(&t, kLong, 2);
+    Tune_Layers(&t, 3);
+    Skip(&t, 5);
+    Tune_Layers(&t, 1);
+    Skip(&t, 8);
+    CHECK(Next(&t) == 64);
+    sOwn[13] = 0x10;                    /* the same in layer 1 */
+    (void)Tune_Start(&t, &sBank, sOwn, sizeof(sOwn));
+    Skip(&t, 5);
+    Tune_Layers(&t, 1);
+    Skip(&t, 6);
+    CHECK(Next(&t) == 64 && Next(&t) == 0);
+}
+
+/* A second figure; its first note is the lowest there is. */
+static void Low_Figure(void)
+{
+    unsigned char two[2 * 16];
+    TuneBank bank = sBank;
+    Tune t;
+
+    memset(two, 0, sizeof(two));
+    two[16 + 1] = 1;                    /* a level less */
+    two[16 + 2] = 1;
+    two[16 + 3] = 4;
+    bank.figure = two;
+    bank.figures = 2;
+    (void)Start(&t);
+    t.bank = &bank;
+    Skip(&t, 2);
+    CHECK(Tune_Figure(&t, 1));
+    CHECK(Next(&t) == 64 + 51);
+    CHECK(t.figure.step == 6311482UL >> 8);     /* C, an octave under C1 */
+    Skip(&t, 3);
+    CHECK(Next(&t) == 64 + 41);
+}
+
+/* As many voices as there can be */
+static void Eight(void)
+{
+    static const unsigned char kEight[] = {
+        'T', 'U', 2, 1, 8, 1, 1, 4, 4, 1, 16, 255,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0,
+        0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50,
+        KEY, 4
+    };
+    Tune t;
+
+    memset(&t, 77, sizeof(t));
+    CHECK(Tune_Start(&t, &sBank, kEight, sizeof(kEight)));
+    CHECK(Next(&t) == 51);
+}
+
+static void Drum_Of_A_Faded_Tune(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    Skip(&t, 36);
+    t.faded = 3 << 8;
+    (void)Next(&t);
+    CHECK(t.voice[2].hits == 0);
+}
+
+/* The demo's music from end to end, with all that a game does to it, against
+ * what it was when somebody listened. */
+static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
+                               const unsigned char *tune, long size)
+{
+    static unsigned char room[7 * 16 * 256], out[TUNE_FAST];
+    unsigned long sum = 5381;
+    TuneBank b;
+    Tune t;
+    int i, n;
+
+    CHECK(Tune_BankSize(bank, bank_size) > 0 && Tune_BankSize(bank, bank_size) <= (long)sizeof(room));
+    Tune_Bank(&b, bank, room);
+    memset(&t, 77, sizeof(t));
+    CHECK(Tune_Start(&t, &b, tune, size));
+    for (n = 0; n < 1000; n++) {
+        if (n == 1 || n == 550 || n == 801) (void)Tune_Figure(&t, (short)(n & 1));
+        if (n == 200) Tune_Layers(&t, 1);
+        if (n == 300) Tune_Layers(&t, 3);
+        if (n == 420) Tune_Break(&t, 40);
+        if (n == 700) Tune_Take(&t, 1);
+        if (n == 900) Tune_Fade(&t, 90);
+        if (!Tune_Tick(&t, out)) break;
+        for (i = 0; i < b.samples; i++) sum = (sum * 33 + out[i]) & 0xFFFFFFFFUL;
+    }
+    return (sum + (unsigned long)n) & 0xFFFFFFFFUL;
+}
+
+static void Demo(void)
+{
+    const unsigned long slow = Play_Demo(kBandSe, sizeof(kBandSe), kBallSe, sizeof(kBallSe));
+    const unsigned long fast = Play_Demo(kBand22, sizeof(kBand22), kBall22, sizeof(kBall22));
+
+    CHECK(slow == 3389192767UL);
+    CHECK(fast == 2231118545UL);
+    CHECK(Play_Demo(kBand22, sizeof(kBand22), kEnd22, sizeof(kEnd22)) == 1291872433UL);
 }
 
 static void Words(void)
@@ -334,5 +475,11 @@ TESTS(Test_Tune)
     Shapes();
     Swayed();
     Muted();
+    Swings();
+    Over_The_Bar();
+    Low_Figure();
+    Eight();
+    Drum_Of_A_Faded_Tune();
+    Demo();
     Words();
 }

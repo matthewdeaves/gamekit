@@ -106,7 +106,7 @@ static void Write_Out(const GkSnd *s)
 /* The interrupt may look between any two of these. */
 static void Lend(unsigned char *at, long length)
 {
-    sLent.length = 0;
+    sLent.length = 0;                   /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
     sLent.at = at;
     sLent.length = length;
 }
@@ -120,6 +120,7 @@ void GkMac_Lend(int on)
     sLent.length = 0;
     if (!on || !Writing()) return;
     (void)KillIO(DRIVER);
+    /* mull-ignore-next: cxx_lt_to_le, 0 samples are none */
     if (gone < sWritten.length) Lend(sWritten.at + gone, sWritten.length - gone);
 }
 

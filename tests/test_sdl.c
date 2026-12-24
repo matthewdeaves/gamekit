@@ -45,6 +45,15 @@ int SDL_WaitEventTimeout(SDL_Event *e, int ms)
     return real(e, ms);
 }
 
+static const char *sSaid;
+
+int SDL_ShowSimpleMessageBox(Uint32 kind, const char *title, const char *line, SDL_Window *w)
+{
+    CHECK(kind == SDL_MESSAGEBOX_ERROR && title[0] && !w);
+    sSaid = line;
+    return 0;
+}
+
 /* ---- Screen ---- */
 
 /* SDL numbers its windows, the second one of a program too. */
@@ -656,6 +665,8 @@ static void No_Window(void)
     setenv("SDL_VIDEODRIVER", "none of them", 1);
     for (i = 0; i < 3; i++) {
         CHECK(!Open(0, &sPic));
+        GkApp_Say(GkScreen_Why());
+        CHECK(sSaid && sSaid[0]);
         if (i == 2) CHECK(SDL_GetNumAllocations() == was);
         was = SDL_GetNumAllocations();
     }

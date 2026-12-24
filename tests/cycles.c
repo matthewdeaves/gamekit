@@ -1,10 +1,7 @@
 /* cycles.c -- What the busy routines cost a Mac SE, in cycles of its 8 MHz
  * 68000 without the wait for video. A build compares it with cycles.txt, so
  * that a change of either is seen in the commit that makes it.
- *
- * Against the best copy in a game all are quicker or as quick but one: a fill
- * one row high takes 130 more than Deep Ping's, for the four bytes at a time
- * that halve every other fill. */
+ */
 #include "ask.h"
 #include "gk_bits1.h"
 #include "gk_dirty.h"
@@ -101,7 +98,7 @@ static void Rest(void)
     COST("put 8", GkWire_Put8(&w, 1));
     COST("put 16", GkWire_Put16(&w, 1));
     COST("put 32", GkWire_Put32(&w, 1));
-    GkWire_Open(&w, bytes, sizeof(bytes));
+    GkWire_Read(&w, bytes, sizeof(bytes));
     COST("get 32", (void)GkWire_Get32(&w));
     COST("tidy a name", (void)GkName_Tidy(name, sizeof(name), "Anna", 4, GK_ASCII));
 }

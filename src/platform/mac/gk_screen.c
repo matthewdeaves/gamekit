@@ -32,6 +32,7 @@ static BitMap sBits;
 static unsigned char *sGlass;
 static RgnHandle sWhole;        /* what is seen of the window with none before it */
 
+static const char *sWhy;
 static CTabHandle sColours;
 static PaletteHandle sPalette;
 
@@ -174,7 +175,9 @@ static int Open_All(const GkScreenAsk *ask, GkPic *out)
 
     Choose(&all, ask->colours != NULL);
     rgb = sPic.deep ? ask->colours : NULL;
-    if (all.bottom - all.top < sPic.h) return 0;        /* a taller menu bar than ours */
+    sWhy = "The game needs a screen of 512 x 340.";
+    if (all.bottom - all.top < sPic.h) return 0;
+    sWhy = "There is not enough memory.";
     Place(&all);
     if (!sColourQD) Find_Glass(&all);
     if (sGlass != NULL && ask->direct) {
@@ -197,6 +200,8 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
     GkScreen_Close();                   /* the menu bar, and what there was */
     return 0;
 }
+
+const char *GkScreen_Why(void) { return sWhy; }
 
 void GkScreen_Close(void)
 {

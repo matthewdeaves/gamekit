@@ -91,7 +91,7 @@ static int Open(short samples)
         return 0;
     }
     sSamples = samples;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {           /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         memset(&sHead[i], 0, sizeof(sHead[i]));
         sHead[i].samplePtr = (Ptr)sAt[i];
         sHead[i].length = (unsigned long)(TICKS * samples);

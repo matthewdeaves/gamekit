@@ -11,9 +11,11 @@ typedef struct {
     unsigned char *p;
     long at, size;
     int bad;                    /* went past the end */
+    int reads;                  /* only: a Put is as past the end */
 } GkWire;
 
 void GkWire_Open(GkWire *w, void *bytes, long size);
+void GkWire_Read(GkWire *w, const void *bytes, long size);
 
 void GkWire_Put8(GkWire *w, unsigned v);
 void GkWire_Put16(GkWire *w, unsigned v);

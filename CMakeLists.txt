@@ -70,7 +70,18 @@ if(GK_PLATFORM STREQUAL "sdl")
     set_target_properties(gk_help PROPERTIES EXCLUDE_FROM_ALL ON)
 endif()
 
-include(cmake/music.cmake)      # gk_music(), for a game too
+include(cmake/sounds.cmake)     # gk_sounds() and gk_music(), for a game too
+include(cmake/music.cmake)
+
+if(NOT GK_OWN)
+    # which GameKit this is: a folder being worked in is not one state of it
+    execute_process(COMMAND git -C ${CMAKE_CURRENT_SOURCE_DIR} describe --always --dirty
+        OUTPUT_VARIABLE at ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
+    message(STATUS "GameKit ${at} in ${CMAKE_CURRENT_SOURCE_DIR}")
+    if(at MATCHES "-dirty$")
+        message(WARNING "This GameKit has changes that are in no commit.")
+    endif()
+endif()
 
 if(GK_OWN)
     enable_testing()

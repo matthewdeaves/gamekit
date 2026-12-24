@@ -24,6 +24,7 @@
 #define FROM_LIBRARY
 #endif
 #include "gk_full.h"
+#include "gk_leave.h"
 #include "gk_screen.h"
 
 #define WANT_DEPTH  8
@@ -273,6 +274,7 @@ int GkFull_Enter(void)
     RgnHandle old, strip;
     int size = SetResolution();
 
+    GkLeave_Do(GkFull_Leave);
     old = NewRgn();
     strip = NewRgn();
     if (old == NULL || strip == NULL) {                 /* the bar just stays */
@@ -292,6 +294,7 @@ int GkFull_Enter(void)
 
 void GkFull_Leave(void)
 {
+    GkLeave_Forget(GkFull_Leave);
     GkFull_MenuBar(TRUE);
     if (sStrip != NULL) {
         DisposeRgn(sOldGrey);
