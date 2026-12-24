@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The plain part, the Mac's files over a pretended Toolbox, SDL2 with no screen
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        sanitize: ['OFF', 'ON']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install deps (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake libsdl2-dev pkg-config
+
+      - name: Install deps (macOS)
+        if: runner.os == 'macOS'
+        run: brew install sdl2 pkgconf
+
+      - name: Build
+        run: cmake -B build -DSANITIZE=${{ matrix.sanitize }} && cmake --build build -j4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  static-analysis:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install the checkers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck clang-tidy shellcheck libsdl2-dev pkg-config
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q lizard==1.24.3
+          echo /tmp/venv/bin >> "$GITHUB_PATH"
+          curl -sSfLo /tmp/jscpd.tgz https://registry.npmjs.org/jscpd-linux-x64-musl/-/jscpd-linux-x64-musl-5.4.4.tgz
+          echo "ef07b354791ca5c47ec466c46a30d83a8ae0e78ea39d53e4db561bc1c987b07a  /tmp/jscpd.tgz" | sha256sum -c
+          tar xzf /tmp/jscpd.tgz -C /tmp && echo /tmp/package/bin >> "$GITHUB_PATH"
+
+      - name: Sizes, dead code, findings and copies
+        run: cmake -B build && cmake --build build --target health
+
+  # The 68000 tests run in a simulator, and their cycles are compared
+  classic:
+    strategy:
+      matrix:
+        include:
+          - mac: 68k
+            toolchain: m68k-apple-macos/cmake/retro68.toolchain.cmake
+          - mac: ppc
+            toolchain: powerpc-apple-macos/cmake/retroppc.toolchain.cmake
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/matthewdeaves/retro68@sha256:cb5e53206f742cc49f4c7e6d5e12ef31928c309321479e7b6c5e5e0524e6ad3b
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Build for ${{ matrix.mac }}
+        run: |
+          cmake -B build -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/${{ matrix.toolchain }}
+          cmake --build build -j4
+
+      - name: Test on the simulated 68000
+        if: matrix.mac == '68k'
+        run: ctest --test-dir build --output-on-failure
