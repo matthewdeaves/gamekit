@@ -25,7 +25,7 @@ void GkName_Number(char *out, int size, const char *name, int place)
     for (; len < room && name[len]; len++) out[len] = name[len];
     if (place > 1) {
         out[len++] = ' ';
-        out[len++] = (char)('0' + (place < 9 ? place : 9));
+        out[len++] = (char)('0' + (place < 9 ? place : 9));     /* mull-ignore: cxx_lt_to_le, 9 is 9 */
     }
     out[len] = 0;
 }

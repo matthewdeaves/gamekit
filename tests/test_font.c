@@ -7,9 +7,10 @@
 
 #define ROW  8
 #define HIGH 20
-#define WIDE 60                 /* pixels: the last bytes of a row are not in it */
+#define WIDE 60                 /* pixels: the last of a row are not in it ... */
+#define ALL  64                 /* ... or are */
 
-static unsigned char sGot[HIGH * WIDE], sWant[HIGH * WIDE];
+static unsigned char *sGot, sWant[HIGH * WIDE];
 
 static void Plain_Letter(const GkPic *p, int x, int y, int c, int ink,
                          int paper, int size)
@@ -29,13 +30,13 @@ static void One(const char *text, int deep, int x, int y, int ink, int paper,
                 int size)
 {
     GkPic got, want;
-    int i;
+    int bytes = HIGH * (deep ? WIDE : ROW), wide = !deep && y % 3 == 0 ? ALL : WIDE, i;
 
-    for (i = 0; i < (int)sizeof(sGot); i++)
-        sGot[i] = sWant[i] = (unsigned char)Roll(256);
-    got.bits = sGot;
+    for (i = 0; i < bytes; i++)
+        sGot[(int)sizeof(sWant) - bytes + i] = sWant[i] = (unsigned char)Roll(256);
+    got.bits = sGot + sizeof(sWant) - bytes;        /* up to the edge */
     got.rowBytes = (short)(deep ? WIDE : ROW);
-    got.w = WIDE;
+    got.w = (short)wide;
     got.h = HIGH;
     got.deep = (short)deep;
     want = got;
@@ -43,12 +44,12 @@ static void One(const char *text, int deep, int x, int y, int ink, int paper,
     for (i = 0; text[i]; i++) {
         int at = x + 8 * size * i;
 
-        if (at >= 0 && at + 8 * size <= WIDE && y >= 0 && y + 8 * size <= HIGH)
+        if (at >= 0 && at + 8 * size <= wide && y >= 0 && y + 8 * size <= HIGH)
             Plain_Letter(&want, at, y, (unsigned char)text[i], ink, paper, size);
     }
     GkFont_Text(&got, (short)x, (short)y, text, (short)ink, (short)paper,
                 (short)size);
-    CHECK(!memcmp(sGot, sWant, sizeof(sGot)));
+    CHECK(!memcmp(got.bits, sWant, (size_t)bytes));
 }
 
 static void Everywhere(void)
@@ -60,7 +61,7 @@ static void Everywhere(void)
     int x, y, way, size, deep;
 
     for (deep = 0; deep < 2; deep++)
-        for (x = -17; x <= WIDE; x++)
+        for (x = -17; x <= ALL; x++)
             for (y = -1; y <= HIGH - 7; y += FEWER > 1 ? 7 : 1)
                 for (way = 0; way < 4; way++)
                     for (size = 1; size <= 2; size++)
@@ -84,6 +85,7 @@ static void Way_Up(void)
 
 TESTS(Font)
 {
+    sGot = Up_To_The_Edge(sizeof(sWant));
     Everywhere();
     Way_Up();
     One("\x01\x1F \x7F\x80\xFF", 0, 0, 0, GK_BLACK, GK_WHITE, 1);

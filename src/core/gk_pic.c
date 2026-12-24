@@ -34,6 +34,7 @@ static void Fill1(unsigned char *p, short row, short x, short w, short h, int in
         return;
     }
     Column(p++, row, h, left, ink);
+    /* mull-ignore-next: cxx_and_to_or, a PC takes odd addresses, a 68000 stops */
     if (n > 0 && !(x & 8)) {            /* to an even address */
         Column(p++, row, h, 0xFF, ink);
         n--;
@@ -48,11 +49,12 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
 {
     unsigned char *p;
 
+    /* mull-ignore-next: cxx_lt_to_le, 0 less, and equal is equal; so below */
     if (x < 0) { w = (short)(w + x); x = 0; }
-    if (y < 0) { h = (short)(h + y); y = 0; }
-    if (x + w > to->w) w = (short)(to->w - x);
-    if (y + h > to->h) h = (short)(to->h - y);
-    if (w <= 0 || h <= 0) return;
+    if (y < 0) { h = (short)(h + y); y = 0; }   /* mull-ignore: cxx_lt_to_le */
+    if (x + w > to->w) w = (short)(to->w - x);  /* mull-ignore: cxx_gt_to_ge */
+    if (y + h > to->h) h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge */
+    if (w <= 0 || h <= 0) return;       /* mull-ignore: cxx_le_to_lt, of 0 rows nothing is drawn */
     p = to->bits + (long)to->rowBytes * y;
     if (!to->deep) {
         Fill1(p, to->rowBytes, x, w, h, colour == GK_WHITE ? 0 : 0xFF);

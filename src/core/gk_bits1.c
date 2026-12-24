@@ -201,7 +201,9 @@ static void OverEdge(const Rows *r, short from, short end)
         s = GET32(bits) & m;
         for (i = from; i < end; i++) {
             short down = (short)(16 + r->shift - 16 * i);
+            /* mull-ignore-next: cxx_lt_to_le, by 0 to the left or the right */
             unsigned int over = down < 0 ? m << -down : m >> down;
+            /* mull-ignore-next: cxx_lt_to_le */
             unsigned int ink = down < 0 ? s << -down : s >> down;
 
             over &= 0xFFFF;
@@ -219,14 +221,15 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
     r.bits = cell->bits;
     r.mask = cell->mask;
     r.step = cell->step;
-    if (y < 0) {
+    if (y < 0) {                            /* mull-ignore: cxx_lt_to_le, by 0 rows */
         r.bits -= (long)y * r.step;
         if (r.mask) r.mask -= (long)y * r.step;
         r.h = (short)(r.h + y);
         y = 0;
     }
-    if (y + r.h > to->h) r.h = (short)(to->h - y);
-    if (x + w > to->w) w = (short)(to->w - x);
+    if (y + r.h > to->h) r.h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    if (x + w > to->w) w = (short)(to->w - x);      /* mull-ignore: cxx_gt_to_ge */
+    /* mull-ignore-next: cxx_le_to_lt, the loops for a PC do nothing 0 times; the 68000 test sees it */
     if (r.h <= 0 || w <= 0 || x + w <= 0) return;
     r.toRow = to->rowBytes;
     r.wide = 0xFFFFFFFFU << (32 - w);
@@ -235,10 +238,14 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
     room = (short)(r.toRow - at);           /* from there to the row's end */
     r.to = to->bits + (long)y * r.toRow + at;
 
+    /* OverEdge does all of them, slowly; the others only where they have room */
+    /* mull-ignore-next: cxx_ge_to_gt,cxx_le_to_lt, the slower way */
     if (at >= 0 && room >= 4 && r.shift + w <= 32) Within(&r);
-    else if (at >= 0 && room >= 6 && r.shift > 0) Spilling(&r);
+    /* mull-ignore-next: cxx_ge_to_gt, the slower way */
+    else if (at >= 0 && room >= 6) Spilling(&r);
+    /* mull-ignore-next: cxx_lt_to_le, half of 0 is 0 */
     else OverEdge(&r, (short)(at < 0 ? -at >> 1 : 0),
-                  (short)(room < 6 ? room >> 1 : 3));
+                  (short)(room < 6 ? room >> 1 : 3));   /* mull-ignore: cxx_lt_to_le, half of 6 is 3 */
 }
 
 /* ---- Copies ---- */
@@ -338,7 +345,7 @@ void GkBits1_Copy(unsigned char *to, short toRow, const unsigned char *from,
 {
     short n = (short)(end - first), longs;
 
-    if (n <= 0 || rows <= 0) return;
+    if (n <= 0 || rows <= 0) return;        /* mull-ignore: cxx_le_to_lt, of 0 bytes nothing is copied */
     to += first;
     from += first;
 #ifdef FOR_68000
@@ -347,12 +354,12 @@ void GkBits1_Copy(unsigned char *to, short toRow, const unsigned char *from,
         return;
     }
 #endif
-    if (first & 1) {
+    if (first & 1) {                        /* mull-ignore: cxx_and_to_or, slower on a PC; a 68000 stops */
         DOWN("b", 1, PUT8, GET8);
         n--;
     }
     longs = (short)(n >> 2);
-    if (longs > NARROW) {
+    if (longs > NARROW) {                   /* mull-ignore: cxx_gt_to_ge,cxx_gt_to_le, only the speed */
         Longs(to, toRow, from, fromRow, longs, rows);
         to += 4L * longs;
         from += 4L * longs;

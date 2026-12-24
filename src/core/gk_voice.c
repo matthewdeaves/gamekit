@@ -7,9 +7,10 @@ short GkVoice_Take(GkVoice *v, short n, short rank, unsigned long now,
     short i, best = 0;
 
     for (i = 0; i < n; i++) {
-        if (v[i].rank >= 0 && (long)(v[i].end - now) <= 0) v[i].rank = -1;
+        /* mull-ignore-next: cxx_assign_const, below all ranks */
+        if ((long)(v[i].end - now) <= 0) v[i].rank = -1;
         if (v[i].rank < v[best].rank
-            || (v[i].rank == v[best].rank && v[i].rank >= 0
+            || (v[i].rank == v[best].rank
                 && (long)(v[i].end - v[best].end) < 0)) best = i;
     }
     if (n <= 0 || v[best].rank > rank) return -1;
