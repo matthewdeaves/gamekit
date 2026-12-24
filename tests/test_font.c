@@ -1,0 +1,91 @@
+/* test_font.c -- Text against letters painted a pixel at a time from the font's
+ * table, at every place, in both depths and sizes. */
+#include <string.h>
+#include "check.h"
+#include "gk_font.h"
+#include "plain.h"
+
+#define ROW  8
+#define HIGH 20
+#define WIDE 60                 /* pixels: the last bytes of a row are not in it */
+
+static unsigned char sGot[HIGH * WIDE], sWant[HIGH * WIDE];
+
+static void Plain_Letter(const GkPic *p, int x, int y, int c, int ink,
+                         int paper, int size)
+{
+    int i, j;
+
+    if (c < 32 || c > 127) c = '?';
+    for (j = 0; j < 8 * size; j++)
+        for (i = 0; i < 8 * size; i++) {
+            int on = kGkFont[c - 32][j / size] >> (7 - i / size) & 1;
+
+            if (on || paper != GK_NO_PAPER) Dot(p, x + i, y + j, on ? ink : paper);
+        }
+}
+
+static void One(const char *text, int deep, int x, int y, int ink, int paper,
+                int size)
+{
+    GkPic got, want;
+    int i;
+
+    for (i = 0; i < (int)sizeof(sGot); i++)
+        sGot[i] = sWant[i] = (unsigned char)Roll(256);
+    got.bits = sGot;
+    got.rowBytes = (short)(deep ? WIDE : ROW);
+    got.w = WIDE;
+    got.h = HIGH;
+    got.deep = (short)deep;
+    want = got;
+    want.bits = sWant;
+    for (i = 0; text[i]; i++) {
+        int at = x + 8 * size * i;
+
+        if (at >= 0 && at + 8 * size <= WIDE && y >= 0 && y + 8 * size <= HIGH)
+            Plain_Letter(&want, at, y, (unsigned char)text[i], ink, paper, size);
+    }
+    GkFont_Text(&got, (short)x, (short)y, text, (short)ink, (short)paper,
+                (short)size);
+    CHECK(!memcmp(sGot, sWant, sizeof(sGot)));
+}
+
+static void Everywhere(void)
+{
+    static const short kPaper[4][2] = {
+        { GK_BLACK, GK_WHITE }, { GK_WHITE, GK_BLACK },
+        { GK_BLACK, GK_NO_PAPER }, { GK_WHITE, GK_NO_PAPER }
+    };
+    int x, y, way, size, deep;
+
+    for (deep = 0; deep < 2; deep++)
+        for (x = -17; x <= WIDE; x++)
+            for (y = -1; y <= HIGH - 7; y += FEWER > 1 ? 7 : 1)
+                for (way = 0; way < 4; way++)
+                    for (size = 1; size <= 2; size++)
+                        One("W@g~", deep, x, y, kPaper[way][0], kPaper[way][1],
+                            size);
+}
+
+/* the letter F, by eye: upright, not in a mirror */
+static void Way_Up(void)
+{
+    static const unsigned char kF[8] = {
+        0xFE, 0x46, 0x16, 0x1E, 0x16, 0x06, 0x0F, 0x00
+    };
+    int i, left = 0;
+
+    for (i = 0; i < 7; i++) left += kGkFont['F' - 32][i] & 0xC0 ? 1 : 0;
+    CHECK(left == 7);
+    CHECK(kGkFont['F' - 32][0] == 0xFE);
+    CHECK(kGkFont['F' - 32][5] != kF[5]);       /* 0x06 is the mirror's */
+}
+
+TESTS(Font)
+{
+    Everywhere();
+    Way_Up();
+    One("\x01\x1F \x7F\x80\xFF", 0, 0, 0, GK_BLACK, GK_WHITE, 1);
+    One("\x01\x1F \x7F\x80\xFF", 1, 3, 9, 200, 77, 1);
+}
