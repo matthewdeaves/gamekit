@@ -253,7 +253,7 @@ static void Takes(void)
     sOwn[9] = 2;                        /* both sections are the only take */
     (void)Tune_Start(&t, &sBank, sOwn, sizeof(kTune));
     Tune_Take(&t, 1);
-    CHECK(Next(&t) == 115);
+    CHECK(Next(&t) == 115 && t.section == 0);
 }
 
 /* Shape, sway and phase of a voice with the second instrument */
@@ -337,15 +337,14 @@ static void Swings(void)
 /* An even number of steps leaves the turn as it was. */
 static void Swings_On(void)
 {
-    static const unsigned char kEvents[8] = { KEY | LOUD, 1, 0, 2, KEY | LOUD, 1, 0, 4 };
+    static const unsigned char kEvents[8] = { 0, 2, KEY | LOUD, 1, 0, 1, 0, 4 };
     Tune t;
     int i;
 
     CHECK(Start_Own(&t, kEvents, 8));
-    for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
     for (i = 0; i < 6; i++) CHECK(Next(&t) == 0);
-    for (i = 0; i < 2; i++) CHECK(Next(&t) == 64);
-    for (i = 0; i < 12; i++) CHECK(Next(&t) == 0);
+    for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
+    for (i = 0; i < 14; i++) CHECK(Next(&t) == 0);
 }
 
 /* Higher than its instrument has a wave for: the highest there is */
