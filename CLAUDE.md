@@ -1,0 +1,52 @@
+# GameKit: working notes
+
+[README.md](README.md) says what it is, [MIGRATION.md](MIGRATION.md) how the
+games come to it.
+
+## Constitution
+
+1. **Two games or it does not ship.** Every function has two callers among our
+   games, or one in a game and one in here. With one left it goes back to it.
+2. **From a game, not from a plan.** Code comes from a game where it ran, and
+   the top of the file says which file and commit.
+3. **The game is in charge.** No callbacks, no loop, no game state. A game can
+   leave out any part and keep the rest.
+4. **The SE decides.** No change may cost a game time on a Mac SE. A call is for
+   a cell or more. The cycles are part of the commit.
+5. **No memory in play.** What must be allocated is allocated in an `Open` and
+   does not move until `Close`.
+6. **What it takes from the Mac it gives back**: menu bar, Control Strip,
+   monitor, pointer, sound driver.
+7. **The plain part knows no system.** `src/core` is C and `string.h`. GameKit
+   depends on neither PeerTalk nor clog: results are return values.
+8. **One C source for every machine.** What differs is behind the headers of
+   `src/platform`, once for the Mac and once for SDL2, with the same meaning.
+9. **One header a part, one screen each.**
+10. **Under 3,000 lines** in `src` without the SDL2 side (now 2,640, and 600
+    for SDL2). Past that, something here is a game.
+
+Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
+numbers.
+
+## Code
+
+- C89, 4 spaces, block comments. `short` and `long` for what is stored; `int`
+  has 32 bits on every machine here, `long` 64 on a PC.
+- The layers are CMake libraries: a file that reaches further does not compile.
+- In what runs for each cell: no divide, no float, no Toolbox trap.
+- On a 68k Mac never call a Toolbox routine that returns a struct: see
+  `gk_sound.c`.
+- Complexity 15, 80 lines, 7 parameters, no dead code, no copies: target
+  `health`. Standard tools only; shell as short glue; no Python.
+- A routine that got slower shows in `tests/cycles.txt`. The PC never runs the
+  68000's assembler: `tools/check.sh 68k` does.
+- What a real or emulated Mac taught is said where the code is: read the
+  comments of `gk_screen.c` and `gk_input.c` before changing them, and run the
+  demo on both kinds of Mac after.
+
+## Rules
+
+- Run `tools/check.sh` and `health` before a commit. Commit files by name.
+- A change of a header is a change in four games: say in the commit what they
+  must do.
+- No machine names, addresses, ROMs or system files here.

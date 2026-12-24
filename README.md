@@ -1,0 +1,110 @@
+# GameKit
+
+What our classic Mac games have in common: the screen, keys and mouse, sounds,
+files, the clock, 1-bit cells and letters, and the bytes of a message. In C89,
+from a Mac SE (68000, 8 MHz, 1 bit a pixel, 4 MB) to Mac OS 9. The same game
+runs on Linux and modern Macs, where the same calls go to SDL2.
+
+It is not an engine. The game has its own loop and calls GameKit; GameKit never
+calls the game. Everything in it came out of a game, and every function has two
+games that want it.
+
+## A game's loop
+
+```c
+#include "gk_app.h"
+#include "gk_font.h"
+#include "gk_input.h"
+#include "gk_screen.h"
+
+int main(int argc, char **argv)
+{
+    static const unsigned char colours[256][3] = { { 255, 255, 255 } };
+    GkScreenAsk ask = { "Ball", 0, 0 };
+    GkPic pic;
+    GkEvent e;
+    short x = 0, step = 2, quit = 0;
+
+    (void)argc; (void)argv;
+    ask.colours = colours;                      /* white, and 255 times black */
+    if (!GkApp_Start(32768L, 0)) return 1;      /* the stack; no menus */
+    if (!GkScreen_Open(&ask, &pic)) return 1;
+    GkPic_Fill(&pic, 0, 0, pic.w, pic.h, GK_WHITE);
+    GkFont_Text(&pic, 16, 16, "Esc ends it", GK_BLACK, GK_WHITE, 1);
+    GkScreen_Touched(0, 0, pic.w, pic.h);
+    while (!quit) {
+        while (GkInput_Next(&e, GK_BUSY))
+            if (e.what == GK_QUIT || (e.what == GK_KEY && e.key == GK_ESC)) quit = 1;
+        if (GkScreen_Covered()) continue;       /* something else is in front */
+        GkPic_Fill(&pic, x, 100, 16, 16, GK_WHITE);
+        GkScreen_Touched(x, 100, 16, 16);
+        if (x + step < 0 || x + step > pic.w - 16) step = (short)-step;
+        x = (short)(x + step);
+        GkPic_Fill(&pic, x, 100, 16, 16, GK_BLACK);
+        GkScreen_Touched(x, 100, 16, 16);
+        GkScreen_Show();
+    }
+    GkScreen_Close();                           /* the Mac is as it was */
+    GkApp_End();
+    return 0;
+}
+```
+
+This program is compiled with the tests. `demo/demo.c` shows the rest: menus,
+sounds, a kept file, drawing without a buffer, and what each call costs.
+
+## What there is
+
+Each header is one screen long and is the manual of its part.
+
+| Plain C, `src/core` | |
+|---|---|
+| `gk_pic` | a picture in memory, 1 or 8 bits a pixel; fill, frame |
+| `gk_bits1` | cells with a mask, and copies, in 1 bit |
+| `gk_font` | text in one 8 x 8 font |
+| `gk_dirty` | what changed, as a few rectangles |
+| `gk_voice` | which voice plays the next sound |
+| `gk_wire` | numbers and names to and from a message, with a limit |
+| `gk_name` | players' names, made fit and told apart |
+
+| Platform, `src/platform` | |
+|---|---|
+| `gk_app` | start and end, menus, how fast the machine is, whose it is |
+| `gk_screen` | the picture on the screen; the monitor and menu bar given back |
+| `gk_input` | what the player and the system did; which keys are down |
+| `gk_sound` | short sounds, the more important one wins |
+| `gk_data`, `gk_file` | what ships with the game; what it keeps |
+| `gk_time` | ticks, milliseconds, microseconds |
+| `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac` | a Mac only: the stack, the menu bar, the window for dialogs |
+
+What the calls cost on a 68000 is in `tests/cycles.txt` (processor cycles, a
+Mac SE has some 7.8 million a second) and `demo/bench-se.txt` (an emulated SE).
+
+## Taking it into a game
+
+```cmake
+add_subdirectory(${GAMEKIT_DIR} ${CMAKE_BINARY_DIR}/gamekit)
+target_link_libraries(MyGame gk_platform)       # or gk_core alone
+```
+
+For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
+looked for, and there is only `gk_core`. A game never edits its copy: a fix is
+made here. [MIGRATION.md](MIGRATION.md) says what each of our games deletes and
+calls instead. No game is on GameKit yet.
+
+## Building and testing
+
+Everything runs in containers; `tools/box.sh` names the images.
+
+```sh
+tools/check.sh                  # all that must pass before a commit:
+tools/check.sh pc sanitize      #   the tests on Linux, without and with sanitizers
+tools/check.sh 68k              #   the plain part on a simulated 68000; the cycles
+tools/check.sh ppc              #   that it builds for a PowerPC
+tools/box.sh pc cmake --build out/pc --target health    # sizes, dead code, copies
+```
+
+`health` needs jscpd, which the image lacks: `JSCPD=FILE tools/box.sh ...`.
+
+The demo is then `out/68k/GameKitDemo.bin`, `out/ppc/GameKitDemo.bin` and
+`out/pc/GameKitDemo`. On Linux `GAMEKIT_SCREEN=se` gives the Mac SE's picture.
