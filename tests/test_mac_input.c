@@ -1,0 +1,264 @@
+/* test_mac_input.c -- What the Mac's events become, and how seldom the system
+ * is asked for them in play. */
+#include <string.h>
+#include "check.h"
+#include "gk_input.h"
+#include "gk_mac.h"
+#include "gk_screen.h"
+#include "gk_time.h"
+#include "toolbox.h"
+
+struct Window { int unused; };
+struct Menu { short id; };
+
+#define APPLE 128
+#define LEFT 10                 /* of the picture on the screen */
+#define TOP 30
+
+static struct Window sOurs, sTheirs;
+static WindowPtr sFront = &sOurs, sHit;
+static EventRecord sQueue[20];
+static short sWaiting, sTaken;  /* in sQueue */
+static int sAsked, sUpdates, sOpened, sDeskClicks, sCovered, sDirect, sAway;
+static UInt32 sSlept;
+static unsigned long sNow = 1000;
+static Point sMouse;
+static Boolean sButton;
+static short sPart;
+static long sChoice;
+
+/* ---- The rest of the platform ---- */
+
+unsigned long GkTime_Ticks(void) { return sNow; }
+WindowPtr GkMac_Window(void) { return &sOurs; }
+short GkMac_Apple(void) { return APPLE; }
+void GkMac_Exposed(void) { sUpdates++; }
+void GkMac_Suspend(int away) { sAway = away; }
+void GkMac_ToPicture(Point *p) { p->h -= LEFT; p->v -= TOP; }
+int GkScreen_Direct(void) { return sDirect; }
+int GkScreen_Covered(void) { return sCovered; }
+void GkScreen_Pointer(int show) { CHECK(show); }
+
+/* ---- The Toolbox ---- */
+
+QHdr *GetEvQHdr(void)
+{
+    static EvQEl list[20];
+    static QHdr head;
+    short i, n = 0;
+
+    for (i = sTaken; i < sWaiting; i++, n++) {
+        list[n].evtQWhat = sQueue[i].what;
+        list[n].qLink = i + 1 < sWaiting ? &list[n + 1] : NULL;
+    }
+    head.qHead = n ? list : NULL;
+    return &head;
+}
+
+Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region)
+{
+    CHECK(region == NULL);
+    sAsked++;
+    sSlept += sleep;
+    while (sTaken < sWaiting) {
+        *e = sQueue[sTaken++];
+        if (mask >> e->what & 1) return true;
+    }
+    return false;
+}
+
+void GetKeys(KeyMap map) { memset(map, 0, 16); ((char *)map)[15] = 0x08; }
+void GetMouse(Point *p) { *p = sMouse; }
+void LocalToGlobal(Point *p) { (void)p; }
+Boolean Button(void) { return sButton; }
+void SetPort(WindowPtr w) { CHECK(w == &sOurs); }
+short FindWindow(Point p, WindowPtr *w) { (void)p; *w = sHit; return sPart; }
+WindowPtr FrontWindow(void) { return sFront; }
+void SelectWindow(WindowPtr w) { sFront = w; }
+void SystemClick(const EventRecord *e, WindowPtr w) { (void)e; (void)w; sDeskClicks++; }
+void BeginUpdate(WindowPtr w) { (void)w; }
+void EndUpdate(WindowPtr w) { (void)w; }
+long MenuSelect(Point p) { (void)p; return sChoice; }
+long MenuKey(char c) { return c == 'q' ? (129L << 16 | 5) : 0; }
+void HiliteMenu(short id) { CHECK(id == 0); }
+MenuHandle GetMenuHandle(short id) { static struct Menu m; m.id = id; return &m; }
+void GetMenuItemText(MenuHandle m, short item, Str255 name)
+{
+    CHECK(m->id == APPLE);
+    name[0] = 1;
+    name[1] = (unsigned char)item;
+}
+short OpenDeskAcc(ConstStr255Param name) { sOpened = name[1]; return 0; }
+
+/* ---- */
+
+static void Post(short what, unsigned long message, unsigned short modifiers)
+{
+    EventRecord *e = &sQueue[sWaiting++];
+
+    e->what = what;
+    e->message = message;
+    e->modifiers = modifiers;
+    e->when = 777;
+    e->where.h = 110;
+    e->where.v = 80;
+}
+
+/* One event for the game, and then none: into *e. */
+static int One(GkEvent *e, int flags)
+{
+    GkEvent more;
+    int got = GkInput_Next(e, flags);
+
+    if (got && GkInput_Next(&more, flags)) got = 0;
+    sWaiting = sTaken = 0;
+    return got;
+}
+
+static int Key(GkEvent *e, int key, int code, unsigned short modifiers)
+{
+    Post(keyDown, (unsigned long)(code << 8 | key), modifiers);
+    return One(e, 0) && e->what == GK_KEY && e->code == code;
+}
+
+static void Keys(void)
+{
+    GkEvent e;
+
+    CHECK(Key(&e, 'a', 0, 0) && e.key == 'a' && e.held == 0 && e.when == 777 && !e.again);
+    CHECK(Key(&e, 'A', 0, shiftKey) && e.held == GK_SHIFT);
+    CHECK(Key(&e, 0x1C, 0x7B, 0) && e.key == GK_LEFT && e.code == GK_CODE_LEFT);
+    CHECK(Key(&e, '`', 50, 0) && e.key == GK_ESC);
+}
+
+/* Option changes what a digit types, not which it is. */
+static void Digits_And_Held(void)
+{
+    GkEvent e;
+
+    CHECK(Key(&e, 0xC1, 18, optionKey) && e.key == '1' && e.held == GK_OPTION);
+    CHECK(Key(&e, 0x1F, 25, controlKey) && e.key == '9' && e.held == GK_OPTION);
+    CHECK(Key(&e, 0xBC, 29, optionKey) && e.key == '0');
+    CHECK(Key(&e, 0xC1, 18, 0) && e.key == 0xC1);
+    Post(autoKey, 'x', 0);
+    CHECK(One(&e, 0) && e.again && e.key == 'x');
+    Post(autoKey, 'x', 0);
+    CHECK(!One(&e, GK_BUSY));
+}
+
+static void Menus(void)
+{
+    GkEvent e;
+
+    Post(keyDown, 'q', cmdKey);
+    CHECK(One(&e, 0) && e.what == GK_MENU && e.menu == 129 && e.item == 5);
+    Post(autoKey, 'q', cmdKey);
+    CHECK(!One(&e, 0));
+    Post(keyDown, 'z', cmdKey);
+    CHECK(!One(&e, 0));
+    sPart = inMenuBar;
+    sChoice = (long)APPLE << 16 | 1;
+    Post(mouseDown, 0, 0);
+    CHECK(One(&e, 0) && e.what == GK_MENU && e.menu == APPLE && e.item == 1);
+    sChoice = (long)APPLE << 16 | 4;
+    Post(mouseDown, 0, 0);
+    CHECK(!One(&e, 0) && sOpened == 4);
+    sChoice = 129L << 16 | 4;
+    Post(mouseDown, 0, 0);
+    CHECK(One(&e, 0) && e.menu == 129 && e.item == 4);
+}
+
+static void Mouse(void)
+{
+    GkEvent e;
+
+    sPart = inContent;
+    sHit = &sOurs;
+    sMouse.h = 110;
+    sMouse.v = 80;
+    CHECK(GkInput_Next(&e, GK_MOUSE) && e.what == GK_MOVE && e.x == 100 && e.y == 50);
+    CHECK(!GkInput_Next(&e, GK_MOUSE));
+    sButton = true;
+    Post(mouseDown, 0, shiftKey);
+    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_PRESS && e.x == 100 && e.y == 50
+          && e.held == GK_SHIFT);
+    sMouse.h = 111;
+    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_MOVE && e.x == 101);
+    sButton = false;
+    sCovered = 1;
+    CHECK(!One(&e, GK_BUSY | GK_MOUSE));
+    sCovered = 0;
+    CHECK(!One(&e, GK_BUSY));
+    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_RELEASE && e.x == 101);
+    CHECK(!One(&e, GK_BUSY | GK_MOUSE));
+
+    sFront = &sTheirs;                  /* the first click only brings us back */
+    Post(mouseDown, 0, 0);
+    CHECK(!One(&e, 0) && sFront == &sOurs);
+    sPart = inSysWindow;
+    Post(mouseDown, 0, 0);
+    CHECK(!One(&e, 0) && sDeskClicks == 1);
+    sPart = inDesk;
+    Post(mouseDown, 0, 0);
+    CHECK(!One(&e, 0));
+}
+
+static void Windows_And_Programs(void)
+{
+    GkEvent e;
+
+    Post(updateEvt, (unsigned long)&sOurs, 0);
+    CHECK(!One(&e, 0) && sUpdates == 1);
+    sDirect = 1;
+    Post(updateEvt, (unsigned long)&sOurs, 0);
+    CHECK(One(&e, 0) && e.what == GK_REDRAW && sUpdates == 2);
+    Post(updateEvt, (unsigned long)&sTheirs, 0);
+    CHECK(!One(&e, 0) && sUpdates == 2);
+    Post(osEvt, 1UL << 24, 0);
+    CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
+    Post(osEvt, 1UL << 24 | resumeFlag, 0);
+    CHECK(One(&e, 0) && e.what == GK_BACK && !sAway);
+    Post(osEvt, 0xFAUL << 24, 0);
+    CHECK(!One(&e, 0));
+}
+
+/* In play the system is asked twice a second, or when a key waits; and one
+ * pass takes no more than eight events. */
+static void Seldom(void)
+{
+    GkEvent e;
+    int i, n;
+
+    sSlept = 0;
+    CHECK(!GkInput_Next(&e, 0) && sSlept == 1);
+    sAsked = 0;
+    for (i = 0; i < 29; i++, sNow++) CHECK(!GkInput_Next(&e, GK_BUSY));
+    CHECK(sAsked == 0);
+    sNow++;
+    CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
+    Post(updateEvt, 0, 0);
+    CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
+    Post(keyDown, 'k', 0);
+    CHECK(GkInput_Next(&e, GK_BUSY) && e.key == 'k');
+    while (GkInput_Next(&e, GK_BUSY)) {}
+    sWaiting = sTaken = 0;
+    for (i = 0; i < 12; i++) Post(keyDown, 'k', 0);
+    for (n = 0; GkInput_Next(&e, GK_BUSY); n++) {}
+    CHECK(n == 8);
+    for (n = 0; GkInput_Next(&e, GK_BUSY); n++) {}
+    CHECK(n == 4 && sSlept == 1);
+}
+
+TESTS(Mac_Input)
+{
+    GkKeys keys;
+
+    Keys();
+    Digits_And_Held();
+    Menus();
+    Mouse();
+    Windows_And_Programs();
+    Seldom();
+    GkInput_Keys(keys);
+    CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT) && !GK_IS_DOWN(keys, GK_CODE_RIGHT));
+}
