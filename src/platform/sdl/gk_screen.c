@@ -97,13 +97,13 @@ static void Convert(const GkArea *a)
     r.x = a->x;
     r.y = a->y;
     r.w = a->w;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
-    r.h = a->h;         /* mull-ignore: cxx_assign_const */
+    r.h = a->h;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
     if (SDL_LockTexture(sTexture, &r, &pixels, &pitch) != 0) return;
     for (y = 0; y < a->h; y++) {                /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         const unsigned char *from = sPic.bits + (long)(a->y + y) * sPic.rowBytes;
         Uint32 *to = (Uint32 *)((char *)pixels + (long)y * pitch);
 
-        for (x = a->x; x < a->x + a->w; x++)    /* mull-ignore: cxx_lt_to_le */
+        for (x = a->x; x < a->x + a->w; x++)    /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
             *to++ = sColour[sPic.deep ? from[x] : from[x >> 3] >> (7 - (x & 7)) & 1];
     }
     SDL_UnlockTexture(sTexture);    /* mull-ignore: cxx_remove_void_call, only a graphics card minds */

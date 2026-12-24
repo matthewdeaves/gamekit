@@ -49,11 +49,11 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
 {
     unsigned char *p;
 
-    /* mull-ignore-next: cxx_lt_to_le, 0 less, and equal is equal; so below */
+    /* mull-ignore-next: cxx_lt_to_le, 0 less, and equal is equal */
     if (x < 0) { w = (short)(w + x); x = 0; }
-    if (y < 0) { h = (short)(h + y); y = 0; }   /* mull-ignore: cxx_lt_to_le */
-    if (x + w > to->w) w = (short)(to->w - x);  /* mull-ignore: cxx_gt_to_ge */
-    if (y + h > to->h) h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge */
+    if (y < 0) { h = (short)(h + y); y = 0; }   /* mull-ignore: cxx_lt_to_le, 0 less */
+    if (x + w > to->w) w = (short)(to->w - x);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    if (y + h > to->h) h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
     if (w <= 0 || h <= 0) return;       /* mull-ignore: cxx_le_to_lt, of 0 rows nothing is drawn */
     p = to->bits + (long)to->rowBytes * y;
     if (!to->deep) {

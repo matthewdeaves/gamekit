@@ -5,6 +5,7 @@
 #include "gk_screen.h"
 
 static unsigned char sColours[256][3];
+static const char *sTitle = "Test";
 
 static int Open(int direct, GkPic *pic)
 {
@@ -16,7 +17,7 @@ static int Open(int direct, GkPic *pic)
         sColours[i][1] = (unsigned char)(255 - i);
         sColours[i][2] = (unsigned char)(7 * i + 3);
     }
-    ask.title = "Test";
+    ask.title = sTitle;
     ask.colours = (const unsigned char (*)[3])sColours;
     ask.direct = direct;
     return GkScreen_Open(&ask, pic);

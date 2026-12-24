@@ -144,17 +144,17 @@ int GkInput_Next(GkEvent *out, int flags)
     static int began;           /* a pass that is not busy waits once */
     SDL_Event e;
 
-    /* mull-ignore-next: cxx_and_to_or, only when it sleeps, here and below */
+    /* mull-ignore-next: cxx_and_to_or, only when it sleeps */
     while (began || (flags & GK_BUSY) ? SDL_PollEvent(&e)
-                                      /* mull-ignore-next: cxx_replace_scalar_call_nz */
+                                      /* mull-ignore-next: cxx_replace_scalar_call_nz, only when it sleeps */
                                       : SDL_WaitEventTimeout(&e, 16)) {
-        began = 1;                      /* mull-ignore: cxx_assign_const */
+        began = 1;                      /* mull-ignore: cxx_assign_const, yes is yes */
         SDL_zerop(out);
         out->held = Held();
         out->when = GkTime_Ticks();
         if (Take(out, &e, flags)) return 1;
     }
-    began = 0;                          /* mull-ignore: cxx_assign_const */
+    began = 0;                          /* mull-ignore: cxx_assign_const, only when it sleeps */
     return 0;
 }
 

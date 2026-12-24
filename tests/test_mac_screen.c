@@ -247,9 +247,10 @@ WindowPtr NewWindow(void *room, const Rect *r, ConstStr255Param title, Boolean s
 {
     /* #lizard forgives: the Toolbox wants eight parameters */
     static struct Region vis, cont, *visAt = &vis, *contAt = &cont;
+    size_t n = strlen(sTitle);
 
     CHECK(!room && !seen && kind == 2 && behind == (WindowPtr)-1L && !box && !refCon);
-    CHECK(title[0] == 4 && !memcmp(title + 1, "Test", 4));
+    CHECK(title[0] == (n < 255 ? n : 255) && !memcmp(title + 1, sTitle, title[0]));
     CHECK(r->right <= sDevice.gdRect.right && r->bottom <= sDevice.gdRect.bottom);
     if (sFailAt > 0 && --sFailAt == 0) return NULL;
     sLive++;
@@ -656,6 +657,20 @@ static void Colours(void)
     GkScreen_Close();
 }
 
+/* A window's name has 255 letters at most. */
+static void Long_Title(void)
+{
+    static char title[301];
+    GkPic pic;
+
+    memset(title, 'x', 300);
+    sTitle = title;
+    Switch_On(&kMachine[0]);
+    CHECK(Open(0, &pic));
+    GkScreen_Close();
+    sTitle = "Test";
+}
+
 /* No room for the picture, or none that stays in its place */
 static void No_Room(void)
 {
@@ -782,6 +797,7 @@ TESTS(Mac_Screen)
     Without_Memory(&kMachine[7], 0);
     Colours();
     No_Room();
+    Long_Title();
     Other_Colours();
     Strip_Comes();
     Full();

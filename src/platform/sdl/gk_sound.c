@@ -90,7 +90,7 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
     }
     Silence();                                  /* what an earlier one left */
     sRank = rank;
-    sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);  /* mull-ignore: cxx_lt_to_le */
+    sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);  /* mull-ignore: cxx_lt_to_le, equal is equal */
     for (i = 0; i < sSamples; i++) Load(&sSample[i], (short)(first + i));
     SDL_PauseAudioDevice(sDevice, 0);
     return GK_VOICES;

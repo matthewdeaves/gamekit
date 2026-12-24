@@ -35,7 +35,7 @@ static void Join(GkArea *a, const GkArea *b)
 
 void GkDirty_Add(GkDirty *d, short x, short y, short w, short h)
 {
-    /* mull-ignore-next: cxx_lt_to_le, equal is equal; so below */
+    /* mull-ignore-next: cxx_lt_to_le, equal is equal */
     GkArea *a = d->a + d->n, *stop = a - (d->n < LOOK_BACK ? d->n : LOOK_BACK);
     GkArea b;
 
@@ -43,10 +43,10 @@ void GkDirty_Add(GkDirty *d, short x, short y, short w, short h)
     /* cut without calls, for every cell: a new one costs 60 cycles more with them */
     w = (short)((x + w + 15) & ~15);            /* now the right edge */
     h = (short)(y + h);                         /* and the bottom */
-    if (w > d->w) w = d->w;                     /* mull-ignore: cxx_gt_to_ge */
-    if (h > d->h) h = d->h;                     /* mull-ignore: cxx_gt_to_ge */
-    b.x = (short)(x < 0 ? 0 : x & ~15);         /* mull-ignore: cxx_lt_to_le */
-    b.y = (short)(y < 0 ? 0 : y);               /* mull-ignore: cxx_lt_to_le */
+    if (w > d->w) w = d->w;                     /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    if (h > d->h) h = d->h;                     /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    b.x = (short)(x < 0 ? 0 : x & ~15);         /* mull-ignore: cxx_lt_to_le, 0 is 0 */
+    b.y = (short)(y < 0 ? 0 : y);               /* mull-ignore: cxx_lt_to_le, 0 is 0 */
     b.w = (short)(w - b.x);
     b.h = (short)(h - b.y);
     if (b.w <= 0 || b.h <= 0) return;

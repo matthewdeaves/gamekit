@@ -203,7 +203,7 @@ static void OverEdge(const Rows *r, short from, short end)
             short down = (short)(16 + r->shift - 16 * i);
             /* mull-ignore-next: cxx_lt_to_le, by 0 to the left or the right */
             unsigned int over = down < 0 ? m << -down : m >> down;
-            /* mull-ignore-next: cxx_lt_to_le */
+            /* mull-ignore-next: cxx_lt_to_le, the same */
             unsigned int ink = down < 0 ? s << -down : s >> down;
 
             over &= 0xFFFF;
@@ -228,7 +228,7 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
         y = 0;
     }
     if (y + r.h > to->h) r.h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    if (x + w > to->w) w = (short)(to->w - x);      /* mull-ignore: cxx_gt_to_ge */
+    if (x + w > to->w) w = (short)(to->w - x);      /* mull-ignore: cxx_gt_to_ge, equal is equal */
     /* mull-ignore-next: cxx_le_to_lt, the loops for a PC do nothing 0 times; the 68000 test sees it */
     if (r.h <= 0 || w <= 0 || x + w <= 0) return;
     r.toRow = to->rowBytes;

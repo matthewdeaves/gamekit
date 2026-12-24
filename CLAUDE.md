@@ -39,7 +39,8 @@ numbers.
 - Complexity 15, 80 lines, 7 parameters, no dead code, no copies: target
   `health`. Four in five changes to the code must make a test fail, in the plain
   part, the Mac's and SDL's each: target `mutants`. One that lives gets a test,
-  or its code goes, or a `mull-ignore` with the reason why nothing differs.
+  or its code goes, or a `mull-ignore` with the reason why nothing differs. "The
+  sanitizer stops" is one: `tools/check.sh sanitize` fails, and was seen to.
 - Standard tools only; shell as short glue; no Python.
 - A routine that got slower shows in `tests/cycles.txt`. The PC never runs the
   68000's assembler: `tools/check.sh 68k` does.
