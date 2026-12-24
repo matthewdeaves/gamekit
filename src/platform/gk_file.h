@@ -3,7 +3,7 @@
  * Preferences folder where there is one (System 7 and later), otherwise beside
  * the program; elsewhere where the system keeps such things, or in
  * GAMEKIT_SAVES. A write that fails, or a machine that stops in the middle,
- * leaves the old file.
+ * leaves the old file or all of the new one.
  */
 #ifndef GK_FILE_H
 #define GK_FILE_H

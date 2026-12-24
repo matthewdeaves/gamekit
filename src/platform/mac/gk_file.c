@@ -67,13 +67,17 @@ static int Fill(short volume, long folder, const unsigned char *file,
 }
 
 /* Into a new file, which then takes the old one's place. If the Mac stops
- * between the last two calls, the reader takes the new one. */
+ * between the last two calls, the new one is all there is: the reader takes it,
+ * and the next save gives it its name before it writes another. */
 int GkFile_Write(const char *name, const void *bytes, long size)
 {
     unsigned char file[32], fresh[32];
+    OSErr err;
 
     Pascal(file, name, "");
     Pascal(fresh, name, ".new");
+    err = HRename(sVolume, sFolder, fresh, file);
+    if (err != noErr && err != fnfErr && err != dupFNErr) return 0;
     HCreate(sVolume, sFolder, fresh, sCreator, 'pref');
     if (!Fill(sVolume, sFolder, fresh, bytes, size)) {
         HDelete(sVolume, sFolder, fresh);

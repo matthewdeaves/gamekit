@@ -25,7 +25,7 @@ typedef unsigned int OSType, ResType;
 typedef void *UniversalProcPtr;
 typedef struct { UInt32 hi, lo; } UnsignedWide;
 enum { false, true };
-enum { noErr = 0, ioErr = -36, eofErr = -39, fnfErr = -43 };
+enum { noErr = 0, ioErr = -36, eofErr = -39, fnfErr = -43, dupFNErr = -48 };
 
 /* Memory Manager, low memory */
 Ptr  GetApplLimit(void);

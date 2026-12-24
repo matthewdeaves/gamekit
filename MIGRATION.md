@@ -308,4 +308,4 @@ call here says so in this list.
 
 | Version | What a game must know |
 |---|---|
-| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment |
+| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment, and a save cut short between its two last calls is taken up by the next |

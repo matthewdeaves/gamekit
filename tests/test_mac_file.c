@@ -1,5 +1,6 @@
 /* test_mac_file.c -- Small files on a Mac: in which folder, and whole or not
  * at all, on a pretended disk of four. */
+#include <setjmp.h>
 #include <string.h>
 #include "check.h"
 #include "gk_data.h"
@@ -12,6 +13,15 @@ static File *sOpened;
 static long sAt, sAsked;
 static int sSystem7, sNoFolder, sFull, sBroken, sFlushed;
 static long sBits = 1;          /* what Gestalt answers */
+static jmp_buf sStart;          /* where the Mac starts again */
+static int sLeft = -1;          /* changes to the disk until it stops; -1: never */
+
+/* Before each change: the Mac may stop here. */
+static void Step(void)
+{
+    if (sLeft == 0) longjmp(sStart, 1);
+    if (sLeft > 0) sLeft--;
+}
 
 /* The file, or with make a free place for it */
 static File *Find(short volume, long dir, ConstStr255Param name, int make)
@@ -69,7 +79,8 @@ OSErr HCreate(short volume, long dir, ConstStr255Param name, OSType creator, OST
 {
     File *f = Find(volume, dir, name, 0);
 
-    if (f) return -48;                  /* it is there, and stays as it is */
+    Step();
+    if (f) return dupFNErr;             /* it is there, and stays as it is */
     f = Find(volume, dir, name, 1);
     f->creator = creator;
     f->type = type;
@@ -92,6 +103,7 @@ OSErr HDelete(short volume, long dir, ConstStr255Param name)
     File *f = Find(volume, dir, name, 0);
 
     CHECK(!sOpened);
+    Step();
     if (!f) return fnfErr;
     f->name[0] = 0;
     return noErr;
@@ -101,7 +113,10 @@ OSErr HRename(short volume, long dir, ConstStr255Param from, ConstStr255Param to
 {
     File *f = Find(volume, dir, from, 0);
 
-    if (!f || Find(volume, dir, to, 0) || sBroken) return ioErr;
+    Step();
+    if (!f) return fnfErr;
+    if (Find(volume, dir, to, 0)) return dupFNErr;
+    if (sBroken) return ioErr;
     memcpy(f->name, to + 1, to[0]);
     f->name[to[0]] = 0;
     return noErr;
@@ -119,15 +134,25 @@ OSErr FSRead(short f, long *n, void *p)
 
 OSErr FSWrite(short f, long *n, const void *p)
 {
+    long i;
+
     sAsked = *n;
     CHECK(f == 5);
-    memcpy(sOpened->bytes + sAt, p, (size_t)*n);
-    sAt += *n;
-    if (sAt > sOpened->length) sOpened->length = sAt;
+    for (i = 0; i < *n; i++) {
+        if (i < 2) Step();              /* before it, and in the middle of it */
+        sOpened->bytes[sAt++] = ((const char *)p)[i];
+        if (sAt > sOpened->length) sOpened->length = sAt;
+    }
     return (OSErr)(sFull ? -34 : noErr);        /* full: only a part of it */
 }
 
-OSErr SetEOF(short f, long size) { CHECK(f == 5); sOpened->length = size; return noErr; }
+OSErr SetEOF(short f, long size)
+{
+    CHECK(f == 5);
+    Step();
+    sOpened->length = size;
+    return noErr;
+}
 
 OSErr FSClose(short f)
 {
@@ -180,6 +205,66 @@ static void Never_Lost(void)
     CHECK(GkFile_Write("Test File", "abc", 3) && Files() == 1);
 }
 
+/* A save that ends after so many changes, by a stop or by itself (1) */
+static int Save(const char *text, int changes, int full)
+{
+    int ended = 0;
+
+    sFull = full;
+    sLeft = changes;
+    if (!setjmp(sStart)) {
+        (void)GkFile_Write("Test File", text, (long)strlen(text));
+        ended = 1;
+    }
+    sFull = 0;
+    sLeft = -1;
+    sOpened = NULL;
+    return ended;
+}
+
+/* The Mac stops at any step of a save, and at any of the next one, whose disk
+ * may be full too: there is always a whole one. */
+static void Never_Lost_Twice(void)
+{
+    File old[4], between[4];
+    int one, two, full, ended = 0;
+
+    memcpy(old, sDisk, sizeof(old));
+    for (one = 0; !ended; one++) {
+        const char *now;
+
+        memcpy(sDisk, old, sizeof(old));
+        ended = Save("the first", one, 0);
+        now = Holds("Test File", "abc") ? "abc" : "the first";
+        CHECK(Holds("Test File", now));
+        memcpy(between, sDisk, sizeof(between));
+        for (full = 0; full < 2; full++) {
+            int done = 0;
+
+            for (two = 0; !done; two++) {
+                memcpy(sDisk, between, sizeof(between));
+                done = Save("second", two, full);
+                CHECK(Holds("Test File", now)
+                      || (!full && Holds("Test File", "second")));
+            }
+            CHECK(two > 4 && Files() == 1);
+            CHECK(Holds("Test File", full ? now : "second"));
+        }
+    }
+    CHECK(one > 6);
+    memcpy(sDisk, old, sizeof(old));
+}
+
+/* The disk will not give the only one its name: nothing is written over it. */
+static void Nameless(void)
+{
+    strcpy(Find(-2, 60, (ConstStr255Param)"\011Test File", 0)->name, "Test File.new");
+    sBroken = 1;
+    CHECK(!GkFile_Write("Test File", "xy", 2) && Holds("Test File", "abc"));
+    sBroken = 0;
+    CHECK(GkFile_Write("Test File", "abc", 3) && Files() == 1);
+}
+
 static void Preferences(void)
 {
     sSystem7 = sNoFolder = 1;
@@ -222,6 +307,8 @@ TESTS(Mac_File)
 {
     Beside_The_Program();
     Never_Lost();
+    Never_Lost_Twice();
+    Nameless();
     Preferences();
     Long_Names();
     Text();
