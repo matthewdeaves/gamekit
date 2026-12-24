@@ -1,7 +1,8 @@
 # How the four games come to GameKit
 
 Written against Crown and Tusk d1be8b9, Deep Ping 7a62e43, PeerChess f09ef92
-and FuseBots 16d472d (its bench: eacd0f9), all read only. Nothing here has been tried in a game yet.
+and FuseBots 16d472d (its bench: eacd0f9), all read only. Crown and Tusk has taken step 1
+(0e72aba: the same pictures, 5 to 7 % more of them a second while it scrolls).
 Line counts are what goes, before the few lines that come.
 
 Order: Crown and Tusk, Deep Ping, PeerChess, FuseBots. The first two have the
@@ -50,13 +51,13 @@ calls from them, all in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and
 | Every row of a cell is read 4 bytes wide, also when `w` is 16 | the picture data needs 2 bytes more after its last row |
 | Pictures, cells and `rowBytes` are even | our compiler puts a `char` array at any address, and a 68000 stops at an odd one. Allocate it, or declare it as `short`, or as a `union` of the bytes, first, and a `short` |
 | `kGkFont` starts at the space, and its highest bit is leftmost | the games' `kFont8x8` starts at 0 with the lowest bit leftmost |
-| `GK_BUSY` leaves out repeated keys | for what is held, `GkInput_Keys` and `GK_IS_DOWN`: also smoother |
+| `GK_BUSY` leaves out repeated keys, on every machine | for what is held, `GkInput_Keys` and `GK_IS_DOWN`: also smoother |
 | `GkInput_Next` must be called until it gives 0 | a loop that stops early leaves the pass open, and the next one is short |
 | The menu bar's items cannot be greyed at the click | grey them when the page changes |
 | Item 1 of the first menu (About) comes as `GK_MENU`; the other items there are opened by GameKit | delete the `OpenDeskAcc` code |
 | The Menu Manager holds the program while a menu is open | the game's menu hook stays its own. In it: no `GkInput`, no `GkScreen` |
 | `Alert` and dialogs | `GkFull_MenuBar(1)`, the dialog, `GkFull_MenuBar(0)`, `SetPort(GkMac_Window())`, draw all |
-| Sounds must have their header at byte 20 and 11127 Hz | true of `tools/sounds.c` in three games, not of FuseBots' |
+| Sounds must have their header at byte 20 and 11127 Hz (`gk_snd.h`) | true of `tools/sounds.c` in three games, not of FuseBots' |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down |
 | `GkScreen_Open` that fails has put everything back by itself | say why, in a dialog, and leave |
 | GameKit logs nothing | log what a call returns |
@@ -79,10 +80,11 @@ keep the figures in a file as Deep Ping does.
 | 5 sound | `mac/sound.[ch]` (226) | `GkSound_*`, ids from 1000 |
 | 6 the rest | `Put16` to `Get_Name` in `src/wire.c`; `Clock` in `mac/bench.c`; `Art_Load`'s handles | `GkWire`, `GkTime_Micros`, `GkData_Load(GK_TYPE('A','R','T','S'), 128 + group, &size)` |
 
-What it should gain, in cycles of the simulator: 20 letters 29,218 to 8,868, a
-panel of 64 x 64 32,456 to 16,502, and the large letters, now 3 million for 20,
-to 50,720. A rectangle noted costs up to 170 more: `GkDirty`
-also cuts it at the left and the top, which `Rects_Add` does not.
+What it should gain, in cycles of the simulator: 20 letters 29,218 to 8,882, a
+panel of 64 x 64 32,456 to 16,472, and the large letters, now 3 million for 20,
+to 50,734. A rectangle noted takes about as long as now, though `GkDirty` also
+cuts it at the left and the top, which `Rects_Add` does not. All figures of
+GameKit here and below are those of `tests/cycles.txt`.
 
 Traps:
 
@@ -93,8 +95,8 @@ Traps:
   is `mask = f + 4 * k`, `bits = mask + 2`, `step = 4 * words`, `w` 16. That is
   the first commit. A second one is worth it: let `tools/convert.c` weave 32
   pixels at a time as four bytes of mask and four of ink, and draw them as one
-  cell. One of 32 x 32 then takes 4,578 cycles instead of 9,236 on the word
-  grid, 8,090 instead of 11,528 beside it. The last sheet of a blob needs 2
+  cell. One of 32 x 32 then takes 4,544 cycles instead of 9,236 on the word
+  grid, 8,034 instead of 11,528 beside it. The last sheet of a blob needs 2
   bytes after it (the 4 byte trap).
 - `C_BLACK` is 255 and `C_WHITE` 0: in 1 bit both work as they are.
 - `GkFont_Text` cuts nothing: a letter that does not wholly fit is left out,
@@ -134,9 +136,9 @@ itself at 1 %.
 | 4 drawing | `include/font8x8.h`; in `src/gfx.c` the font, `Copy_Words`, `Gfx_Fill`, `Gfx_Frame`, the letters, `Gfx_Sprite1` and its two halves (about 300) | `GkPic_*`, `GkFont_Text`, `GkBits1_Cell`, `GkBits1_Copy` |
 | 5 the rest | `Find` and the file calls in `mac/prefs.c`; `Put16` to `Get_Name` in `src/wire.c` | `GkFile_Read`, `GkFile_Write`; `GkWire` |
 
-What it should gain, in cycles: a boat of 32 x 32 11,254 to 4,568 on the word
-grid and 17,078 to 8,068 beside it, a copy of 64 x 64 7,746 to 5,870, 20 letters
-11,092 to 8,864, letters between bytes 122,306 to 43,300. One thing is slower:
+What it should gain, in cycles: a boat of 32 x 32 11,254 to 4,544 on the word
+grid and 17,078 to 8,034 beside it, a copy of 64 x 64 7,746 to 5,854, 20 letters
+11,092 to 8,882, letters between bytes 122,306 to 43,326. One thing is slower:
 a line one pixel high, 1,424 to 1,554 for 60 pixels.
 
 Traps:
@@ -193,7 +195,7 @@ them again before step 1.
 |---|---|---|
 | 1 wire | `src/rules/wire.[ch]` (105) | `GkWire`: the same cursor, it came from here. `Wire_PutName` and `Wire_GetName` stay, about 25 lines, beside `game.c` and `session.c` |
 | 2 stack, clock | `mac/stack.c` (48), `Mac_Ms`'s body, `Mac_Micros` | `GkStack_*`, `GkTime_Ms`, `GkTime_Micros`, `GkTime_Ticks` in `Gfx_Ticks` |
-| 3 start, names | `InitToolbox`, `OwnName`; `Numbered` in `session.c` (about 60) | `GkApp_Start(49152L, menus)`, `GkApp_Owner(name, NAME_LEN, GK_MAC_ROMAN)`, `GkName_Number(out, NAME_LEN, name, place)` |
+| 3 start, names | `InitToolbox`, `OwnName` (about 45) | `GkApp_Start(49152L, menus)`, `GkApp_Owner(name, NAME_LEN, GK_MAC_ROMAN)` |
 | 4 sound | `mac/sound.[ch]` (180) | `GkSound_*` |
 | 5 files | `Files_Open`, `Put32`, `Get32`, and the writing in `Files_WriteSettings` and `Files_WriteGame` (about 60) | `GkFile_*` |
 
@@ -207,7 +209,7 @@ Traps:
 - Fill the stack after the window's first update, as `gk_stack.h` says.
 - `GkApp_Start` puts in all menus; `OpenMenus` then only adds the lines of
   Level and Clock.
-- `Numbered` copies the name first and then cuts it: the same result.
+- `Numbered` in `session.c` stays: no other game tells equal names apart.
 - **Sound by need.** The game loads the sounds only when they are on, to leave
   the memory to the search. So call `GkSound_Open` and `GkSound_Close` where it
   called `Sound_On`, not `GkSound_On`. Give all twelve the same rank: then the
@@ -308,4 +310,4 @@ call here says so in this list.
 
 | Version | What a game must know |
 |---|---|
-| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment, and a save cut short between its two last calls is taken up by the next |
+| 0.1.0 | not released. `GkSound_Open` returns the number of voices. Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new file first, which costs a Mac one more file for a moment, and a save cut short between its two last calls is taken up by the next. `GkName_Number` is gone: one game wanted it. `colours` may be 0: a game in black and white. `GkSound_Open` copies the ranks. On a Mac `GK_MOVE` and `GK_RELEASE` tell `held` and `when` too, and a call to `GkInput_Next` that gives an event sets every field of it. `GK_BUSY` leaves out repeated keys on a PC as on a Mac. `GkTime_*` on a PC no longer begins again after 49 days |

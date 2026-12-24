@@ -16,6 +16,7 @@ games that want it.
 #include "gk_font.h"
 #include "gk_input.h"
 #include "gk_screen.h"
+#include "gk_time.h"
 
 int main(int argc, char **argv)
 {
@@ -24,6 +25,7 @@ int main(int argc, char **argv)
     GkPic pic;
     GkEvent e;
     short x = 0, step = 2, quit = 0;
+    unsigned long last;
 
     (void)argc; (void)argv;
     ask.colours = colours;                      /* white, and 255 times black */
@@ -32,10 +34,17 @@ int main(int argc, char **argv)
     GkPic_Fill(&pic, 0, 0, pic.w, pic.h, GK_WHITE);
     GkFont_Text(&pic, 16, 16, "Esc ends it", GK_BLACK, GK_WHITE, 1);
     GkScreen_Touched(0, 0, pic.w, pic.h);
+    last = GkTime_Ticks();
     while (!quit) {
-        while (GkInput_Next(&e, GK_BUSY))
+        /* 30 pictures a second on every machine that can. Until the next is due,
+         * or while something covers ours, other programs get the time */
+        int due = GkTime_Ticks() - last >= 2 && !GkScreen_Covered();
+
+        while (GkInput_Next(&e, due ? GK_BUSY : 0))
             if (e.what == GK_QUIT || (e.what == GK_KEY && e.key == GK_ESC)) quit = 1;
-        if (GkScreen_Covered()) continue;       /* something else is in front */
+        if (!due) continue;
+        last += 2;
+        if (GkTime_Ticks() - last > 10) last = GkTime_Ticks();  /* it was away */
         GkPic_Fill(&pic, x, 100, 16, 16, GK_WHITE);
         GkScreen_Touched(x, 100, 16, 16);
         if (x + step < 0 || x + step > pic.w - 16) step = (short)-step;
@@ -50,7 +59,9 @@ int main(int argc, char **argv)
 }
 ```
 
-This program is compiled with the tests. `demo/demo.c` shows the rest: menus,
+This program is compiled with the tests. The game keeps the time: nothing in
+GameKit waits for the screen, and a loop without a clock runs a thousand times a
+second on a PC. `demo/demo.c` shows the rest: menus,
 sounds, a kept file, drawing without a buffer, and what each call costs.
 
 ## What there is
@@ -65,7 +76,8 @@ Each header is one screen long and is the manual of its part.
 | `gk_dirty` | what changed, as a few rectangles |
 | `gk_voice` | which voice plays the next sound |
 | `gk_wire` | numbers and names to and from a message, with a limit |
-| `gk_name` | players' names, made fit and told apart |
+| `gk_snd` | the samples in a sound's data |
+| `gk_name` | players' names, made fit to show |
 
 | Platform, `src/platform` | |
 |---|---|
@@ -95,7 +107,8 @@ and delays, and `gk_look.h`, which compares and saves pictures.
 
 A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
 says what each of our games deletes and calls instead, and lists the changes of
-each version. No game is on GameKit yet.
+each version. Crown and Tusk draws its cells and makes its copies with it (its
+0e72aba): the one worked example so far.
 
 ## Building and testing
 

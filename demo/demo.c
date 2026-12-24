@@ -22,7 +22,7 @@
 #define LETTERS 64              /* in a line */
 #define FIELD  112              /* the first row of pixels below the text */
 #define EVENTS 4                /* the last ones shown */
-#define BENCHES 7               /* things measured besides the cells */
+#define BENCHES 8               /* things measured besides the cells */
 #define SETTINGS "GameKit Demo Settings"
 #define REPORT "GameKit Demo Report"
 
@@ -193,6 +193,7 @@ static void Pass_Idle(void) { GkEvent e; while (GkInput_Next(&e, 0)) {} }
 static void Held_Keys(void) { GkKeys k; GkInput_Keys(k); }
 static void Is_Covered(void) { (void)GkScreen_Covered(); }
 static void Show_One(void) { GkScreen_Touched(100, 200, SIDE, SIDE); GkScreen_Show(); }
+static void Bell(void) { GkSound_Play(0); }     /* each cuts off the one before */
 static void Show_All(void) { GkScreen_Touched(0, 0, sPic.w, sPic.h); GkScreen_Show(); }
 
 /* How often in a second and a half */
@@ -217,7 +218,7 @@ static void Bench(void)
         { "input, keys", Pass_Keys }, { "input, mouse too", Pass_Mouse },
         { "input, not busy", Pass_Idle }, { "keys held", Held_Keys },
         { "covered?", Is_Covered }, { "show 24 x 24", Show_One },
-        { "show all", Show_All }
+        { "show all", Show_All }, { "a sound begun", Bell }
     };
     char line[LETTERS + 1] = "";
     unsigned long ticks;

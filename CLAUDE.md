@@ -22,8 +22,8 @@ games come to it.
 8. **One C source for every machine.** What differs is behind the headers of
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
-10. **Under 3,000 lines** for the plain part and the Mac (now 2,830), **under
-    1,000** for SDL2 (now 620). Past that, something here is a game.
+10. **Under 3,000 lines** for the plain part and the Mac (now 2,920), **under
+    1,000** for SDL2 (now 560). Past that, something here is a game.
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.
@@ -35,14 +35,15 @@ numbers.
 - The layers are CMake libraries: a file that reaches further does not compile.
 - In what runs for each cell: no divide, no float, no Toolbox trap.
 - On a 68k Mac never call a Toolbox routine that returns a struct: see
-  `gk_sound.c`.
+  `mac/gk_speaker.c`. The pretended Toolbox has such a call only for a PowerPC.
 - Complexity 15, 80 lines, 7 parameters, no dead code, no copies: target
   `health`. Four in five changes to the code must make a test fail, in the plain
   part, the Mac's and SDL's each: target `mutants`. One that lives gets a test,
   or its code goes, or a `mull-ignore` with the reason why nothing differs. "The
   sanitizer stops" is one: `tools/check.sh sanitize` fails, and was seen to.
 - Standard tools only; shell as short glue; no Python.
-- A routine that got slower shows in `tests/cycles.txt`. The PC never runs the
+- A routine that got slower shows in `tests/cycles.txt`; where its cycles go,
+  `WHERE=GkDirty_Add cmake --build out/68k --target profile` in the box `mac`. The PC never runs the
   68000's assembler: `tools/check.sh 68k` does.
 - What a real or emulated Mac taught is said where the code is: read the
   comments of `gk_screen.c` and `gk_input.c` before changing them, and run the
