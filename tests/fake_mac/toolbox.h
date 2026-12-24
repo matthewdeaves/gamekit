@@ -10,7 +10,7 @@
 
 #define pascal
 #define FOURWORDINLINE(a, b, c, d)
-#ifndef OLD_MAC
+#if !defined(OLD_MAC) && !defined(MAC_68K)
 #define __powerpc__
 #endif
 
@@ -263,7 +263,9 @@ typedef struct {
     } ioParam;
 } ParamBlockRec;
 enum { quietCmd = 3, flushCmd = 4, bufferCmd = 81, sampledSynth = 5, initMono = 0x80 };
+#ifdef __powerpc__              /* it returns a struct: see gk_speaker.c */
 NumVersion SndSoundManagerVersion(void);
+#endif
 OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, void *callback);
 OSErr SndDisposeChannel(SndChannelPtr c, Boolean now);
 OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what);

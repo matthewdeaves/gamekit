@@ -1,4 +1,4 @@
-/* test_sdl_sound.c -- gk_sound.c of SDL with a pretended loudspeaker: SDL's
+/* test_sdl_sound.c -- gk_sound.c over SDL with a pretended loudspeaker: SDL's
  * calls lead here, as the program comes before the library, so nothing hangs on the clock. */
 #include <SDL.h>
 #include <stdlib.h>
@@ -41,7 +41,7 @@ SDL_AudioDeviceID SDL_OpenAudioDevice(const char *name, int record,
 void SDL_CloseAudioDevice(SDL_AudioDeviceID d) { CHECK(d == 7 && !sLocked); sOpen--; sPaused = 1; }
 void SDL_LockAudioDevice(SDL_AudioDeviceID d) { CHECK(d == 7 && sOpen && !sLocked); sLocked = 1; sLocks++; }
 void SDL_UnlockAudioDevice(SDL_AudioDeviceID d) { CHECK(d == 7 && sLocked); sLocked = 0; }
-void SDL_PauseAudioDevice(SDL_AudioDeviceID d, int on) { CHECK(d == 7 && sLoaded); sPaused = on; }
+void SDL_PauseAudioDevice(SDL_AudioDeviceID d, int on) { CHECK(d == 7 && sOpen); sPaused = on; }
 
 /* ---- Sounds of one height each ---- */
 
@@ -97,7 +97,7 @@ static void Open(void)
     static const unsigned char kRank[SOUNDS] = { 1, 2, 3, 4, 5, 2, 9, 1, 1 };
 
     CHECK(GkSound_Open(1000, kRank, SOUNDS) == 3);
-    CHECK(sLoaded == SOUNDS - 1 && sOpen == 1 && !sPaused);
+    CHECK(sLoaded == SOUNDS - 2 && sOpen == 1 && !sPaused);
     CHECK(sSpec.freq == 11127 && sSpec.format == AUDIO_S16SYS && sSpec.channels == 1);
     CHECK(sSpec.samples > 0 && sSpec.samples <= 512);   /* a twentieth of a second */
 }

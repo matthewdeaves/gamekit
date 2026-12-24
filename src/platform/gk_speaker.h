@@ -1,0 +1,15 @@
+/*
+ * gk_speaker.h -- Not for games: what gk_sound.c needs of each machine. One
+ * voice plays one sound at a time, from its samples where they lie.
+ */
+#ifndef GK_SPEAKER_H
+#define GK_SPEAKER_H
+
+#include "gk_snd.h"
+
+short GkSpeaker_Open(void);             /* how many voices, at most GK_VOICES */
+void  GkSpeaker_Close(void);            /* no sample is read after it */
+void  GkSpeaker_Start(short voice, const GkSnd *s);     /* in place of another */
+void  GkSpeaker_Stop(short voice);
+
+#endif

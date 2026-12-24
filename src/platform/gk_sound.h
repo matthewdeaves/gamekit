@@ -1,14 +1,15 @@
 /*
  * gk_sound.h -- Short sounds, each with a rank: one that matters more is never
- * cut off for one that matters less. They are 'snd ' data (gk_data.h) as
- * tools make them: a sound header at byte 20, 8 bits, 11127 Hz.
+ * cut off for one that matters less. They are 'snd ' data (gk_data.h) of the
+ * kind that gk_snd.h describes and demo/bell.c makes. Call it from the game's
+ * loop alone, never from an interrupt or another thread.
  */
 #ifndef GK_SOUND_H
 #define GK_SOUND_H
 
 #define GK_SOUND_MOST 32
 
-/* Sounds 0 to count - 1 have the ids from `first` on. How many can be heard at
+/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks. How many can be heard at
  * once; 0: this machine cannot play, and the other calls do nothing. */
 short GkSound_Open(short first, const unsigned char *rank, short count);
 void GkSound_Close(void);

@@ -1,15 +1,17 @@
 /*
  * sim.c -- Runs a program for the 68000 and counts its cycles, function by
- * function, so that the engine can be tuned for a Mac SE on Linux.
+ * function, so that a routine can be tuned for a Mac SE on Linux.
  *
  *   sim program.elf [args for d0..]
  *
  * User mode, no interrupts, the cycle counts of Motorola's manual without
- * wait states (a Mac SE's screen steals some: see notes/engine.md). It stops
+ * wait states (a Mac SE's screen steals some, up to a quarter). It stops
  * with an error on an odd word address or an instruction it does not know.
  * TRAP #0 ends, #1 prints the number in d0, #2 the string at d0, #3 returns
- * the cycles so far in d0, #4 leaves what follows out of the profile (d0 0) or
- * takes it in again.
+ * the cycles so far in d0.
+ *
+ * PROFILE=1 lists the functions that took most, WHERE=name besides it what each
+ * instruction of one took. The target `profile` does so for tests/cycles.c.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -309,8 +311,6 @@ static void Movem(u32 op, int mode, int reg)
     if (mode == 3) R[8 + reg] = a;
 }
 
-static int counting = 1;                /* the profile takes this cycle */
-static uint64_t counted;
 
 static void Trap(int n)
 {
@@ -318,7 +318,6 @@ static void Trap(int n)
     if (n == 1) printf("%d", (s32)R[0]);
     else if (n == 2) { u32 a = R[0]; while (m[a]) putchar(m[a++]); }
     else if (n == 3) R[0] = (u32)cycles;
-    else if (n == 4) counting = R[0] != 0;
     else Die("trap");
 }
 
@@ -751,7 +750,7 @@ static void Where(const char *name)
         if (strcmp(sym[i].name, name)) continue;
         for (a = sym[i].at; a < sym[i].at + sym[i].size; a += 2)
             if (spent[a >> 1]) printf("%6x %10u %5.2f%%\n", a, spent[a >> 1],
-                                      100.0 * spent[a >> 1] / (double)counted);
+                                      100.0 * spent[a >> 1] / (double)cycles);
     }
 }
 
@@ -770,10 +769,10 @@ static void Report(void)
     if (where) Where(where);
     qsort(sym, (size_t)syms, sizeof(*sym), ByCy);
     for (i = 0; i < syms && i < 25 && sym[i].cy; i++)
-        printf("%6.2f%% %12llu  %s\n", 100.0 * (double)sym[i].cy / (double)counted,
+        printf("%6.2f%% %12llu  %s\n", 100.0 * (double)sym[i].cy / (double)cycles,
                (unsigned long long)sym[i].cy, sym[i].name);
-    printf("%llu cycles counted, %llu instructions\n",
-           (unsigned long long)counted, (unsigned long long)count);
+    printf("%llu cycles, %llu instructions\n",
+           (unsigned long long)cycles, (unsigned long long)count);
 }
 
 int main(int argc, char **argv)
@@ -791,10 +790,7 @@ int main(int argc, char **argv)
         before = cycles;
         count++;
         k = Step();
-        if (counting) {
-            spent[start >> 1] += (u32)(cycles - before);
-            counted += cycles - before;
-        }
+        spent[start >> 1] += (u32)(cycles - before);
     } while (k);
     fflush(stdout);
     if (getenv("PROFILE")) Report();

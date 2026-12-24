@@ -13,7 +13,6 @@ static int Ask(int trap, int v)
     if (trap == 1) __asm__ volatile ("trap #1" : "+d"(d0) : : "memory");
     if (trap == 2) __asm__ volatile ("trap #2" : "+d"(d0) : : "memory");
     if (trap == 3) __asm__ volatile ("trap #3" : "+d"(d0) : : "memory");
-    if (trap == 4) __asm__ volatile ("trap #4" : "+d"(d0) : : "memory");
     return d0;
 }
 #define Say(s)    Ask(2, (int)(s))

@@ -3,6 +3,7 @@
 #include <string.h>
 #include "check.h"
 #include "gk_data.h"
+#include "gk_snd.h"
 #include "gk_sound.h"
 #include "gk_time.h"
 #include "toolbox.h"
@@ -79,16 +80,20 @@ UniversalProcPtr NGetTrapAddress(unsigned short trap, int type)
 #endif
 }
 
-#ifdef OLD_MAC
-long Version_Long(void) { return 0; }
-#endif
+static int sManager = 3;        /* its version */
 
+#ifdef __powerpc__
 NumVersion SndSoundManagerVersion(void)
 {
-    NumVersion v = { 3, 0 };
+    NumVersion v;
 
+    v.majorRev = (unsigned char)sManager;
+    v.minorRev = 0x20;
     return v;
 }
+#else
+long Version_Long(void) { return (long)sManager << 24 | 0x208003; }
+#endif
 
 OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, void *callback)
 {
@@ -138,21 +143,20 @@ OSErr KillIO(short driver)
 
 /* ---- */
 
-static const unsigned char kRank[5] = { 1, 5, 9, 3, 9 };
-
-static void Open(void)
+static void Open(int voices)
 {
+    unsigned char rank[5];              /* the game need not keep it */
     int i;
 
-    for (i = 0; i < 4; i++) *(int *)(sSound[i].b + 24) = SAMPLES;
-    *(int *)(sSound[3].b + 24) = 99999;    /* more than it has */
-#ifdef OLD_MAC
-    CHECK(GkSound_Open(1000, kRank, 5) == 1);
-#else
-    CHECK(GkSound_Open(1000, kRank, 5) == 3);
-#endif
+    for (i = 0; i < 4; i++) {
+        memset(sSound[i].b, 0, 42);
+        sSound[i].b[26] = SAMPLES >> 8;
+        sSound[i].b[27] = SAMPLES & 0xFF;
+    }
+    memcpy(rank, "\1\5\11\3\11", 5);
+    CHECK(GkSound_Open(1000, rank, 5) == voices);
+    memset(rank, 0, 5);
     CHECK(sLoaded == 3);                /* the short one is not kept */
-    CHECK(*(int *)(sSound[3].b + 24) == (int)sizeof(Sound) - 42);
 }
 
 #ifdef OLD_MAC
@@ -189,6 +193,8 @@ static void Play(void)
     CHECK(sKills == 4 && sLoaded == 0);
 }
 #else
+static const unsigned char kOne[5] = { 1, 1, 1, 1, 1 };
+
 /* How many it began, on all three */
 static int Plays(void)
 {
@@ -201,7 +207,7 @@ static void Play(void)
 
     CHECK(sChannels == 3);
     GkSound_Play(1);
-    CHECK(sChannel[0].plays == 1 && sChannel[0].last == sSound[1].b + 20);
+    CHECK(sChannel[0].plays == 1 && sChannel[0].last == sSound[1].b + 42 - GK_SND_HEAD);
     GkSound_Play(3);
     GkSound_Play(3);
     CHECK(sChannel[1].plays == 1 && sChannel[2].plays == 1);
@@ -212,7 +218,7 @@ static void Play(void)
     CHECK(Plays() == 3);
     sNow += 1;
     GkSound_Play(0);
-    CHECK(sChannel[0].plays == 2 && sChannel[0].last == sSound[0].b + 20);
+    CHECK(sChannel[0].plays == 2 && sChannel[0].last == sSound[0].b + 42 - GK_SND_HEAD);
     GkSound_Play(2);                    /* no data; not in the list */
     GkSound_Play(4);
     GkSound_Play(5);
@@ -228,7 +234,7 @@ static void Play(void)
     CHECK(Plays() == 5);
     GkSound_Close();
     CHECK(sChannels == 0 && sLoaded == 0 && sWrites == 0);
-    Open();
+    Open(3);
     for (i = 0; i < 3; i++) GkSound_Play(1);
     GkSound_Close();
     GkSound_On(0);                      /* no channel is there to be quiet */
@@ -236,15 +242,15 @@ static void Play(void)
     GkSound_Play(0);
     GkSound_Close();
     CHECK(Plays() == 8);
-    Open();                             /* what played before is forgotten */
+    Open(3);                            /* what played before is forgotten */
     for (i = 0; i < 3; i++) GkSound_Play(0);
-    CHECK(Plays() == 11);
+    CHECK(Plays() == 11 && sChannel[0].last == sSound[0].b + 42 - GK_SND_HEAD);
     GkSound_Close();
     sMostChannels = 0;                  /* no channel to be had: silent */
-    CHECK(GkSound_Open(1000, kRank, 5) == 0);
+    CHECK(GkSound_Open(1000, kOne, 5) == 0);
     GkSound_Play(1);
     sMostChannels = 4;                  /* fewer sounds than before */
-    CHECK(GkSound_Open(1000, kRank, 1) == 3);
+    CHECK(GkSound_Open(1000, kOne, 1) == 3);
     GkSound_Play(1);
     GkSound_Close();
     CHECK(sLoaded == 0 && Plays() == 11);
@@ -253,7 +259,16 @@ static void Play(void)
 
 TESTS(Mac_Sound)
 {
-    Open();
+#ifdef OLD_MAC
+    Open(1);
+#else
+    sManager = 2;                       /* it knows no bufferCmd */
+    Open(1);
+    CHECK(sChannels == 0);
+    GkSound_Close();
+    sManager = 3;
+    Open(3);
+#endif
     Play();
     GkData_Free(NULL);
 }

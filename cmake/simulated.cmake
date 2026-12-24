@@ -33,7 +33,7 @@ function(gk_simulated name source)
     add_custom_target(${name}_elf ALL DEPENDS ${elf})
 endfunction()
 
-foreach(name bits1 pic font wire name dirty voice)
+foreach(name bits1 pic font wire name dirty voice snd)
     gk_simulated(test_${name} tests/test_${name}.c)
     add_test(NAME ${name}_on_68000 COMMAND ${GK_SIM} test_${name}.elf)
     set_tests_properties(${name}_on_68000 PROPERTIES
@@ -46,3 +46,7 @@ gk_simulated(cycles tests/cycles.c)
 add_test(NAME cycles COMMAND ${CMAKE_COMMAND} -DSIM=${GK_SIM} -DELF=cycles.elf
     -DWANT=${CMAKE_CURRENT_SOURCE_DIR}/tests/cycles.txt -DGOT=cycles.txt
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/same_output.cmake)
+
+#   WHERE=GkDirty_Add cmake --build <dir> --target profile
+add_custom_target(profile COMMAND ${CMAKE_COMMAND} -E env PROFILE=1 ${GK_SIM} cycles.elf
+    DEPENDS ${GK_SIM} cycles_elf USES_TERMINAL)

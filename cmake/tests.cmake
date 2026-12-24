@@ -28,7 +28,7 @@ function(gk_test name)
     add_test(NAME ${name} COMMAND test_${name})
 endfunction()
 
-foreach(name bits1 pic font wire name dirty voice)
+foreach(name bits1 pic font wire name dirty voice snd)
     gk_test(${name})
 endforeach()
 gk_test(help ON gk_help)
@@ -51,8 +51,9 @@ gk_mac_test(mac_app FROM gk_app.c)
 gk_mac_test(old_mac_app SOURCE mac_app FROM gk_app.c WITH OLD_MAC)
 gk_mac_test(mac_input FROM gk_input.c)
 gk_mac_test(mac_file FROM gk_file.c)
-gk_mac_test(mac_sound FROM gk_sound.c gk_data.c)
-gk_mac_test(old_mac_sound SOURCE mac_sound FROM gk_sound.c gk_data.c WITH OLD_MAC)
+gk_mac_test(mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c)
+gk_mac_test(mac_68k_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c WITH MAC_68K)
+gk_mac_test(old_mac_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c WITH OLD_MAC)
 gk_mac_test(mac_screen FROM gk_screen.c gk_full.c WITH __ppc__)
 gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c WITH OLD_MAC)
 # the sanitizer would else put locals on a stack of its own
@@ -62,7 +63,7 @@ set_tests_properties(mac_time old_mac_time PROPERTIES
 # The SDL platform, with either picture
 if(TARGET gk_platform)
     # the test has functions of its own in the place of SDL's
-    gk_test(sdl_sound FROM src/platform/sdl/gk_sound.c ON PkgConfig::SDL2 SEES src/platform)
+    gk_test(sdl_sound FROM src/platform/gk_sound.c src/platform/sdl/gk_speaker.c ON PkgConfig::SDL2 SEES src/platform)
     foreach(screen big se)
         set(dir ${CMAKE_CURRENT_BINARY_DIR}/sdl_${screen})
         file(MAKE_DIRECTORY ${dir})
@@ -71,7 +72,7 @@ if(TARGET gk_platform)
             USER=Tester)
         list(APPEND env GAMEKIT_SCREEN=${screen})       # "big" is no name it knows
         # two programs: Mull takes one that it has seen as done
-        gk_test(sdl_${screen} SOURCE sdl ON gk_platform gk_help)
+        gk_test(sdl_${screen} SOURCE sdl ON gk_platform gk_help ${CMAKE_DL_LIBS})
         set_tests_properties(sdl_${screen} PROPERTIES ENVIRONMENT "${env}")
     endforeach()
 endif()
