@@ -1,0 +1,24 @@
+/*
+ * gk_app.h -- The program's start and end, the machine it runs on, and whose
+ * it is.
+ */
+#ifndef GK_APP_H
+#define GK_APP_H
+
+/* First of all in main. On a Mac: a stack of so many bytes (gk_stack.h), the
+ * Toolbox, and the menus with these resource ids, a 0 after the last and the
+ * Apple menu first; 0: no menus. 0: the program cannot run. */
+int  GkApp_Start(long stack, const short *menus);
+void GkApp_End(void);
+
+/* Ticks or clears an item. Elsewhere there are no menus. */
+void GkApp_Check(short menu, short item, int on);
+
+enum { GK_68000, GK_68K, GK_FAST };     /* GK_FAST: PowerPC and all later */
+int  GkApp_Speed(void);
+
+/* The owner's name as the system has it, made fit as in gk_name.h; its length,
+ * 0 when there is none. */
+int  GkApp_Owner(char *out, int size, int last);
+
+#endif
