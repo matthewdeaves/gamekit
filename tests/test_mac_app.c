@@ -16,7 +16,7 @@ static long sCpu;
 static struct Window sBoxIs, sGame, sManager;
 static WindowPtr sBox, sPort;
 static int sShown = 1;          /* the pointer */
-static int sNoBox, sWaited, sBoxes, sSeen, sNoText, sTexts;
+static int sNoBox, sWaited, sBoxes, sMoved, sSeen, sNoText, sTexts;
 static short sHigh;             /* of the text in the box */
 static char sSaid[40];
 static const char *sOwner, *sMachine;   /* Pascal strings */
@@ -94,13 +94,13 @@ void DisposeWindow(WindowPtr w)
 {
     CHECK(w == sBox && w != NULL && sPort != w && sPort != NULL);
     sBox = NULL;
-    sSeen = 0;
+    sMoved = sSeen = 0;
     sBoxes++;
 }
 void SetPort(GrafPtr w) { sPort = w; }
 void GetPort(GrafPtr *w) { *w = sPort; }
 void GetWMgrPort(GrafPtr *w) { *w = &sManager; }
-void ShowWindow(WindowPtr w) { CHECK(w == sBox); sSeen = 1; }
+void ShowWindow(WindowPtr w) { CHECK(w == sBox && sMoved); sSeen = 1; }
 void SizeWindow(WindowPtr w, short wide, short high, Boolean update)
 {
     CHECK(w == sBox && !sSeen && !update && wide == 320);
@@ -109,6 +109,7 @@ void SizeWindow(WindowPtr w, short wide, short high, Boolean update)
 void MoveWindow(WindowPtr w, short left, short top, Boolean front)
 {
     CHECK(w == sBox && !front && left == 96 && top == (342 - sHigh) / 2 - 12);
+    sMoved = 1;
 }
 
 /* 39 letters a line, of 16 pixels */

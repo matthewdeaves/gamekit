@@ -32,6 +32,8 @@ static void Order(void)
     CHECK(!strcmp(name, "Ann"));
     GkWire_GetText(&w, name, 3);
     CHECK(!strcmp(name, "Eva") && name[6] == '#');
+    GkWire_GetText(&w, name, 0);        /* a field of nothing is there */
+    CHECK(name[0] == 0);
     CHECK(!w.bad && w.at == 15);
     CHECK(GkWire_Get8(&w) == 0 && w.bad);
 }

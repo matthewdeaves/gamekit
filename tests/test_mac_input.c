@@ -317,8 +317,10 @@ static void Windows_And_Programs(void)
     CHECK(!GK_IS_DOWN(keys, GK_CODE_LEFT));     /* that one is another program's */
     Post(osEvt, 1UL << 24 | resumeFlag, 0);
     CHECK(One(&e, 0) && e.what == GK_BACK && !sAway);
+    sDown[0] = GK_CODE_SPACE;
     GkInput_Keys(u.at.odd);
-    CHECK(GK_IS_DOWN(u.at.odd, GK_CODE_LEFT));
+    CHECK(GK_IS_DOWN(u.at.odd, GK_CODE_LEFT) && GK_IS_DOWN(u.at.odd, GK_CODE_SPACE));
+    sDown[0] = 0;
     Post(osEvt, 0xFAUL << 24, 0);
     CHECK(!One(&e, 0));
 }

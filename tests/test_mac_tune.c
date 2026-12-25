@@ -124,6 +124,22 @@ static void Bar_By_Bar(int kind)
     (void)Loudest(3);                           /* not to the end of a bar */
     sCost = 1;
     CHECK(Second_Round(0) == FIRST);
+    GkTune_Play(GK_SILENCE, 0);
+    (void)Loudest(16);
+    sCost = 2700 - LATER;
+    GkTune_Spare(155);                          /* 28345 of 28350, in 11 ticks */
+    GkTune_Play(0, 0);
+    (void)Loudest(12);
+    GkTune_Spare(1000);
+    (void)Loudest(23);
+    CHECK(Loudest(32) < FIRST);                 /* the first bar was too dear */
+    GkTune_Close();
+    CHECK(GkTune_Open() == kind);
+    GkTune_Play(0, 0);
+    (void)Loudest(12);
+    GkTune_Spare(162);
+    (void)Loudest(23);
+    CHECK(Loudest(32) < FIRST);                 /* each later one, by itself */
     GkTune_Close();
 }
 

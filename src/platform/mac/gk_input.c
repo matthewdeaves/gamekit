@@ -217,7 +217,8 @@ void GkInput_Keys(GkKeys keys)
         memset(keys, 0, sizeof(GkKeys));
         return;
     }
-    if ((unsigned long)keys & 1) {      /* the system writes longs there, and a 68000 stops */
+    /* The system writes longs there, and a 68000 stops at an odd address. */
+    if ((unsigned long)keys & 1) {      /* mull-ignore: cxx_and_to_or, a copy each time is only slower */
         GetKeys(now);
         memcpy(keys, now, sizeof(GkKeys));      /* 0.1 ms on a Mac SE */
     } else GetKeys(*(KeyMap *)keys);

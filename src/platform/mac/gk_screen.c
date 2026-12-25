@@ -56,7 +56,7 @@ static void Set_Colours(Colours rgb)
     ColorTable *t = *sColours;
     short i;
 
-    sSeen = 0;
+    sSeen = 0;                  /* mull-ignore: cxx_assign_const, no list has the number 1 either */
     for (i = 0; i < 256; i++) {                 /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         ColorSpec *c = &t->ctTable[i];
         const short all = (short)(rgb[i][0] + rgb[i][1] + rgb[i][2]);
@@ -197,6 +197,7 @@ static int Open_All(const GkScreenAsk *ask, GkPic *out)
     Choose(&all, ask->colours != NULL);
     rgb = sPic.deep ? ask->colours : NULL;
     sWhy = "The game needs a screen of 512 x 340.";
+    /* mull-ignore-next: cxx_sub_to_add, the left edge is 0 */
     if (all.right - all.left < sPic.w || all.bottom - all.top < sPic.h) return 0;
     sWhy = "There is not enough memory.";
     Place(&all);

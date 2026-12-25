@@ -953,13 +953,16 @@ static void Other_Colours(void)
     GkScreen_Touched(0, 0, 16, 16);
     GkScreen_Show();
     CHECK(sSlow == 0 && (**sPixels.pmTable).ctSeed == seed);
-    for (i = 0; i < 2; i++) {           /* the last, then the first of them */
-        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 0x100;
+    for (i = 0; i < 4; i++) {           /* one part of one colour, the last or the first */
+        RGBColor *c = &sTubeColours.ctTable[i & 1 ? 0 : 255].rgb;
+        unsigned short *part = i == 0 ? &c->red : i == 1 ? &c->green : &c->blue;
+
+        *part ^= 0x100;
         sTubeColours.ctSeed++;
         GkScreen_Touched(0, 0, 16, 16);
         GkScreen_Show();
         CHECK(sSlow == i + 1);
-        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 0x100;
+        *part ^= 0x100;
     }
     GkScreen_Close();
 }
