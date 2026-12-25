@@ -14,7 +14,7 @@ covered?                298 us      298 us        366 us
 show 24 x 24            709 us       66 us         81 us    1,610 with the pointer over it
 show all             18,473 us       69 us         83 us
 a sound begun           283 us      283 us        297 us    2,302 us with the ROM's driver alone
-another hum           2,735 us    2,735 us      3,085 us    in demo.c: two loops added
+another hum           2,081 us                              measured at 489918f, with music
 a frame of six cells 13,603 us    7,595 us      8,649 us    10,537 with all voices and the loops in C
 the same, a sound on 14,670 us    7,959 us      8,267 us
 the same, a hum on   13,241 us    7,444 us      8,854 us    it repeats by itself

@@ -1,5 +1,5 @@
 /* gk_time.c -- see gk_time.h. Ms from PeerChess mac/main.c b16b04a; Micros was
- * in the timing builds of all four games. */
+ * in the timing builds of the games. */
 #include <LowMem.h>
 #include <Timer.h>
 #include "gk_mac.h"

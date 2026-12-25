@@ -226,6 +226,33 @@ After 2543041 (25 December 2026).
 - The window is black until the first picture, not white (Midnight Freight, 2 s).
 - System 6 before 6.0.4 has no Gestalt: the program stopped there. Now it is black and
   white on it.
+- A tune whose tempo has a step of 0 ticks, or whose one note lasts longer than 32,767, is
+  refused: the player would have run past its end. No tune of ours has either.
+- A save on a Mac: the old file is put aside, the new one takes its name, then the old one
+  goes. Before, a disk that refused the last step had already lost it. What a stop left
+  half done is put right by the next save, and read right before that. Nothing to do; a
+  file `NAME.old` may be seen after a crash.
+- `GkTune_Break(0)` ends a silence on a Mac too, as on a PC.
+- Names of files are cut at 27 letters on a PC as on a Mac.
+
+*For every repo's tests:*
+
+- `tools/leave-out.sh` and `tools/leaveout.c`, the same files in every repo as `box.sh`: they
+  leave out one assignment or call at a time and run the tests, which Mull never does. Copy
+  both, and write `tests/leave-out.txt`: a line for each source file with the names of its
+  tests, the quickest first. The program must be `test_NAME`, its test in ctest `NAME`, and
+  `-DSANITIZE=ON` known to CMake or harmless. `tools/box.sh pc tools/leave-out.sh`, or with
+  a word of a file's name. With `mac`, `tests/leave-out-68000.txt` and the tests of
+  `gk_simulated_test`: what only a 68000 has. A line that lives gets a test, or goes, or
+  says `leave-out: why`. The count goes beside Mull's in MUTANTS.md. Add the `.sh` to the
+  SCRIPTS of `gk_health`.
+- `gk_simulated(NAME LACKS FROM ...)`: a program for the simulator with a Mac's file in it,
+  whose Toolbox is only there as far as it is reached: `tests/cycles_mac.c` is one, and
+  counts what `GkInput_Next`, `GkScreen_Covered` and `GkScreen_Show` cost.
+- `compose`, `tools/music` in Deep Ping, Midnight Freight, Tiny Thunder and Battle Clans,
+  `tools/art/music` in FuseBots: its `make.sh` takes `$GAMEKIT_DIR/src/studio/studio.c`,
+  `$GAMEKIT_DIR/src/core/tune.c` and `gk_voice.c`, with `-I` for both folders, at the pin.
+  The copies `studio/` and `player/tune.[ch]` go. What it writes must be the same files.
 
 After 1841b8d and f323945 (25 December 2026).
 

@@ -62,7 +62,9 @@ numbers.
   `health`. Four in five changes to the code must make a test fail, in the plain
   part, the Mac's and SDL's each: target `mutants`. One that lives gets a test,
   or its code goes, or a `mull-ignore` with the reason why nothing differs. "The
-  sanitizer stops" is one: `tools/check.sh sanitize` fails, and was seen to.
+  sanitizer stops" is one: `tools/check.sh sanitize` fails, and was seen to. That tool
+  changes sums and comparisons; `tools/leave-out.sh` leaves out an assignment or a call,
+  each in its turn, and all of them must be noticed, or say `leave-out: why`.
 - `src/core/tune.*` came from the composer's repo and is changed here; so is
   `src/studio`, whose tests stay there. `demo/music` is made by its `compose`
   from `demo/music/scores`.
@@ -81,7 +83,8 @@ numbers.
 - Run `tools/check.sh` and `health` before a commit. Commit files by name.
   GitHub's Actions are off while the repo is private: these two and `mutants`
   are the steps of `ci.yml`, in containers, all but macOS. There the mutants run once a week.
-- `tools/box.sh`, `tools/mutants.cmake`: the same file in every repo. `cmake/health.cmake`
+- `tools/box.sh`, `tools/mutants.cmake`, `tools/leave-out.sh`, `tools/leaveout.c`: the same
+  file in every repo. `cmake/health.cmake`
   and `cmake/sim68k.cmake`: the games include them from here.
 - A change of a header is a change in every game: say in the commit what they
   must do.

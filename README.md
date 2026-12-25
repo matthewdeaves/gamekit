@@ -214,8 +214,13 @@ tools/check.sh pc sanitize      #   the tests on Linux, without and with sanitiz
 tools/check.sh 68k              #   the plain part on a simulated 68000; the cycles
 tools/check.sh ppc              #   that it builds for a PowerPC
 tools/box.sh pc cmake --build out/pc --target health    # sizes, dead code, copies
-tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a change? 15 minutes
+tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a change?
+tools/box.sh pc tools/leave-out.sh                      # and a line left out? With mac: the
+                                                        # lines that only a 68000 has
 ```
+
+Each of the last two takes an hour or two. `leave-out.sh` takes a word that a file's name has
+in it, and `mutants` a commit: only what changed since then (`MUTANTS_SINCE`).
 
 On an emulated Mac SE, for the games too (each says at its top how):
 `tools/start-se.sh` runs a program as a script says, and brings back pictures and
