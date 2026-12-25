@@ -77,7 +77,7 @@ void GetKeys(KeyMap map)
     unsigned char *k = (unsigned char *)map;
     int i;
 
-    CHECK(((unsigned long)map & 3) == 0);       /* a 68000 stops at an odd address */
+    CHECK(((unsigned long)map & 1) == 0);       /* a 68000 stops at an odd address */
     memset(map, 0, 16);
     k[GK_CODE_LEFT >> 3] |= 1 << (GK_CODE_LEFT & 7);
     for (i = 0; i < 2; i++) if (sDown[i]) k[sDown[i] >> 3] |= 1 << (sDown[i] & 7);

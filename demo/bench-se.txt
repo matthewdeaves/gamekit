@@ -25,3 +25,9 @@ what the hardware got, and a PC played along with it: of 3,072 ticks of music (5
 s, a bench among them) 2,625 were the tune's, sample for sample, 447 were the
 bells', and none was anything else. A hum stood for 181 ticks as made, and came
 back after a bell.
+
+Since one or two voices go straight into the hardware's words (25 December 2026), with
+music, before and after under the same script: cells a second 644 and 664, a frame of six
+8,699 and 8,550 us, input with the mouse 553 and 534, keys held 168 and 171. What was heard
+is the same for 3,668 ticks in a row, a bell and a hum among them. Tried and thrown away:
+the two regions of "covered?" compared here and not by the trap, 988 us for 366.
