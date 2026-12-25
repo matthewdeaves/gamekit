@@ -246,13 +246,12 @@ static void Expose(void)
     }
 }
 
-void GkFull_MenuBar(int show)
+void GkFull_Bar(int show)
 {
     RgnHandle grey = LMGetGrayRgn();
 
     if (sStrip == NULL || show != sHidden) return;
     sHidden = !show;
-    ShowControlStrip(show);
     if (show) {
         LMSetMBarHeight(sBarHeight);
         CopyRgn(sOldGrey, grey);
@@ -262,6 +261,13 @@ void GkFull_MenuBar(int show)
     }
     Expose();
     if (show) DrawMenuBar();
+}
+
+void GkFull_MenuBar(int show)
+{
+    if (sStrip == NULL) return;
+    ShowControlStrip(show);
+    GkFull_Bar(show);
 }
 
 void GkFull_Keep(void)

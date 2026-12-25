@@ -1,0 +1,26 @@
+wait text "Trash" 90s
+wait for 3s
+click 471 105 hold 80ms
+wait for 100ms
+click 471 105 hold 80ms
+wait for 6s
+click 109 108 hold 80ms
+wait for 100ms
+click 109 108 hold 80ms
+on text "Restart" do fail "the system bomb"
+wait for 12s
+drag 20 10 40 30
+wait for 2s
+if text "last word" then log "About" else fail "no About, or its end is cut"
+screenshot "/out/about.png"
+key space
+wait for 2s
+drag 20 10 40 46
+wait for 2s
+if text "Every item" then log "its own second item" else fail "the second item did nothing"
+key space
+wait for 2s
+drag 50 10 60 108
+expect text "available" 30s
+screenshot "/out/finder.png"
+exit 0

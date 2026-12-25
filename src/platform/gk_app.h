@@ -7,12 +7,14 @@
 
 /* First of all in main. On a Mac: a stack of so many bytes (gk_stack.h), the
  * Toolbox, and the menus with these resource ids, a 0 after the last and the
- * Apple menu first; 0: no menus. 0: the program cannot run. */
+ * Apple menu first; 0: no menus. The items the Apple menu has in the resource are
+ * the game's, each a GK_MENU; desk accessories come below. 0: the program cannot
+ * run. */
 int  GkApp_Start(long stack, const short *menus);
 void GkApp_End(void);
 
-/* A line in a box of its own, until a key or a click: why the game cannot go
- * on. On a Mac the menu bar may be away. */
+/* A text in a box of its own, as high as it needs, until a key or a click: why
+ * the game cannot go on, or About. \r begins a new line. */
 void GkApp_Say(const char *line);
 
 /* Ticks or clears an item. Elsewhere there are no menus. */

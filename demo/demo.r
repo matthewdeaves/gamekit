@@ -3,9 +3,10 @@
 #include "Menus.r"
 
 resource 'MENU' (128, "Apple") {
-    128, textMenuProc, 0x7FFFFFFD, enabled, apple,
+    128, textMenuProc, 0x7FFFFFFB, enabled, apple,
     {
         "About GameKit Demo", noIcon, noKey, noMark, plain;
+        "Its Keys", noIcon, noKey, noMark, plain;
         "-", noIcon, noKey, noMark, plain
     }
 };

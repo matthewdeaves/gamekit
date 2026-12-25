@@ -214,8 +214,12 @@ const char *GkScreen_Why(void) { return sWhy; }
 
 void GkScreen_Close(void)
 {
+    GrafPtr none;
+
     GkScreen_Pointer(1);
     if (sWindow) {
+        GetWMgrPort(&none);             /* ours goes away with it */
+        SetPort(none);
         DisposeWindow(sWindow);
         sWindow = NULL;
     }
@@ -423,6 +427,22 @@ void GkMac_Mouse(Point *p)
     GetMouse(p);
     p->h = (short)(p->h - sLeft);
     p->v = (short)(p->v - sTop);
+}
+
+/* On a colour screen the menu bar is away. On a page that is not busy it comes
+ * when the pointer touches the upper edge, and goes when that has left it. */
+void GkMac_Bar(int busy)
+{
+    Point p;
+    int show = 0;
+
+    if (sWorld == NULL || sAway || (!busy && Button())) return;
+    if (!busy && !sHidden) {
+        SetPort(sWindow);
+        GetMouse(&p);                   /* the window has all of the screen */
+        show = p.v <= GetMBarHeight();
+    }
+    GkFull_Bar(show);
 }
 
 /* Black around the picture, and the picture unless the game must draw it. */

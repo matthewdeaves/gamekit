@@ -412,6 +412,18 @@ static void Do(int c)
     }
 }
 
+/* The Apple menu's own two */
+static void Tell(int item)
+{
+    if (item == 1)
+        GkApp_Say("GameKit Demo, what the classic Mac games share: a screen, sound, music and "
+                  "input for every Mac from the SE to Mac OS 9.\r"
+                  "By Matthew Deaves, 2026. Free to use, copy and change. "
+                  "And this is the last word.");
+    else GkApp_Say("Every item of the File menu has its letter as a key. Esc: quit");
+    sRedraw = 1;
+}
+
 static void Take(const GkEvent *e)
 {
     static const char kItem[] = { 0, 's', 'b', 'd', 'm', 0, GK_ESC };
@@ -419,6 +431,7 @@ static void Take(const GkEvent *e)
     Note(e);
     if (e->what == GK_KEY) Do(e->key);
     if (e->what == GK_MENU && e->menu == 129) Do(kItem[e->item]);
+    if (e->what == GK_MENU && e->menu == 128) Tell(e->item);
     if (e->what == GK_BACK || e->what == GK_REDRAW) sRedraw = 1;
     if (e->what == GK_BACK || e->what == GK_MENU)   /* shown for the other */
         GkScreen_Pointer(!GkScreen_Direct());
@@ -465,7 +478,8 @@ int main(int argc, char **argv)
     while (!sQuit) {
         int covered = GkScreen_Covered();
 
-        while (GkInput_Next(&e, covered ? 0 : GK_BUSY | GK_MOUSE)) Take(&e);
+        /* in colour not busy, as a title: there the menu bar comes to the pointer */
+        while (GkInput_Next(&e, covered ? 0 : sPic.deep ? GK_MOUSE : GK_BUSY | GK_MOUSE)) Take(&e);
         if (sQuit || GkScreen_Covered()) continue;
         if (sRedraw) Draw_Page();
         Frame();

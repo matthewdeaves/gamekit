@@ -50,6 +50,8 @@ static ColorTable sTubeColours, *sTubeColoursAt = &sTubeColours;
 static ColorTable sWorldColours, *sWorldColoursAt = &sWorldColours, sPalette;
 static int sHasPalette, sSet;   /* the window has it; the screen's entries were set */
 static short sBar, sMode, sBarDrawn;
+static struct Window sManager;  /* the window manager's port */
+static int sMouseV = 200, sButton;
 static int sPointer, sStrip, sSetFails, sNoList;
 static int sLive, sFailAt;      /* what is not given back; which one is refused */
 static int sSlow, sCopies, sShields, sPainted, sShown, sUnlockable;
@@ -306,11 +308,13 @@ WindowPtr NewCWindow(void *room, const Rect *r, ConstStr255Param title, Boolean 
 void ShowWindow(WindowPtr w) { CHECK(w == &sOurs); sShown = 1; }
 void SelectWindow(WindowPtr w) { sFront = w; }
 WindowPtr FrontWindow(void) { return sFront; }
-void DisposeWindow(WindowPtr w) { CHECK(w == &sOurs); sFront = NULL; sHasPalette = 0; sShown = 0; sLive--; }
-void SetPort(WindowPtr w) { CHECK(w == &sOurs); qd.thePort = w; }
+void DisposeWindow(WindowPtr w) { CHECK(w == &sOurs); CHECK(qd.thePort == &sManager); sFront = NULL; sHasPalette = 0; sShown = 0; sLive--; }
+void GetWMgrPort(GrafPtr *w) { *w = &sManager; }
+void SetPort(GrafPtr w) { CHECK(w == &sOurs || w == &sManager); qd.thePort = w; }
+Boolean Button(void) { return (Boolean)sButton; }
 void LocalToGlobal(Point *p) { CHECK(qd.thePort == &sOurs); p->h -= sOurs.portBits.bounds.left; p->v -= sOurs.portBits.bounds.top; }
 void GlobalToLocal(Point *p) { CHECK(qd.thePort == &sOurs); p->h += sOurs.portBits.bounds.left; p->v += sOurs.portBits.bounds.top; }
-void GetMouse(Point *p) { p->h = 300; p->v = 200; GlobalToLocal(p); }
+void GetMouse(Point *p) { p->h = 300; p->v = (short)sMouseV; GlobalToLocal(p); }
 
 /* ---- Pointer, menu bar, Control Strip ---- */
 
@@ -788,7 +792,7 @@ static void Other_List(void)
         bad += seen->red != (255 - i) * 257 || seen->green != i * 257 || seen->blue != 9 * 257;
         bad += memcmp(seen, ours, sizeof(*seen)) != 0;
     }
-    CHECK(!bad && sWorldColours.ctSeed != seed);
+    CHECK(!bad && sWorldColours.ctSeed > seed);         /* the system must look again */
     GkScreen_Touched(0, 0, 16, 16);
     GkScreen_Show();
     CHECK(sSet == 1 && sCopies == 1 && !sSlow);
@@ -888,6 +892,64 @@ static void Other_Colours(void)
     GkScreen_Close();
 }
 
+/* The menu bar at the upper edge of a page that is not busy */
+static void Bar_Comes(void)
+{
+    GkPic pic;
+
+    Switch_On(&kMachine[4]);
+    sStrip = 1;
+    CHECK(Open(0, &pic) && !sStrip);
+    GkMac_Bar(0);
+    sMouseV = 1;
+    GkMac_Bar(0);
+    CHECK(sBar == 0);
+    sMouseV = 0;
+    GkMac_Bar(1);                       /* in play */
+    CHECK(sBar == 0);
+    sButton = 1;                        /* something is dragged there */
+    GkMac_Bar(0);
+    CHECK(sBar == 0);
+    sButton = 0;
+    GkScreen_Pointer(0);                /* a game without the mouse */
+    GkMac_Bar(0);
+    CHECK(sBar == 0);
+    GkScreen_Pointer(1);
+    Others_Port();
+    GkMac_Bar(0);
+    CHECK(sBar == BAR && !sStrip);
+    sMouseV = BAR;
+    GkMac_Bar(0);
+    CHECK(sBar == BAR);
+    GkMac_Suspend(1);
+    CHECK(sBar == BAR && sStrip);       /* all is the other program's */
+    sMouseV = 200;
+    GkMac_Bar(0);
+    CHECK(sBar == BAR);
+    GkMac_Suspend(0);
+    CHECK(sBar == 0 && !sStrip);
+    sMouseV = 0;
+    GkMac_Bar(0);
+    sButton = 1;
+    GkMac_Bar(1);                       /* play begins, with a click */
+    CHECK(sBar == 0);
+    sButton = 0;
+    GkMac_Bar(0);
+    sMouseV = BAR + 1;
+    GkMac_Bar(0);
+    CHECK(sBar == 0);
+    sMouseV = 200;
+    GkScreen_Close();
+    GkMac_Bar(0);
+    CHECK(sStrip && sBar == BAR);
+    Switch_On(&kMachine[0]);
+    CHECK(Open(0, &pic));
+    Others_Port();
+    GkMac_Bar(0);                       /* it is always there */
+    CHECK(sBar == BAR && qd.thePort == NULL);
+    GkScreen_Close();
+}
+
 /* The Control Strip comes up while the game runs: with the next whole page it
  * goes. */
 static void Strip_Comes(void)
@@ -984,5 +1046,6 @@ TESTS(Mac_Screen)
     Black_Twice();
     Other_Colours();
     Strip_Comes();
+    Bar_Comes();
     Full();
 }

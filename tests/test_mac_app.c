@@ -10,12 +10,13 @@ struct Menu { short id, items, inserted, checked; };
 
 __typeof__(qd) qd;
 
-static struct Menu sMenu[2] = { { 128, 0, 0, 0 }, { 129, 0, 0, 0 } };
+static struct Menu sMenu[2] = { { 128, 3, 0, 0 }, { 129, 0, 0, 0 } };
 static int sSteps, sDrawn, sLeft, sMasters, sFlushed, sArrow;
 static long sCpu;
-static struct Window sBoxIs;
+static struct Window sBoxIs, sGame, sManager;
 static WindowPtr sBox, sPort;
-static int sNoBox, sWaited, sBoxes;
+static int sNoBox, sWaited, sBoxes, sSeen, sNoText, sTexts;
+static short sHigh;             /* of the text in the box */
 static char sSaid[40];
 static const char *sOwner, *sMachine;   /* Pascal strings */
 
@@ -55,21 +56,59 @@ WindowPtr NewWindow(void *room, const Rect *r, ConstStr255Param title, Boolean s
                     short kind, WindowPtr behind, Boolean goAway, long about)
 {
     /* #lizard forgives: the Toolbox wants eight parameters */
-    CHECK(!room && title[0] == 0 && seen && kind == dBoxProc && behind == (WindowPtr)-1L);
-    CHECK(!goAway && !about && r->left == 96 && r->right == 416 && r->bottom == 160);
+    CHECK(!room && title[0] == 0 && !seen && kind == dBoxProc && behind == (WindowPtr)-1L);
+    CHECK(!goAway && !about && r->right - r->left == 320);
     if (!sNoBox) sBox = &sBoxIs;
     return sBox;
 }
 
-void DisposeWindow(WindowPtr w) { CHECK(w == sBox && w != NULL); sBox = NULL; sBoxes++; }
-void SetPort(WindowPtr w) { sPort = w; }
+/* The port must not be a window that is gone. */
+void DisposeWindow(WindowPtr w)
+{
+    CHECK(w == sBox && w != NULL && sPort != w && sPort != NULL);
+    sBox = NULL;
+    sSeen = 0;
+    sBoxes++;
+}
+void SetPort(GrafPtr w) { sPort = w; }
+void GetPort(GrafPtr *w) { *w = sPort; }
+void GetWMgrPort(GrafPtr *w) { *w = &sManager; }
+void ShowWindow(WindowPtr w) { CHECK(w == sBox); sSeen = 1; }
+void SizeWindow(WindowPtr w, short wide, short high, Boolean update)
+{
+    CHECK(w == sBox && !sSeen && !update && wide == 320);
+    sHigh = (short)(high - 24);
+}
+void MoveWindow(WindowPtr w, short left, short top, Boolean front)
+{
+    CHECK(w == sBox && !front && left == 96 && top == (342 - sHigh) / 2 - 12);
+}
+
+/* 39 letters a line, of 16 pixels */
+TEHandle TENew(const Rect *to, const Rect *seen)
+{
+    static __typeof__(**(TEHandle)0) text, *at = &text;
+
+    CHECK(sPort == sBox && to->right - to->left == 296 && seen == to);
+    if (sNoText) return NULL;
+    sTexts++;
+    text.nLines = 0;
+    text.lineHeight = 16;
+    return &at;
+}
+void TESetText(const void *text, long length, TEHandle to)
+{
+    CHECK(text != NULL);
+    (**to).nLines = (short)((length + 38) / 39);
+}
+void TEDispose(TEHandle t) { CHECK(t != NULL); sTexts--; }
 void SystemTask(void) { sWaited++; }
 
 void TETextBox(const void *text, long length, const Rect *box, int just)
 {
-    CHECK(sPort == sBox && sBox && just == teFlushDefault && length < 39);
-    CHECK(box->left == 12 && box->top == 12 && box->right == 308 && box->bottom == 52);
-    memcpy(sSaid, text, (size_t)length);
+    CHECK(sPort == sBox && sBox && sSeen && just == teFlushDefault);
+    CHECK(box->left == 12 && box->top == 12 && box->right == 308 && box->bottom == 12 + sHigh);
+    strncpy(sSaid, (const char *)text, length < 39 ? (size_t)length : 39);
 }
 
 Boolean GetNextEvent(int mask, EventRecord *e)
@@ -86,6 +125,7 @@ MenuHandle GetMenuHandle(short id)
 }
 
 void AppendResMenu(MenuHandle m, ResType type) { CHECK(type == 'DRVR'); m->items++; }
+short CountMenuItems(MenuHandle m) { return m->items; }
 void InsertMenu(MenuHandle m, short before) { CHECK(before == 0); m->inserted++; }
 void DrawMenuBar(void) { sDrawn++; }
 void CheckItem(MenuHandle m, short item, Boolean on) { m->checked = (short)(on ? item : 0); }
@@ -114,9 +154,10 @@ static void Start(void)
     static const short kMenus[3] = { 128, 129, 0 }, kMissing[3] = { 128, 131, 0 };
 
     CHECK(GkApp_Start(5000, kMenus));
-    CHECK(sSteps == 8 && sDrawn == 1 && GkMac_Apple() == 128);
+    CHECK(sSteps == 8 && sDrawn == 1);
+    CHECK(!GkMac_Desk(128, 1) && !GkMac_Desk(128, 3) && GkMac_Desk(128, 4) && !GkMac_Desk(129, 4));
     CHECK(sMasters == 4 && sFlushed == 1);
-    CHECK(sMenu[0].items == 1 && sMenu[1].items == 0);
+    CHECK(sMenu[0].items == 4 && sMenu[1].items == 0);
     CHECK(sMenu[0].inserted == 1 && sMenu[1].inserted == 1);
     sSteps = 0;
     CHECK(!GkApp_Start(5000, kMissing));
@@ -155,17 +196,35 @@ static void Owner(void)
     CHECK(GkApp_Owner(name, 12, 126) == 11 && !strcmp(name, "Annabel Lee"));
 }
 
+static void Say(void)
+{
+    sFlushed = 0;
+    GkApp_Say("No room");
+    CHECK(!strcmp(sSaid, "No room") && sWaited == 2 && sBoxes == 1 && sFlushed == 1 && sArrow == 1);
+    CHECK(sHigh == 16 && sPort == &sManager);           /* there was none */
+    sPort = &sGame;
+    sWaited = 0;
+    GkApp_Say("A text of five lines at 39 letters each, so that nobody has to guess what it "
+              "says in the end: how a game gets more memory, which is the one thing a player "
+              "can do about it.");
+    CHECK(sHigh == 5 * 16 && sPort == &sGame && sBoxes == 2 && !sTexts);
+    sNoText = 1;
+    sWaited = 0;
+    GkApp_Say("No room");
+    CHECK(sHigh == 32 && sBoxes == 3 && !sTexts);
+    sNoBox = 1;
+    GkApp_Say("");
+    CHECK(sWaited == 2 && sBoxes == 3 && sPort == &sGame);
+}
+
 TESTS(Mac_App)
 {
     Start();
     Speed();
     Owner();
-    sFlushed = 0;
-    GkApp_Say("No room");
-    CHECK(!strcmp(sSaid, "No room") && sWaited == 2 && sBoxes == 1 && sFlushed == 1 && sArrow == 1);
-    sNoBox = 1;
-    GkApp_Say("");
-    CHECK(sWaited == 2 && sBoxes == 1);
+    qd.screenBits.bounds.right = 512;
+    qd.screenBits.bounds.bottom = 342;
+    Say();
     GkApp_End();
     CHECK(sLeft == 1);
 }

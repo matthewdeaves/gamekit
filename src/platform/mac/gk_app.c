@@ -18,9 +18,9 @@
 #include "gk_name.h"
 #include "gk_stack.h"
 
-static short sApple;
+static short sApple, sOwn;      /* the Apple menu, and its items that are the game's */
 
-short GkMac_Apple(void) { return sApple; }
+int GkMac_Desk(short menu, short item) { return menu == sApple && item > sOwn; }
 
 int GkApp_Start(long stack, const short *menus)
 {
@@ -43,7 +43,10 @@ int GkApp_Start(long stack, const short *menus)
         MenuHandle m = GetMenu(*menus);
 
         if (m == NULL) return 0;
-        if (*menus == sApple) AppendResMenu(m, 'DRVR');
+        if (*menus == sApple) {
+            sOwn = CountMenuItems(m);
+            AppendResMenu(m, 'DRVR');
+        }
         InsertMenu(m, 0);
     }
     DrawMenuBar();
@@ -55,23 +58,51 @@ void GkApp_End(void)
     ExitToShell();
 }
 
+/* As many rows of pixels as the text takes in the port, so wide */
+static short Height(const char *line, short wide)
+{
+    TEHandle text;
+    Rect r;
+    short high;
+
+    SetRect(&r, 0, 0, wide, 32);
+    text = TENew(&r, &r);
+    if (text == NULL) return 32;
+    TESetText(line, (long)strlen(line), text);
+    high = (short)((**text).nLines * (**text).lineHeight);
+    TEDispose(text);
+    return high;
+}
+
 /* No Alert: that needs resources, and this comes when little works. */
 void GkApp_Say(const char *line)
 {
+    enum { WIDE = 320, EDGE = 12 };
+    const Rect *all = &qd.screenBits.bounds;
     WindowPtr box;
+    GrafPtr was;
     EventRecord e;
     Rect r;
+    short high;
 
-    SetRect(&r, 96, 100, 416, 160);
-    box = NewWindow(NULL, &r, (ConstStr255Param)"", true, dBoxProc,
+    GetPort(&was);              /* the box's goes away with it */
+    if (was == NULL) GetWMgrPort(&was);
+    SetRect(&r, 0, 0, WIDE, 2 * EDGE);
+    box = NewWindow(NULL, &r, (ConstStr255Param)"", false, dBoxProc,
                     (WindowPtr)-1L, false, 0);
     if (box == NULL) return;
     SetPort(box);
     InitCursor();
-    SetRect(&r, 12, 12, 308, 52);
+    high = Height(line, WIDE - 2 * EDGE);
+    SizeWindow(box, WIDE, (short)(high + 2 * EDGE), false);
+    MoveWindow(box, (short)((all->right - WIDE) / 2),
+               (short)((all->bottom - high) / 2 - EDGE), false);
+    ShowWindow(box);
+    SetRect(&r, EDGE, EDGE, WIDE - EDGE, (short)(EDGE + high));
     TETextBox(line, (long)strlen(line), &r, teFlushDefault);
     FlushEvents(mDownMask | keyDownMask, 0);
     while (!GetNextEvent(mDownMask | keyDownMask, &e)) SystemTask();
+    SetPort(was);
     DisposeWindow(box);
 }
 

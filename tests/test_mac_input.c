@@ -20,6 +20,9 @@ static short sWaiting, sTaken;  /* in sQueue */
 static int sAsked, sUpdates, sOpened, sDeskClicks, sCovered, sDirect, sAway;
 static int sLooked;             /* for what covers the picture */
 static int sDown[2];            /* keys that are held, besides Left; 0: none */
+static int sBars, sBusy;        /* how often the menu bar was thought of */
+static struct Window sTheirs;   /* a desk accessory's */
+static WindowPtr sPort = &sOurs;
 static int sLit, sPorts, sShown, sBegun, sEnded;
 static int sRound;              /* the queue ends where it began */
 static UInt32 sSlept;
@@ -33,7 +36,8 @@ static long sChoice;
 
 unsigned long GkTime_Ticks(void) { return sNow; }
 WindowPtr GkMac_Window(void) { return sOpen; }
-short GkMac_Apple(void) { return APPLE; }
+int GkMac_Desk(short menu, short item) { return menu == APPLE && item > 2; }
+void GkMac_Bar(int busy) { sBars++; sBusy = busy; }
 void GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; }
 void GkMac_Suspend(int away) { sAway = away; }
 void GkMac_ToPicture(Point *p) { CHECK(sOpen); p->h -= LEFT; p->v -= TOP; }
@@ -81,7 +85,8 @@ void GetKeys(KeyMap map)
     for (i = 0; i < 2; i++) if (sDown[i]) k[sDown[i] >> 3] |= 1 << (sDown[i] & 7);
 }
 Boolean Button(void) { return sButton; }
-void SetPort(WindowPtr w) { CHECK(w == &sOurs); sPorts++; }
+void SetPort(GrafPtr w) { CHECK(w == &sOurs); sPort = w; sPorts++; }
+void GetPort(GrafPtr *w) { *w = sPort; }
 short FindWindow(Point p, WindowPtr *w) { (void)p; *w = sHit; return sPart; }
 WindowPtr FrontWindow(void) { return sFront; }
 void SelectWindow(WindowPtr w) { sFront = w; }
@@ -98,7 +103,7 @@ void GetMenuItemText(MenuHandle m, short item, Str255 name)
     name[0] = 1;
     name[1] = (unsigned char)item;
 }
-short OpenDeskAcc(ConstStr255Param name) { sOpened = name[1]; return 0; }
+short OpenDeskAcc(ConstStr255Param name) { sOpened = name[1]; sPort = &sTheirs; return 0; }
 
 /* ---- */
 
@@ -173,13 +178,19 @@ static void Menus(void)
     sChoice = (long)APPLE << 16 | 1;
     Post(mouseDown, 0, 0);
     CHECK(One(&e, 0) && e.what == GK_MENU && e.menu == APPLE && e.item == 1);
+    sChoice = (long)APPLE << 16 | 2;
+    Post(mouseDown, 0, 0);
+    CHECK(One(&e, 0) && e.menu == APPLE && e.item == 2 && !sOpened);    /* the game's too */
     sChoice = (long)APPLE << 16 | 4;
     Post(mouseDown, 0, 0);
-    CHECK(!One(&e, 0) && sOpened == 4);
+    CHECK(!One(&e, 0) && sOpened == 4 && sPort == &sOurs);
     sChoice = 129L << 16 | 4;
     Post(mouseDown, 0, 0);
     CHECK(One(&e, 0) && e.menu == 129 && e.item == 4);
-    CHECK(sLit == 5 && sPorts == 1 && sShown == 3);     /* a pointer to choose with */
+    CHECK(sLit == 6 && sPorts == 1 && sShown == 4);     /* a pointer to choose with */
+    sBars = 0;
+    CHECK(!One(&e, 0) && sBars == 1 && !sBusy);
+    CHECK(!One(&e, GK_BUSY) && sBars == 2 && sBusy);
 }
 
 static void Mouse(void)

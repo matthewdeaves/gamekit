@@ -41,6 +41,8 @@ typedef struct {
  * key or a click waits, or twice a second: each time gives other programs some
  * 20 ms on a Mac SE. Without it a pass may wait for a tick, and then a program
  * leaves the machine to others: so while the picture is covered, always.
+ * Where a colour Mac's menu bar is away, it comes without GK_BUSY when the
+ * pointer, if shown, touches the upper edge.
  * GK_MOUSE: GK_MOVE and GK_RELEASE are wanted too, not only GK_PRESS. */
 enum { GK_BUSY = 1, GK_MOUSE = 2 };
 int GkInput_Next(GkEvent *e, int flags);

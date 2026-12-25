@@ -381,6 +381,13 @@ call here says so in this list.
   of it the wait for the blanking, and 7 on Mac OS 9; in thousands of colours all
   is copied. On the small picture it does nothing. A game that calls it and then
   opens the screen again gives its present list to `GkScreen_Open`.
+- `GkApp_Say` makes its box as high as the text and gives the port back, so it does
+  for About too; `\r` begins a new line.
+- The Apple menu: all items it has in the game's resource are the game's and come
+  as `GK_MENU`, not the first alone.
+- On a colour Mac the menu bar is away, and comes when the pointer touches the
+  upper edge: on a page where the game calls `GkInput_Next` without `GK_BUSY` and
+  shows the pointer. A title without a pointer must show it, or name the keys.
 - The 256 colours: the first is white and the last black, in every list. Black or
   white once more in between was slow on a Mac II, where all was translated (7
   cells a second, not 150); GameKit now sees to that, no list has to change.

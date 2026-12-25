@@ -15,6 +15,7 @@ int  GkFull_Enter(void);
 void GkFull_Leave(void);                /* all as it was */
 
 void GkFull_MenuBar(int show);          /* for a dialog, or another program */
+void GkFull_Bar(int show);              /* the same, but the Control Strip stays away */
 void GkFull_Keep(void);                 /* the Control Strip came back: away */
 
 #endif

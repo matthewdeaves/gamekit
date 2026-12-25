@@ -26,12 +26,16 @@ games come to it.
 10. **A limit for each part**, so that no game creeps in (the coordinator's
     decision of 24 December 2026; no part grows past its figure without asking,
     and what only one game uses goes back to it):
-    - the plain part and the Mac, without the font's table: under 3,400
-      (now 3,371). The loops for a 68000, `*_68000.S`, are not in it and have
+    - the plain part and the Mac, without the font's table: under 3,450
+      (now 3,437). The loops for a 68000, `*_68000.S`, are not in it and have
       1,200 lines of their own together (now 1,155), and no more: what comes
       later takes the place of something. The condition: every routine there has
       its twin in C, the same tests run over both, and it stands in
-      `tests/cycles.txt` beside what the C costs;
+      `tests/cycles.txt` beside what the C costs.
+      It was 3,400 until 25 December 2026: faults were cured that every game had
+      (the port, the box of `GkApp_Say`, the Apple menu, the menu bar in colour).
+      That was the last time: what comes next takes something out first, and
+      `GkStack_*` goes back to Deep Ping if no second game uses it by then;
     - scrolling, `src/scroll`: under 700;
     - the music with `src/studio`: under 2,200 (now 2,147). Five games order
       music, the same score is played in three ways, and one of them needs

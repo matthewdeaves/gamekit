@@ -41,20 +41,21 @@ static void Begin(GkEvent *out, int shift, int option, unsigned long when)
     out->when = when;
 }
 
-/* The Apple menu but for its first item is the system's. */
 static int Take_Menu(GkEvent *out, long choice)
 {
     Str255 name;
+    GrafPtr was;
 
     out->what = GK_MENU;
     out->menu = (short)(choice >> 16);
     out->item = (short)(choice & 0xFFFF);
     HiliteMenu(0);
     if (out->menu == 0) return 0;
-    if (out->item == 1 || out->menu != GkMac_Apple()) return 1;
+    if (!GkMac_Desk(out->menu, out->item)) return 1;
     GetMenuItemText(GetMenuHandle(out->menu), out->item, name);
+    GetPort(&was);
     (void)OpenDeskAcc(name);
-    SetPort(GkMac_Window());
+    SetPort(was);
     return 0;
 }
 
@@ -205,6 +206,7 @@ int GkInput_Next(GkEvent *out, int flags)
     }
     pressed = 0;
     left = A_PASS;
+    GkMac_Bar(flags & GK_BUSY);
     return 0;
 }
 

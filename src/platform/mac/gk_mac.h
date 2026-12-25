@@ -9,14 +9,15 @@
 
 WindowPtr GkMac_Window(void);
 
-/* From gk_input.c to gk_app.c: the id of the Apple menu, 0: none */
-short GkMac_Apple(void);
+/* From gk_input.c to gk_app.c: the item is a desk accessory, not the game's */
+int GkMac_Desk(short menu, short item);
 
 /* and to gk_screen.c */
 void GkMac_Exposed(void);               /* the system wants the window again */
 void GkMac_Suspend(int away);           /* another program came or went */
 void GkMac_ToPicture(Point *p);         /* from the screen's coordinates */
 void GkMac_Mouse(Point *p);             /* where it is now, in the picture's */
+void GkMac_Bar(int busy);               /* the menu bar comes to the pointer */
 
 /* A fixed address, which the compiler would take for a mistake */
 #ifndef LowMem                          /* the tests have their own */
