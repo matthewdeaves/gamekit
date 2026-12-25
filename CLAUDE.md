@@ -27,7 +27,7 @@ games come to it.
     decision of 24 December 2026; no part grows past its figure without asking,
     and what only one game uses goes back to it):
     - the plain part and the Mac, without the font's table: under 3,400
-      (now 3,321). The loops for a 68000, `*_68000.S`, are not in it and have
+      (now 3,371). The loops for a 68000, `*_68000.S`, are not in it and have
       1,200 lines of their own together (now 1,155), and no more: what comes
       later takes the place of something. The condition: every routine there has
       its twin in C, the same tests run over both, and it stands in
@@ -36,7 +36,7 @@ games come to it.
     - the music with `src/studio`: under 2,200 (now 2,147). Five games order
       music, the same score is played in three ways, and one of them needs
       interrupts, which no game should have to get right twice;
-    - SDL2: under 1,000 (now 898).
+    - SDL2: under 1,000 (now 905).
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.

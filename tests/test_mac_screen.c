@@ -47,7 +47,8 @@ static struct Window sOurs, *sFront;
 static PixMap sTube, *sTubeAt = &sTube, sPixels, *sPixelsAt = &sPixels;
 static GDevice sDevice, *sDeviceAt = &sDevice;
 static ColorTable sTubeColours, *sTubeColoursAt = &sTubeColours;
-static CTabHandle sPalette;     /* of the window */
+static ColorTable sWorldColours, *sWorldColoursAt = &sWorldColours, sPalette;
+static int sHasPalette, sSet;   /* the window has it; the screen's entries were set */
 static short sBar, sMode, sBarDrawn;
 static int sPointer, sStrip, sSetFails, sNoList;
 static int sLive, sFailAt;      /* what is not given back; which one is refused */
@@ -202,7 +203,8 @@ OSErr NewGWorld(GWorldPtr *w, short depth, const Rect *r, CTabHandle t, GDHandle
     if (!*w) return -108;
     sPixels.baseAddr = (Ptr)*w;
     sPixels.rowBytes = (short)(656 | 0x8000);
-    sPixels.pmTable = t;
+    sWorldColours = **t;                /* a copy, as the system makes */
+    sPixels.pmTable = &sWorldColoursAt;
     return noErr;
 }
 
@@ -211,23 +213,49 @@ PixMapHandle GetGWorldPixMap(GWorldPtr w) { CHECK((Ptr)w == sPixels.baseAddr); r
 Boolean LockPixels(PixMapHandle pm) { CHECK(pm == &sPixelsAt); return !sUnlockable; }
 Ptr GetPixBaseAddr(PixMapHandle pm) { return (**pm).baseAddr; }
 
-static CTabHandle sPaletteFrom;
-
 PaletteHandle NewPalette(short n, CTabHandle t, short usage, short tolerance)
 {
     CHECK(n == 256 && usage == pmTolerant + pmExplicit && !tolerance);
-    sPaletteFrom = t;
+    sPalette = **t;
     return (PaletteHandle)New(1);
 }
 
 void DisposePalette(PaletteHandle p) { Gone(p); }
-void SetPalette(WindowPtr w, PaletteHandle p, Boolean updates) { CHECK(w == &sOurs && p && updates); sPalette = sPaletteFrom; }
+void SetPalette(WindowPtr w, PaletteHandle p, Boolean updates) { CHECK(w == &sOurs && p && updates); sHasPalette = 1; }
+
+void CTab2Palette(CTabHandle t, PaletteHandle p, short usage, short tolerance)
+{
+    CHECK(p != NULL && usage == pmTolerant + pmExplicit && !tolerance);
+    sPalette = **t;
+}
+
+static GDHandle sNow;           /* what is drawn on */
+
+GDHandle GetGDevice(void) { return sNow; }
+void SetGDevice(GDHandle d) { sNow = d; }
+
+void SetEntries(short first, short last, ColorSpec *colours)
+{
+    CHECK(sNow == &sDeviceAt && !first && last == 255 && sLockState == 100 && sTube.pixelSize == 8);
+    memcpy(sTubeColours.ctTable, colours, 256 * sizeof(ColorSpec));
+    sTubeColours.ctSeed = GetCTSeed();
+    sSet++;
+}
 
 void ActivatePalette(WindowPtr w)
 {
+    int i;
+
     CHECK(w == &sOurs);
-    if (sTube.pixelSize != 8 || !sPalette) return;
-    memcpy(sTubeColours.ctTable, (**sPalette).ctTable, 256 * sizeof(ColorSpec));
+    if (sTube.pixelSize != 8 || !sHasPalette) return;
+    for (i = 0; i < 256; i++) {
+        const RGBColor *c = &sPalette.ctTable[i].rgb;
+        const int black = !(c->red | c->green | c->blue), white = (c->red & c->green & c->blue) == 65535;
+
+        /* the system's own black and white are enough for it */
+        if ((black && i < 255) || (white && i > 0)) continue;
+        sTubeColours.ctTable[i].rgb = *c;
+    }
     sTubeColours.ctSeed = GetCTSeed();
 }
 
@@ -278,7 +306,7 @@ WindowPtr NewCWindow(void *room, const Rect *r, ConstStr255Param title, Boolean 
 void ShowWindow(WindowPtr w) { CHECK(w == &sOurs); sShown = 1; }
 void SelectWindow(WindowPtr w) { sFront = w; }
 WindowPtr FrontWindow(void) { return sFront; }
-void DisposeWindow(WindowPtr w) { CHECK(w == &sOurs); sFront = NULL; sPalette = NULL; sShown = 0; sLive--; }
+void DisposeWindow(WindowPtr w) { CHECK(w == &sOurs); sFront = NULL; sHasPalette = 0; sShown = 0; sLive--; }
 void SetPort(WindowPtr w) { CHECK(w == &sOurs); qd.thePort = w; }
 void LocalToGlobal(Point *p) { CHECK(qd.thePort == &sOurs); p->h -= sOurs.portBits.bounds.left; p->v -= sOurs.portBits.bounds.top; }
 void GlobalToLocal(Point *p) { CHECK(qd.thePort == &sOurs); p->h += sOurs.portBits.bounds.left; p->v += sOurs.portBits.bounds.top; }
@@ -649,6 +677,20 @@ static void One(const Machine *m, int direct)
     CHECK(As_It_Was() && !GkScreen_Direct());
 }
 
+static unsigned char sEvening[256][3];
+
+static const unsigned char (*Evening(void))[3]
+{
+    int i;
+
+    for (i = 0; i < 256; i++) {
+        sEvening[i][0] = (unsigned char)(255 - i);
+        sEvening[i][1] = (unsigned char)i;
+        sEvening[i][2] = 9;
+    }
+    return (const unsigned char (*)[3])sEvening;
+}
+
 /* The n-th thing that is asked for is not to be had, for every n. */
 static void Without_Memory(const Machine *m, int direct)
 {
@@ -660,6 +702,8 @@ static void Without_Memory(const Machine *m, int direct)
         sFailAt = n;
         if (Open(direct, &pic)) {
             CHECK(pic.bits != NULL && GkMac_Window() == &sOurs);
+            GkScreen_Colours(Evening());        /* without a palette too */
+            GkScreen_Show();
             GkScreen_Close();
         } else {
             refused++;
@@ -687,7 +731,7 @@ static void No_Colours(void)
     CHECK(sMode == 1 && sBar == BAR);
     sX = 160;
     sY = (short)(BAR + (624 - BAR - 320) / 2);
-    sShields = 0;
+    sShields = sSlow = 0;
     Showing(&p, 0);
     GkScreen_Close();
 }
@@ -710,6 +754,58 @@ static void Colours(void)
             || c->rgb.green != sColours[i][1] * 257 || c->rgb.blue != sColours[i][2] * 257;
     }
     CHECK(!bad);
+    GkScreen_Close();
+}
+
+/* Evening falls: the picture's numbers get other colours with the next Show. In 256
+ * colours nothing is copied for it, else all is. */
+static void Other_List(void)
+{
+    static const Machine kThousands = { "640 x 480, thousands", 640, 480, 16, 0x230, 0, 1, 0, 1, 640, GK_FULL_SMALL };
+    GkPic pic;
+    long seed;
+    int i, bad = 0;
+
+    Switch_On(&kMachine[4]);
+    CHECK(Open(0, &pic));
+    sX = sY = 0;
+    GkScreen_Touched(0, 0, 640, 480);
+    GkScreen_Show();
+    seed = sWorldColours.ctSeed;
+    sSet = sCopies = sSlow = 0;
+    GkScreen_Colours(Evening());
+    memset(sEvening, 0, sizeof(sEvening));      /* it was copied */
+    GkMac_Suspend(1);
+    GkScreen_Show();                            /* another program's colours are left alone */
+    CHECK(!sSet);
+    GkMac_Suspend(0);
+    GkScreen_Show();
+    CHECK(sSet == 1 && !sCopies && sNow == NULL && sLockState == 5);
+    CHECK(!memcmp(&sPalette.ctTable, &sTubeColours.ctTable, sizeof(sPalette.ctTable)));
+    for (i = 0; i < 256; i++) {
+        const RGBColor *seen = &sTubeColours.ctTable[i].rgb, *ours = &sWorldColours.ctTable[i].rgb;
+
+        bad += seen->red != (255 - i) * 257 || seen->green != i * 257 || seen->blue != 9 * 257;
+        bad += memcmp(seen, ours, sizeof(*seen)) != 0;
+    }
+    CHECK(!bad && sWorldColours.ctSeed != seed);
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(sSet == 1 && sCopies == 1 && !sSlow);
+    GkScreen_Colours(Evening());
+    GkScreen_Close();
+    CHECK(As_It_Was());
+    Switch_On(&kThousands);
+    CHECK(Open(0, &pic));
+    sSet = sCopies = 0;
+    GkScreen_Show();
+    CHECK(!sCopies);
+    memset(pic.bits, 5, 480L * pic.rowBytes);
+    GkScreen_Colours(Evening());
+    GkScreen_Show();
+    CHECK(!sSet && sCopies == 1 && Same(&pic, 0, 0, 640, 480));
+    GkScreen_Show();
+    CHECK(sCopies == 1);
     GkScreen_Close();
 }
 
@@ -740,6 +836,31 @@ static void No_Room(void)
     sBar = 23;                          /* a system with a higher menu bar */
     CHECK(!Open(1, &pic) && sLive == 0 && !GkScreen_Direct());
     CHECK(strstr(GkScreen_Why(), "340") != NULL);
+}
+
+/* Black and white once more in the list, as two games have them: still quick */
+static void Black_Twice(void)
+{
+    GkScreenAsk ask;
+    GkPic pic;
+
+    Switch_On(&kMachine[4]);
+    memset(sColours[0], 255, 3);
+    memset(sColours[1], 0, 3);
+    memset(sColours[254], 255, 3);
+    memset(sColours[255], 0, 3);
+    ask.title = "Test";
+    ask.colours = (const unsigned char (*)[3])sColours;
+    ask.direct = 0;
+    CHECK(GkScreen_Open(&ask, &pic));
+    sSlow = 0;
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(!sSlow);
+    CHECK(sPalette.ctTable[0].rgb.red == 65535 && sPalette.ctTable[255].rgb.red == 0);
+    CHECK(sTubeColours.ctTable[1].rgb.red == 1 && sTubeColours.ctTable[1].rgb.green == 0);
+    CHECK(sTubeColours.ctTable[254].rgb.red == 65534 && sTubeColours.ctTable[254].rgb.green == 65535);
+    GkScreen_Close();
 }
 
 /* The screen's 256 colours are another program's: CopyBits has to look. */
@@ -856,9 +977,11 @@ TESTS(Mac_Screen)
     Without_Memory(&kMachine[4], 0);
     Without_Memory(&kMachine[7], 0);
     Colours();
+    Other_List();
     No_Colours();
     No_Room();
     Long_Title();
+    Black_Twice();
     Other_Colours();
     Strip_Comes();
     Full();

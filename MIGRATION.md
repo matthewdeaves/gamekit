@@ -374,6 +374,16 @@ call here says so in this list.
 - New: `gk_moves1.h`. `GkKeep1` is Tiny Thunder's `Moves_Cell` and `Moves_Back`
   (24 rows at 12 pixels into a word: 4,338 cycles, not 6,276), `GkReady1` Midnight
   Freight's `Ready_Make` and `Ready_Draw`. `Patch.row` was a long and is a short.
+- New: `GkScreen_Colours`, other 256 colours while the picture is there: Midnight
+  Freight's evening, Tiny Thunder's pool and garden. A game calls it with its next
+  list, then `GkScreen_Show`; it draws nothing again, and on a screen of 256
+  colours nothing is copied. One change takes 16 ms on an emulated Mac II, most
+  of it the wait for the blanking, and 7 on Mac OS 9; in thousands of colours all
+  is copied. On the small picture it does nothing. A game that calls it and then
+  opens the screen again gives its present list to `GkScreen_Open`.
+- The 256 colours: the first is white and the last black, in every list. Black or
+  white once more in between was slow on a Mac II, where all was translated (7
+  cells a second, not 150); GameKit now sees to that, no list has to change.
 - A game that compiles the plain part by itself for a simulator takes the `.S`
   files too, and this simulator: it knows `movep`, which the text uses.
 - Built for a 68000, GameKit's CMakeLists.txt turns on the language ASM. The

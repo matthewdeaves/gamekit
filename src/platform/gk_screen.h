@@ -13,7 +13,8 @@ enum { GK_BIG_W = 640, GK_BIG_H = 480, GK_SMALL_W = 512, GK_SMALL_H = 320 };
 
 typedef struct {
     const char *title;
-    /* red, green, blue of the 256; 0: the small picture on every screen */
+    /* red, green, blue of the 256; 0: the small picture on every screen. The first
+     * is white and the last black, as the system wants it, or a Mac is slow. */
     const unsigned char (*colours)[3];
     /* On a plain black and white Mac `out` is the screen's own memory: no
      * buffer, no copy, but what is drawn is seen being drawn, and the pointer
@@ -31,6 +32,12 @@ void GkScreen_Close(void);              /* the screen is as it was */
 int  GkScreen_Direct(void);             /* it was asked for, and is so */
 void GkScreen_Touched(short x, short y, short w, short h);
 void GkScreen_Show(void);               /* what was touched since the last */
+
+/* Other colours for the numbers the picture has, the 256 as in GkScreenAsk; the
+ * list is copied. The next GkScreen_Show shows all of the picture in them; on a
+ * screen of 256 colours nothing is copied for it. A small picture stays black and
+ * white. */
+void GkScreen_Colours(const unsigned char (*colours)[3]);
 
 /* Something else is in front: do not draw. */
 int  GkScreen_Covered(void);

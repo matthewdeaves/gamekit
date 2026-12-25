@@ -10,6 +10,7 @@
 #include <Palettes.h>
 #include <QDOffscreen.h>
 #include <Quickdraw.h>
+#include <string.h>
 #include "gk_bits1.h"
 #include "gk_dirty.h"
 #include "gk_full.h"
@@ -35,6 +36,7 @@ static RgnHandle sWhole;        /* what is seen of the window with none before i
 static const char *sWhy;
 static CTabHandle sColours;
 static PaletteHandle sPalette;
+static short sOthers;           /* colours the screen has not got yet */
 
 WindowPtr GkMac_Window(void) { return sWindow; }
 int GkScreen_Direct(void) { return sGlass != NULL && sPic.bits == sGlass; }
@@ -43,24 +45,26 @@ int GkScreen_Direct(void) { return sGlass != NULL && sPic.bits == sGlass; }
 
 typedef const unsigned char (*Colours)[3];
 
-static CTabHandle Make_Colours(Colours rgb)
+/* The Palette Manager leaves an entry of the screen alone that is to be black or
+ * white, but for the first and the last: with one such colour more in a game's
+ * list all of CopyBits was translated, 20 times slower. One 65,536th of red
+ * beside it nobody sees, and the system takes it. */
+static void Set_Colours(Colours rgb)
 {
-    CTabHandle t = (CTabHandle)NewHandleClear(
-        (long)sizeof(ColorTable) + 255L * (long)sizeof(ColorSpec));
+    ColorTable *t = *sColours;
     short i;
 
-    if (t == NULL) return NULL;
-    (**t).ctSeed = GetCTSeed();
-    (**t).ctSize = 255;
     for (i = 0; i < 256; i++) {                 /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
-        ColorSpec *c = &(**t).ctTable[i];
+        ColorSpec *c = &t->ctTable[i];
+        const short all = (short)(rgb[i][0] + rgb[i][1] + rgb[i][2]);
 
         c->value = i;
         c->rgb.red = (unsigned short)(rgb[i][0] * 257U);
         c->rgb.green = (unsigned short)(rgb[i][1] * 257U);
         c->rgb.blue = (unsigned short)(rgb[i][2] * 257U);
+        if (i < 255 && all == 0) c->rgb.red = 1;
+        if (i > 0 && all == 3 * 255) c->rgb.red--;
     }
-    return t;
 }
 
 static int Open_World(Colours rgb)
@@ -69,8 +73,13 @@ static int Open_World(Colours rgb)
     PixMapHandle pm;
 
     SetRect(&r, 0, 0, GK_BIG_W, GK_BIG_H);
-    sColours = Make_Colours(rgb);
-    if (sColours == NULL || NewGWorld(&sWorld, 8, &r, sColours, NULL, 0) != noErr
+    sColours = (CTabHandle)NewHandleClear(
+        (long)sizeof(ColorTable) + 255L * (long)sizeof(ColorSpec));
+    if (sColours == NULL) return 0;
+    (**sColours).ctSeed = GetCTSeed();
+    (**sColours).ctSize = 255;
+    Set_Colours(rgb);
+    if (NewGWorld(&sWorld, 8, &r, sColours, NULL, 0) != noErr
         || sWorld == NULL) return 0;
     pm = GetGWorldPixMap(sWorld);
     if (!LockPixels(pm)) return 0;
@@ -221,7 +230,7 @@ void GkScreen_Close(void)
     sColours = NULL;
     sBits.baseAddr = NULL;
     sGlass = NULL;
-    sChanged.n = 0;
+    sChanged.n = sOthers = 0;
     GkFull_Leave();
 }
 
@@ -341,8 +350,42 @@ void GkScreen_Touched(short x, short y, short w, short h)
     if (!GkScreen_Direct()) GkDirty_Add(&sChanged, x, y, w, h);
 }
 
+void GkScreen_Colours(Colours colours)
+{
+    CTabHandle copy;                    /* the system made one with the picture */
+
+    if (sWorld == NULL) return;
+    Set_Colours(colours);
+    copy = (**GetGWorldPixMap(sWorld)).pmTable;
+    memcpy((**copy).ctTable, (**sColours).ctTable, sizeof((**copy).ctTable[0]) * 256);
+    (**copy).ctSeed = GetCTSeed();
+    sOthers = 1;
+}
+
+/* The screen's own entries, all in one go: 3 ms on a Mac II, where the palette's
+ * way takes 330. The palette gets them too: from it the system puts them back after
+ * another program, and it knows whose they are. The picture's dots stay; but where
+ * the screen has not these colours, all are copied. */
+static void Change_Colours(void)
+{
+    const GDHandle screen = GetMainDevice(), was = GetGDevice();
+    SInt8 state = HGetState((Handle)sColours);
+
+    if (sPalette) CTab2Palette(sColours, sPalette, pmTolerant + pmExplicit, 0);
+    if ((**(**screen).gdPMap).pixelSize == 8) {
+        HLock((Handle)sColours);
+        SetGDevice(screen);
+        SetEntries(0, 255, (**sColours).ctTable);
+        SetGDevice(was);
+        HSetState((Handle)sColours, state);
+    }
+    if (!Same_Colours()) GkScreen_Touched(0, 0, sPic.w, sPic.h);
+    sOthers = 0;
+}
+
 void GkScreen_Show(void)
 {
+    if (sOthers && !GkScreen_Covered()) Change_Colours();      /* not another's */
     /* a new page: time to see to it that nothing floats above it */
     if (sPic.deep && sChanged.n == 1 && sChanged.a[0].h == sPic.h) GkFull_Keep();
     if (sChanged.n) Show(sChanged.a, sChanged.n);

@@ -116,6 +116,24 @@ static void Screen(void)
     CHECK(Seen());
 }
 
+/* The numbers stay, all of them are shown in the new colours. */
+static void Other_Colours(void)
+{
+    unsigned char was[256][3];
+    int i;
+
+    memcpy(was, sColours, sizeof(was));
+    for (i = 0; i < 256; i++) sColours[i][2] = (unsigned char)(255 - was[i][2]);
+    GkScreen_Colours((const unsigned char (*)[3])sColours);
+    if (sPic.deep) CHECK(!Seen());
+    GkScreen_Show();
+    CHECK(Seen());
+    memcpy(sColours, was, sizeof(was));
+    GkScreen_Colours((const unsigned char (*)[3])sColours);
+    GkScreen_Show();
+    CHECK(Seen());
+}
+
 /* A dot that was drawn comes into the window. */
 static int Touched_Is_Shown(void)
 {
@@ -695,6 +713,7 @@ TESTS(Sdl)
     CHECK(GkApp_Owner(name, sizeof(name), 126) == 6 && !strcmp(name, "Tester"));
     GkApp_Check(129, 1, 1);             /* no menus here, and no harm */
     Screen();
+    Other_Colours();
     Window_And_Pointer();
     Resized();
     No_Colours();

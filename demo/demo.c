@@ -24,7 +24,7 @@
 #define LETTERS 64              /* in a line */
 #define FIELD  112              /* the first row of pixels below the text */
 #define EVENTS 4                /* the last ones shown */
-#define BENCHES 12              /* things measured besides the cells */
+#define BENCHES 13              /* things measured besides the cells */
 #define SETTINGS "GameKit Demo Settings"
 #define REPORT "GameKit Demo Report"
 
@@ -36,7 +36,8 @@ enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_MUSIC, ITEM_QUIT = 6 };
 typedef struct { short x, y, dx, dy; } Mover;
 
 static const short kMenus[] = { 128, 129, 0 };
-static unsigned char sColours[256][3];
+static unsigned char sColours[256][3], sEvening[256][3];
+static short sLate;             /* the evening's are shown */
 static GkPic sPic, sBack;       /* sBack: what lies behind the cells, in 1 bit */
 static Mover sMover[CELLS];
 static short sBall[SIDE][4];    /* 4 bytes of mask, 4 of ink; as short: even */
@@ -128,7 +129,7 @@ static void Draw_Page(void)
     Add_Number(line, "", GkApp_Speed(), ", owner ");
     Add(line, GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
     Write_Line(LINE_WHO, line);
-    Write_Line(LINE_KEYS, "Space: bell  H: hum  S: sound  B: bench  D: buffer  Esc: quit");
+    Write_Line(LINE_KEYS, "Space: bell  H: hum  S: sound  B: bench  D: buffer  C: evening");
     Write_Line(LINE_MUSIC, kMusic[sTunes]);
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
     sRedraw = 0;
@@ -242,6 +243,14 @@ static void Shift_Gear(void)
     Motor((short)(gear + 1));
 }
 
+/* From day to evening and back: the ball and all behind it as they were */
+static void Evening(void)
+{
+    sLate = (short)!sLate;
+    GkScreen_Colours((const unsigned char (*)[3])(sLate ? sEvening : sColours));
+    GkScreen_Show();
+}
+
 /* How often in a second and a half */
 static long Count(void (*what)(void), unsigned long *ticks)
 {
@@ -266,7 +275,8 @@ static void Bench(void)
         { "covered?", Is_Covered }, { "show 24 x 24", Show_One },
         { "show all", Show_All }, { "a sound begun", Bell },
         { "a frame", Frame }, { "a frame, a sound playing", Frame_And_Bell },
-        { "another hum", Shift_Gear }, { "a frame, a hum", Frame }
+        { "another hum", Shift_Gear }, { "a frame, a hum", Frame },
+        { "other colours", Evening }
     };
     char line[LETTERS + 1] = "";
     unsigned long ticks;
@@ -288,6 +298,7 @@ static void Bench(void)
                   ? "Saved as " REPORT ". A key goes on." : "It cannot be saved.");
     Motor(0);
     GkTune_Spare(ON_A_PAGE);
+    if (sLate) Evening();
     GkSound_Play(0);
     if (GkReport_Show(&sPic, 36000L) == GK_QUIT) sQuit = 1;
     sRedraw = 1;
@@ -392,6 +403,7 @@ static void Do(int c)
         GkSound_On(sSound);
         GkApp_Check(129, ITEM_SOUND, sSound);
         break;
+    case 'c': Evening(); break;
     case 'd':
         sDirect = !sDirect;
         GkScreen_Close();
@@ -423,6 +435,12 @@ static void Make_Colours(void)
 
     for (i = 4; i < 255; i++) sColours[i][1] = (unsigned char)i;
     memcpy(sColours, kFirst, sizeof(kFirst));
+    for (i = 1; i < 256; i++) {
+        sEvening[i][0] = (unsigned char)(sColours[i][0] / 3);
+        sEvening[i][1] = (unsigned char)(sColours[i][1] / 3);
+        sEvening[i][2] = (unsigned char)(sColours[i][2] / 2);
+    }
+    memcpy(sEvening[0], sColours[0], sizeof(sEvening[0]));
 }
 
 int main(int argc, char **argv)

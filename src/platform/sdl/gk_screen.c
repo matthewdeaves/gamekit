@@ -88,6 +88,13 @@ void GkScreen_Touched(short x, short y, short w, short h)
     GkDirty_Add(&sChanged, x, y, w, h);
 }
 
+void GkScreen_Colours(const unsigned char (*colours)[3])
+{
+    if (!sPic.deep) return;
+    Set_Colours(colours);
+    GkDirty_Add(&sChanged, 0, 0, sPic.w, sPic.h);
+}
+
 static void Convert(const GkArea *a)
 {
     SDL_Rect r;
