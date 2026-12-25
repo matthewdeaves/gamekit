@@ -42,7 +42,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | Black and white on a colour Mac | `ask.colours` is 0, the monitor shows two colours, or `GkScreen_Why()` says it: System 6 without 32-Bit QuickDraw |
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
-| No sound | `GkSound_Open` gave 0; `GkSound_Missing()` is not 0: too little memory, or an id that is not in the program; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
+| No sound | `GkSound_Missing()` is not 0: too little memory, or an id that is not in the program; `GkSound_Open` gave 0 and Missing too: this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
 | No music | `GkTune_Open` before `GkSound_Open`, or it gave `GK_TUNE_NONE`; 35 to 55 KB are not there; a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_On(0)`; a beep of the system's on an old Mac: `GkTune_On(1)` |
 | Fewer voices than in the composer's | a slow Mac: `GkTune_Spare` |
@@ -90,64 +90,79 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 ## Changes
 
 A game writes the commit it was built with into its CLAUDE.md. Whoever changes a
-call here says so in this list, with what a game must do.
+call here says so in this list, with what a game must do. What is new to a game:
+`git diff ITS_COMMIT NEW_COMMIT -- MIGRATION.md`, run in this repo.
 
 **0.1.0**, not released. The newest on top.
 
-After 1841b8d (25 December 2026); a game that takes it looks for these names:
+After 1841b8d and f323945 (25 December 2026).
+
+*It does not build, or not always, until this is done:*
 
 - `GkTune_Take` is `GkTune_Begin_At`: change the name (Midnight Freight, `band.c`). It
   is for the next `GkTune_Play`, on a PC too.
+- `GkSound_Hum(loop, halves)` has one loop, not two. After `GkSound_On(1)` it hums
+  again by itself, and what is asked for while it is off is kept.
 - Gone, as no game called them or one alone: `GkTune_Playing`, `GkSound_Take` (the
   composer's `player/takes.c` has it), `GkBits1_Pack` and `GkBits1_Packed`, and
   `GkStack_Fill`, `_Used`, `_Size`: Deep Ping's `mac/bench.c` takes
   `src/platform/mac/gk_stack.[ch]` of 1841b8d into its own `mac` folder.
-- `GkSound_Hum(loop, halves)` has one loop, not two. After `GkSound_On(1)` it hums
-  again by itself, and what is asked for while it is off is kept.
-- `GkSound_Open` gives 0 when none of the sounds is there; `GkSound_Missing()` says how
-  many are not. A game puts that in its log, or tells the player to give it more memory.
-- Everything `gk_tune.h` lists holds when said before `GkTune_Open`, and over a
-  `GkTune_Close`: a game that relied on a fresh start on a PC says it again. A break
-  ends with its piece; a figure while music is off gives 0.
-- `GkApp_Say` puts no "Sorry" over About on a PC, `\r` works there, and the pointer is as
-  it was before: a game need not hide it again.
-- `GkApp_Start` tells the player itself why it gives 0: delete a game's own words for it.
-- `GkScreen_Why` after a success is "", or a line for the player who could have
-  colours: show it on the title. Tiny Thunder's `Stage_Why` must ask it only when
-  `GkScreen_Open` gave 0.
-- `GkScreen_Pointer` gives back what was. Nothing to do.
-- `GkInput_Keys` says 0 while another program is in front, and the arrows of a Mac Plus
-  come as `GK_CODE_LEFT` and so on, in events too: delete a game's own codes (Deep Ping,
-  `Held_Helm`; J and L stay).
-- The third menu is Edit, and its items go to a desk accessory in front: delete
-  `SystemEdit` (Deep Ping, `Take_Menu`). A game with another third menu tells us.
-- `code` is `GK_CODE_NONE` for a key that no Mac has, not that of A. The keypad has its
-  codes on a PC too.
-- On a PC the picture is shown once, twice, three times as large, black around it, and not
-  in between; a save is on the disk before it counts.
 - `gk_sounds(SOUNDS ...)` makes a target `make_SOUNDS`. Two programs with the same sounds
   name it in `add_dependencies`, or `make -j2` fails with "Text file busy" (Tiny
   Thunder's `noises`).
+
+*It builds, and does the wrong thing:*
+
+- `GkScreen_Why` after a success is "", or a line for the player who could have
+  colours: show it on the title, and never take it for a fault. Tiny Thunder's
+  `Stage_Why` must ask it only when `GkScreen_Open` gave 0.
+- The third menu is Edit, and its items go to a desk accessory in front; the game gets
+  the others. Delete `SystemEdit` (Deep Ping's `Take_Menu`, Chess Barons' `EditMenu`,
+  whose Copy stays). A game with another third menu tells us.
+- `GkSound_Open` gives 0 when none of the sounds is there. `GkSound_Missing()` says how
+  many are not, then too; 0 and 0: this Mac cannot play. A game puts that in its log, or
+  tells the player to give it more memory.
+- `GkApp_Start` tells the player itself why it gives 0: delete a game's own words for
+  it, or he reads two boxes.
+- Everything `gk_tune.h` lists holds when said before `GkTune_Open`, and over a
+  `GkTune_Close`: a game that relied on a fresh start on a PC says it again. A break
+  ends with its piece; a figure while music is off gives 0.
+- `code` is `GK_CODE_NONE` for a key that no Mac has, not that of A. The keypad has its
+  codes on a PC too.
+- A PC build of type Debug stops at a volume outside 0 to 100 or a break below 0.
+
+*A game may now delete, or use:*
+
+- `GkInput_Keys` says 0 while another program is in front, and the arrows of a Mac Plus
+  come as `GK_CODE_LEFT` and so on, in events too: delete a game's own codes (Deep Ping,
+  `Held_Helm`; J and L stay).
+- `GkApp_Say` leaves the pointer as it was before: a game need not hide it again. On a
+  PC it puts no "Sorry" over About, and `\r` works there.
+- `GkScreen_Pointer` gives back what was.
+- A tune may be of format 3, with soft and short notes; those of 2 sound as before. On
+  a PC `music.c` says how a note is touched; the old files fit.
 - New for tests: `tests/help/gk_odds.h`, one player with a habit in every seat, and as many
   rounds as it takes to be sure (Deep Ping's `test_balance.c`, Battle Clans'
   `tools/habits.c`, Tiny Thunder's habits).
-- `GkSound_Missing()` also counts where `GkSound_Open` gave 0 because every sound was
-  missing: ask it without looking at what Open gave. 0 and 0: this Mac cannot play.
-- A tick of music lost at `GkSound_On(0)`, a hum two seconds after the last sound, a
-  figure's low note and `GkClock_Part` after hours: faults cured. Nothing to do.
-- A game that gave other colours while another program was in front, and drew before it
-  had its own again, had wrong ones or a slow screen. f323945, the pin before this one,
-  still does so: it is known, and not worth a cure there.
-- A tune may be of format 3, with soft and short notes; those of 2 sound as before. On
-  a PC `music.c` says how a note is touched; the old files fit. Nothing to do.
-- A PC build of type Debug stops at a volume outside 0 to 100 or a break below 0.
-- `GkFile_Write` leaves a locked file and no copy beside it, and gives 0.
-- Windows was never built or tried, so nothing pretends to know it any more.
+
+*Cured or quicker, nothing to do:*
+
+- A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour (f323945 has
+  it). Only a game that calls `GetGWorldPixMap` itself takes `portPixMap` of the world.
 - On the same Mac a list with black several times in it was translated dot by dot, until
-  the first `GkScreen_Colours`: a frame of the demo 848 ms, now 44. Nothing to do.
-- A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour. A game that
-  calls `GetGWorldPixMap` itself takes `portPixMap` of the world instead.
+  the first `GkScreen_Colours`: a frame of the demo took 848 ms, now 44 (f323945 has it).
+- A game that gave other colours while another program was in front, and drew before it
+  had its own again, had wrong ones or a slow screen.
+- A tick of music lost at `GkSound_On(0)`, a hum two seconds after the last sound, a
+  figure's low note and `GkClock_Part` after hours.
 - A first save that was cut off is no save: before, a Mac read the part of it.
+  `GkFile_Write` leaves a locked file and no copy beside it, and gives 0. On a PC a save
+  is on the disk before it counts.
+- On a PC the picture is shown once, twice, three times as large, black around it, and not
+  in between.
+- On a Mac SE music of one voice takes a quarter less time, and large letters half of it
+  where they stand at a whole byte.
+- Windows was never built or tried, so nothing pretends to know it any more.
 
 Before that:
 
