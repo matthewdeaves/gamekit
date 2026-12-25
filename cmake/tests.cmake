@@ -29,9 +29,12 @@ function(gk_test name)
     gk_limit(${name})
 endfunction()
 
-foreach(name bits1 pic font wire name dirty voice snd tune)
+foreach(name bits1 pic font wire name text dirty voice snd tune)
     gk_test(${name})
 endforeach()
+add_test(NAME text_not_a_pointer COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -DA_POINTER
+    -Isrc/core -Itests/help tests/test_text.c WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(text_not_a_pointer PROPERTIES PASS_REGULAR_EXPRESSION "negative")
 gk_test(help ON gk_help)
 gk_test(report FROM src/platform/gk_report.c SEES src/platform)
 

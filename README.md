@@ -145,6 +145,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_wire` | numbers to and from a message, with a limit |
 | `gk_snd` | the samples in a sound's data, and a tick of them for an SE |
 | `gk_name` | players' names, made fit to show |
+| `gk_text` | text and numbers into a field, never past its end |
 | `tune` | the notes of a piece made into samples, a tick at a time |
 
 | Platform, `src/platform` | |

@@ -4,7 +4,7 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Retro68")
     return()
 endif()
 include(cmake/sim68k.cmake)
-foreach(name bits1 pic font wire name dirty voice snd tune)
+foreach(name bits1 pic font wire name text dirty voice snd tune)
     gk_simulated_test(${name} FROM tests/test_${name}.c ON gk_core)
 endforeach()
 

@@ -105,6 +105,7 @@ has one user when all six are on one version goes back.
 | `gk_dirty.h` | `GkDirty_Add` | GameKit |
 | `gk_font.h` | `GkFont_Text` | Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_name.h` | `GkName_Tidy` | GameKit |
+| `gk_text.h` | `GkText_Add`, `GkText_Add_Number`, `GkText_Copy` | GameKit (new; ordered for all six games) |
 | `gk_pic.h` | `GkPic_Fill`, `GkPic_Frame` | Deep Ping, Battle Clans, Tiny Thunder, GameKit |
 | `gk_snd.h` | `GkSnd_Read`, `GkSnd_Soft`, `GkSnd_Words` | GameKit |
 | `gk_voice.h` | `GkVoice_Take` | GameKit |
@@ -236,6 +237,11 @@ After 2543041 (25 December 2026).
   half done is put right by the next save, and read right before that. Nothing to do; a
   file `NAME.old` may be seen after a crash.
 - `GkTune_Break(0)` ends a silence on a Mac too, as on a PC.
+- New: `gk_text.h`. `GkText_Copy(GK_FIELD(m.notice), words)`, `GkText_Add` and
+  `GkText_Add_Number` in the place of every `strcpy`, `strcat` and `sprintf` into a field:
+  they stop at its end and return 0 when the text was cut. `GK_FIELD` takes an array
+  only; through a pointer, hand the size down. Have your health fail on a bare one, as
+  `cmake/own_health.cmake` does here, and test the longest sentence with the longest names.
 - Names of files are cut at 27 letters on a PC as on a Mac.
 - On a Mac a press and its release between two looks are told as two events, once each;
   without `GK_MOUSE` no release comes later either. On a Mac SE a sound begins without

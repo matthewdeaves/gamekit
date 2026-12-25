@@ -15,6 +15,7 @@
 #include "gk_report.h"
 #include "gk_screen.h"
 #include "gk_sound.h"
+#include "gk_text.h"
 #include "gk_time.h"
 #include "gk_tune.h"
 #include "music.h"
@@ -49,22 +50,16 @@ static unsigned char sLaunches;
 
 /* ---- Text ---- */
 
+/* A line has LETTERS + 1 bytes */
 static void Add(char *line, const char *text)
 {
-    strncat(line, text, LETTERS - strlen(line));
+    (void)GkText_Add(line, LETTERS + 1, text);
 }
 
 static void Add_Number(char *line, const char *before, long n, const char *after)
 {
-    char digits[12];
-    int i = 11;
-    unsigned long u = (unsigned long)(n < 0 ? -n : n);
-
-    digits[i] = 0;
-    do digits[--i] = (char)('0' + u % 10); while ((u /= 10) != 0);
-    if (n < 0) digits[--i] = '-';
     Add(line, before);
-    Add(line, digits + i);
+    (void)GkText_Add_Number(line, LETTERS + 1, n);
     Add(line, after);
 }
 
@@ -324,8 +319,8 @@ static void Note(const GkEvent *e)
         Add_Number(line, "", e->x, ", ");
         Add_Number(line, "", e->y, "");
     }
-    for (i = 0; i < EVENTS - 1; i++) strcpy(sEvent[i], sEvent[i + 1]);
-    strcpy(sEvent[i], line);
+    for (i = 0; i < EVENTS - 1; i++) (void)GkText_Copy(GK_FIELD(sEvent[i]), sEvent[i + 1]);
+    (void)GkText_Copy(GK_FIELD(sEvent[i]), line);
     if (GkScreen_Covered()) return;
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
 }
@@ -472,7 +467,7 @@ int main(int argc, char **argv)
     Start_Cells();
     sQuit = !Open();
     (void)GkSound_Open(1000, kRank, 1);
-    if (GkSound_Missing()) strcpy(sEvent[0], "a sound is missing");
+    if (GkSound_Missing()) (void)GkText_Copy(GK_FIELD(sEvent[0]), "a sound is missing");
     sTunes = GkTune_Open();
     GkTune_Spare(ON_A_PAGE);
     while (!sQuit) {

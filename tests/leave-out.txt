@@ -5,6 +5,7 @@ src/core/gk_font.c font
 src/core/gk_name.c name
 src/core/gk_pic.c pic
 src/core/gk_snd.c snd mac_sound
+src/core/gk_text.c text
 src/core/gk_voice.c voice
 src/core/gk_wire.c wire
 src/core/tune.c old_mac_tune tune

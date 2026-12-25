@@ -16,6 +16,7 @@ gk_health(SOURCES src tests demo tools SCRIPTS ${scripts} STYLE src LEAVE "demo/
     SEES -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help
     FIRST COMMAND tools/parts.sh
         COMMAND sh -c "! grep -rnw GetGWorldPixMap src demo tools"      # broken up to 32-Bit QuickDraw 1.2
+        COMMAND sh -c "! grep -rnwE 'str(n?cpy|n?cat)|v?sprintf' src demo"      # gk_text.h knows the end
     ALLOW -itests/twins.c               # the assembler's twins, a second time
         --suppress=unusedFunction:tests/cycles.c        # its own main
         --suppress=staticFunction:src/studio/studio.c   # the composer's program calls them
