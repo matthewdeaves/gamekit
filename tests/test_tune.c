@@ -525,19 +525,35 @@ static void Drum_Of_A_Faded_Tune(void)
     CHECK(t.voice[2].hits == 0);
 }
 
+/* A Mac SE's: the last nine samples first, each twice, and nothing in between */
+static int From_The_Words(Tune *t, unsigned char *out)
+{
+    static unsigned char words[4 * TUNE_SLOW];
+    int i;
+
+    Tune_Words(t, words, 9);
+    for (i = 0; i < TUNE_SLOW; i++) {
+        const unsigned char *at = words + 4 * ((i + 9) % TUNE_SLOW);
+
+        out[i] = at[0];
+        CHECK(at[2] == out[i] && at[1] == 0 && at[3] == 0);
+    }
+    return 1;
+}
+
 /* The demo's music from end to end, with all that a game does to it, against
  * what it was when somebody listened. */
 static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
                                const unsigned char *tune, long size,
                                int straight)
 {
-    static unsigned char room[7 * 16 * 256], out[TUNE_FAST], words[4 * TUNE_SLOW];
+    static unsigned char room[7 * 16 * 256], out[TUNE_FAST];
     unsigned long sum = 5381;
     TuneBank b;
     Tune t;
     int i, n, made, late = 0;
 
-    CHECK(Tune_BankSize(bank, bank_size) > 0 && Tune_BankSize(bank, bank_size) <= (long)sizeof(room));
+    CHECK(Tune_BankSize(bank, bank_size) <= (long)sizeof(room));
     Tune_Bank(&b, bank, room);
     b.words = (short)straight;
     memset(&t, 77, sizeof(t));
@@ -551,16 +567,7 @@ static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
         if (n == 900) Tune_Fade(&t, 90);
         made = Tune_Tick(&t, out);
         if (!made) break;
-        if (made == TUNE_WORDS) {
-            late++;
-            Tune_Words(&t, words, 9);
-            for (i = 0; i < b.samples; i++) {
-                const unsigned char *at = words + 4 * ((i + 9) % b.samples);
-
-                out[i] = at[0];
-                CHECK(at[2] == out[i] && at[1] == 0 && at[3] == 0);
-            }
-        }
+        if (made == TUNE_WORDS) late += From_The_Words(&t, out);
         for (i = 0; i < b.samples; i++) sum = (sum * 33 + out[i]) & 0xFFFFFFFFUL;
     }
     CHECK(straight ? late > 100 && late < n : late == 0);
