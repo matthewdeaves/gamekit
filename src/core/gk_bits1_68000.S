@@ -496,7 +496,7 @@ kWays:
     four_rows "move.b (%a1)+,(%a0)+", "move.w (%a1)+,(%a0)+"
 
 /* 32 to 64 bytes: eight registers carry 32 and up to eight the rest; movem costs
- * less a byte than any other move. 326 cycles for a row of 64. */
+ * less a byte than any other move */
 #define LINE 34
     .macro  wide_row longs, regs=none
     .irp    odd,0,1
@@ -529,7 +529,11 @@ broad:
     movea.w 28+18(%sp),%a3
     suba.w  %d1,%a3
     move.w  %d2,%d0
-    lsr.w   #1,%d1
+    cmp.w   #64,%d1
+    jne     1f
+    cmpa.w  #64,%a4
+    jeq     screens
+1:  lsr.w   #1,%d1
     mulu    #LINE,%d1
     sub.w   #16*LINE,%d1
     jmp     kWide(%pc,%d1.w)
@@ -543,6 +547,31 @@ kWide:
     wide_row 6,%d1-%d6
     wide_row 7,%d1-%d7
     wide_row 8,%d1-%d7/%a2
+/* All of a Mac SE's row into another: four to a turn, 316 cycles. a0 is 32 bytes
+ * back, so that no place is written without a distance */
+    .macro  screen_row at
+    movem.l (%a1)+,%d1-%d7/%a2
+    movem.l %d1-%d7/%a2,32+\at(%a0)
+    movem.l (%a1)+,%d1-%d7/%a2
+    movem.l %d1-%d7/%a2,64+\at(%a0)
+    adda.l  %a3,%a1
+    .endm
+screens:
+    moveq   #3,%d1
+    and.w   %d0,%d1
+    subq.w  #3,%d1                  /* below 0: rows left out of the first turn */
+    lsr.w   #2,%d0
+    move.w  %d1,%d2
+    lsl.w   #6,%d2
+    lea     -32(%a0,%d2.w),%a0
+    muls    #-22,%d1
+    jmp     1f(%pc,%d1.w)
+1:  screen_row 0
+    screen_row 64
+    screen_row 128
+    screen_row 192
+    lea     256(%a0),%a0
+    dbra    %d0,1b
 wide_done:
     movem.l (%sp)+,%d4-%d7/%a2-%a4
     move.l  (%sp)+,%d3

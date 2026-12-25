@@ -150,6 +150,7 @@ static void Copies(void)
             for (end = first - 1; end <= toRow && end <= fromRow; end++)
                 if (!Roll(FEWER)) One_Copy(toRow, fromRow, first, end, Roll(LINES + 1));
     }
+    for (kind = 1; kind <= LINES; kind++) One_Copy(64, COPY_WIDE, 0, 64, kind);
     if (FEWER == 1) return;
     /* each of the 68000's loops, with each number of rows left over */
     for (end = 1; end < COPY_WIDE; end++)

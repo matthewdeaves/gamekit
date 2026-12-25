@@ -21,30 +21,31 @@ copy 24 x 24: 1464
 copy 48 x 24: 1630
 copy 64 x 64: 4154
 copy 128 x 64: 6722
-copy the screen: 112074
-tile 24: 1660
-tiles 24, two: 1830
-tiles 24, eight alone: 8928
-tile 24 shown: 1026
-tiles 24 shown, two: 1532
+copy the screen: 108906
+copy 512 x 100 out of 1024: 32312
+tile 24: 1652
+tiles 24, two: 1838
+tiles 24, eight alone: 8920
+tile 24 shown: 1034
+tiles 24 shown, two: 1524
 tiles 24 shown, eight alone: 6488
-20 letters: 8874
-20 letters over a picture: 10132
-20 letters between bytes: 43318
-20 large letters: 50742
-fill 64 x 64: 4962
-fill 16 x 16 at 7: 1244
+20 letters: 8882
+20 letters over a picture: 10124
+20 letters between bytes: 43326
+20 large letters: 50734
+fill 64 x 64: 4970
+fill 16 x 16 at 7: 1236
 fill 200 x 20 at 19: 3100
-fill 24 x 16 at 8: 1210
-fill 100 x 1 at 5: 868
+fill 24 x 16 at 8: 1218
+fill 100 x 1 at 5: 860
 fill the screen: 80788
-frame 64 x 64: 6500
-dirty, a new one: 680
+frame 64 x 64: 6508
+dirty, a new one: 672
 dirty, joined: 1018
-put 8: 266
+put 8: 258
 put 16: 322
 put 32: 392
-get 32: 350
+get 32: 342
 tidy a name: 936
 music, a tick of 2 voices and a drum: 22704
 music, a tick of 1 voice: 13332

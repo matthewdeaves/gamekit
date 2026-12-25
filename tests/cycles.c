@@ -92,6 +92,7 @@ static void Copies(void)
     COST("copy 64 x 64", GkBits1_Copy(sScreen, ROW, sBuffer, ROW, 4, 12, 64));
     COST("copy 128 x 64", GkBits1_Copy(sScreen, ROW, sBuffer, ROW, 4, 20, 64));
     COST("copy the screen", GkBits1_Copy(sScreen, ROW, sBuffer, ROW, 0, ROW, HIGH));
+    COST("copy 512 x 100 out of 1024", GkBits1_Copy(sScreen, ROW, sBuffer, 2 * ROW, 0, ROW, 100));
 }
 
 /* Side by side, and each alone */
