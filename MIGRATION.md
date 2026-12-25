@@ -123,6 +123,9 @@ After 1841b8d (25 December 2026); a game that takes it looks for these names:
   codes on a PC too.
 - On a PC the picture is shown once, twice, three times as large, black around it, and not
   in between; a save is on the disk before it counts.
+- `gk_sounds(SOUNDS ...)` makes a target `make_SOUNDS`. Two programs with the same sounds
+  name it in `add_dependencies`, or `make -j2` fails with "Text file busy" (Tiny
+  Thunder's `noises`).
 - New for tests: `tests/help/gk_odds.h`, one player with a habit in every seat, and as many
   rounds as it takes to be sure (Deep Ping's `test_balance.c`, Battle Clans'
   `tools/habits.c`, Tiny Thunder's habits).
