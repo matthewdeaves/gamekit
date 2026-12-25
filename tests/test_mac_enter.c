@@ -7,7 +7,7 @@ void _start(void);
 
 static char sMemory[2048];
 static long sRoom;              /* in units of 1024, but for sLess bytes */
-static int sLess, sBegun, sBoxes, sLeft, sNone;
+static int sLess, sBegun, sBoxes, sLeft, sNone, sReady;
 
 Ptr LMGetApplZone(void) { return sMemory; }
 Ptr LMGetCurrentA5(void) { return sMemory + sRoom * 1024 - sLess; }
@@ -22,16 +22,18 @@ Handle GetResource(ResType type, short id)
     return sNone ? NULL : &at;
 }
 
-void InitGraf(void *port) { CHECK(port != NULL); }
-void InitFonts(void) { }
-void InitWindows(void) { }
-void TEInit(void) { }
-void InitDialogs(void *resume) { CHECK(!resume); }
-void InitCursor(void) { }
+/* Inside Macintosh's order, for the first box of a program */
+static void Next(int step) { CHECK(sReady++ == step); }
+void InitGraf(void *port) { Next(port ? 0 : -1); }
+void InitFonts(void) { Next(1); }
+void InitWindows(void) { Next(2); }
+void TEInit(void) { Next(3); }
+void InitDialogs(void *resume) { Next(resume ? -1 : 4); }
+void InitCursor(void) { Next(5); }
 
 short StopAlert(short id, void *filter)
 {
-    CHECK(id == 128 && !filter && !sBegun);
+    CHECK(id == 128 && !filter && !sBegun && sReady == 6);
     sBoxes++;
     return 1;
 }
@@ -44,7 +46,7 @@ static int Refused(long room, int less)
 {
     sRoom = room;
     sLess = less;
-    sBegun = sBoxes = sLeft = 0;
+    sBegun = sBoxes = sLeft = sReady = 0;
     GkEnter();
     CHECK(sBegun == 1 && sLeft == sBoxes);
     return sBoxes;

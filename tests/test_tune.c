@@ -128,6 +128,27 @@ static void Just_Fits(void)
     CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
 }
 
+/* The last of five drums and the second figure are looked at as the first */
+static void Last_Of_Each(void)
+{
+    enum { DRUM = 32, FIGURES = DRUM + 5 * 4, WAVES = FIGURES + 32 };
+    static unsigned char bank[WAVES + 2 * 256 + HITS];
+    int i;
+
+    memcpy(bank, sBankBytes, DRUM);
+    for (i = DRUM; i < FIGURES; i += 4) memcpy(bank + i, sBankBytes + DRUM, 4);
+    memcpy(bank + FIGURES, sBankBytes + SIX_NOTES, 16);
+    memcpy(bank + FIGURES + 16, sBankBytes + SIX_NOTES, 16);
+    bank[6] = 5;
+    bank[7] = 2;
+    CHECK(Tune_BankSize(bank, sizeof(bank)));
+    bank[FIGURES - 1]++;                 /* one sample more than there are */
+    CHECK(!Tune_BankSize(bank, sizeof(bank)));
+    bank[FIGURES - 1]--;
+    bank[FIGURES + 16] = 2;             /* no such instrument */
+    CHECK(!Tune_BankSize(bank, sizeof(bank)));
+}
+
 /* Up to two voices go to the hardware, not three. */
 static void Two_To_The_Hardware(void)
 {
@@ -711,6 +732,7 @@ TESTS(Test_Tune)
     Banks();
     Refused();
     Just_Fits();
+    Last_Of_Each();
     Two_To_The_Hardware();
     Every_Length(edge);
     Every_Byte(edge);
