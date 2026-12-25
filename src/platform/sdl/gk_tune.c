@@ -149,12 +149,8 @@ static int Run(float *out, int n)
     /* mull-ignore-next: cxx_replace_scalar_call, seen while a piece is being made, and that has no fixed time */
     if (piece < 0 || !Shelf_Ready(&sShelf, piece)) return n;
     for (i = 0; i < STUDIO_LAYERS; i++)
-        layer[i] = Shelf_Take(&sShelf, piece, i, &samples);
+        layer[i] = Shelf_Look(&sShelf, piece, i, &samples);
     for (did = 0; did < n && sNow.piece == piece; did++) out[did] = One(layer, samples);
-    /* nothing is ever dropped from this shelf, but its rules are kept */
-    for (i = 0; i < STUDIO_LAYERS; i++) /* mull-ignore: cxx_assign_const,cxx_lt_to_ge, see above */
-        /* mull-ignore-next: cxx_remove_void_call, see above */
-        if (layer[i]) Shelf_Give(&sShelf, piece);
     return did;
 }
 
@@ -200,16 +196,11 @@ static int Open_Device(void)
 
 int GkTune_Open(void)
 {
-    const int all = kGkTunes.pieces;
-    int i;
-
     SDL_zero(sNow);
     sNow.piece = sNow.next = -1;        /* mull-ignore: cxx_assign_const, all below 0 are none */
     sNow.open = 1;
     atomic_store(&sFigures, 0);
-    if (!Shelf_Open(&sShelf, kGkTunes.band, kGkTunes.piece, all, RATE)) return GK_TUNE_NONE;
-    /* mull-ignore-next: cxx_lt_to_le, nobody looks at the place behind the last */
-    for (i = 0; i < all; i++) Shelf_Want(&sShelf, i, 1);
+    if (!Shelf_Open(&sShelf, kGkTunes.band, kGkTunes.piece, kGkTunes.pieces, RATE)) return GK_TUNE_NONE;
     sFigure = (Samples *)calloc((size_t)(kGkTunes.band->figures * TRIADS + 1), sizeof(*sFigure));
     if (sFigure && Open_Device()) sWorker = SDL_CreateThread(Work, "music", NULL);
     if (!sWorker) {
@@ -218,6 +209,11 @@ int GkTune_Open(void)
     }
     SDL_PauseAudioDevice(sDevice, sSaid.off);
     return GK_TUNE_FREE;
+}
+
+const char *GkTune_Why(void)
+{
+    return sWorker ? "" : "There is no music: this computer has nothing to play it on.";
 }
 
 void GkTune_Close(void)
@@ -248,7 +244,7 @@ void GkTune_Play(short piece, short fade)
     /* mull-ignore-next: cxx_assign_const,cxx_ge_to_gt, all below 0 are silence; the sanitizer stops */
     if (piece < 0 || piece >= kGkTunes.pieces) piece = GK_SILENCE;
     /* mull-ignore-next: cxx_ge_to_gt,cxx_ge_to_lt,cxx_remove_void_call, made a little later, but made */
-    if (piece >= 0) Shelf_Want(&sShelf, piece, 2);      /* before the others */
+    if (piece >= 0) Shelf_Want(&sShelf, piece);     /* before the others */
     SDL_LockAudioDevice(sDevice);
     sNow.next = piece;
     sNow.take = sSaid.take;
@@ -281,14 +277,15 @@ void GkTune_Spare(short thousandths)
 int GkTune_Figure(short figure)
 {
     const StudioTriad *t;
-    int n, ok = 0;
+    int ok = 0;
 
     if (!sDevice || sSaid.off || figure < 0) return 0;
     SDL_LockAudioDevice(sDevice);
     t = sNow.piece < 0 ? NULL
       : Studio_TriadAt(&kGkTunes.piece[sNow.piece], sNow.at, RATE);
     if (t) {
-        n = figure * TRIADS + t->root % 12 + (t->minor ? 12 : 0);
+        const int n = figure * TRIADS + t->root % 12 + (t->minor ? 12 : 0);
+
         /* mull-ignore-next: cxx_lt_to_le,cxx_gt_to_ge, the one behind the last is empty, and none before it */
         ok = n < atomic_load(&sFigures) && sFigure[n].n > 0;
         if (ok) sNow.figure = sFigure[n];

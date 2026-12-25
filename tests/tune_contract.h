@@ -41,7 +41,7 @@ static void Said_Before(void)
 
     GkTune_On(0);
     GkTune_Layers(0);
-    CHECK(Open_Tunes());
+    CHECK(Open_Tunes() && GkTune_Why()[0] == 0);
     GkTune_Play(LOOPS, 0);
     CHECK(Silence_Comes() && !GkTune_Figure(FIGURE));
     GkTune_On(1);

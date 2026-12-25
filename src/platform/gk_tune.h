@@ -2,7 +2,7 @@
  * gk_tune.h -- Music: one piece at a time, under the sounds of gk_sound.h,
  * which always win. A Mac plays notes, a PC makes the same pieces richer before
  * they are wanted. CMake's gk_music() puts what the composer's program made
- * into a game, with a header music.h that numbers the pieces: MUSIC_TITLE ...
+ * (README.md, "Music") into a game, with a header music.h that numbers the pieces: MUSIC_TITLE ...
  * Call it from the game's loop alone, never from an interrupt.
  *
  * Every machine does the same with these calls; tests/tune_contract.h is played to
@@ -17,11 +17,12 @@
 /* After GkSound_Open, before GkSound_Close; all the memory is taken here, some
  * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where music takes an eighth of the
  * time while it sounds, or what GkTune_Spare allows, and fewer voices play. With
- * GK_SILENCE nothing of it runs. GK_TUNE_NONE: no music here, for want of memory or
- * on a Mac II or later without Sound Manager 3, as with System 7.0; the other calls
- * do nothing. */
+ * GK_SILENCE nothing of it runs. GK_TUNE_NONE, 0: no music here, the other calls do
+ * nothing or give 0, and Why is a line for the player: too little memory, or a Mac II or later
+ * without Sound Manager 3, as with System 7.0. Else Why is "". */
 enum { GK_TUNE_NONE, GK_TUNE_DEAR, GK_TUNE_FREE };
 int  GkTune_Open(void);
+const char *GkTune_Why(void);
 void GkTune_Close(void);
 
 /* Fades what sounds over so many ticks, then begins this one. GK_SILENCE, or a

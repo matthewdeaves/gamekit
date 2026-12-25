@@ -3,6 +3,9 @@
 #include "tune.h"
 #include "tune_data.h"
 #include "demo_tunes.h"      /* the demo's, as bytes: cmake/demo.cmake */
+#include "edge.h"
+
+#define SIX_NOTES 36            /* the figure in the bank */
 
 static unsigned char sRoom[2 * 16 * 256];
 static TuneBank sBank;
@@ -28,43 +31,120 @@ static void Skip(Tune *t, int ticks)
 }
 
 /* Nothing may be read that a start has not set. */
-static int Start(Tune *t)
+static int Start_This(Tune *t, const unsigned char *tune, long size)
 {
     memset(t, 77, sizeof(*t));
-    return Tune_Start(t, &sBank, kTune, sizeof(kTune));
+    if (!Tune_Fits(&sBank, tune, size)) return 0;
+    Tune_Start(t, &sBank, tune);
+    return 1;
 }
+
+static int Start(Tune *t) { return Start_This(t, kTune, sizeof(kTune)); }
 
 static void Banks(void)
 {
-    CHECK(Tune_BankSize(sBankBytes, 7) == 0);
-    CHECK(Tune_BankSize(kTune, 8) == 0);
-    CHECK(Tune_BankSize(sBankBytes, 8) == (long)sizeof(sRoom));
-    sBankBytes[2] = 1;                  /* an older one */
-    CHECK(Tune_BankSize(sBankBytes, 8) == 0);
-    sBankBytes[2] = 2;
+    CHECK(Tune_BankSize(kTune, sizeof(kTune)) == 0);
+    CHECK(Tune_BankSize(sBankBytes, sizeof(sBankBytes)) == (long)sizeof(sRoom));
     Tune_Bank(&sBank, sBankBytes, sRoom);
     CHECK(sBank.samples == TUNE_SLOW && sBank.figures == 1);
     CHECK((signed char)sRoom[0] == 2 && sRoom[15 * 256] == 64 && sRoom[14 * 256 + 255] == 51);
     CHECK((signed char)sRoom[31 * 256] == -32);
 }
 
+/* A place and what does not belong there; for the tune in place 3 a 2, as if for a Mac
+ * of twice the samples */
+typedef struct { unsigned char at, wrong; } Fault;
+static const Fault kBankFaults[] = {
+    { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 3 }, { 3, 0 }, { 3, 3 },
+    { 4, 0 }, { 5, 1 },         /* no instruments, too few waves */
+    { 9, 128 }, { 11, 16 }, { 18, 0 }, { 18, 3 }, { 28, 2 },
+    { 33, 1 }, { 34, 128 }, { 35, HITS + 1 },
+    { 36, 2 }, { 38, 6 }, { 38, 57 }, { 40, 8 }
+};
+static const Fault kTuneFaults[] = {
+    { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 4 }, { 3, 2 }, { 4, 9 }, { 6, 0 }, { 9, 3 },
+    { 12, 2 }, { 14, 254 }, { 19, 2 }, { 20, 128 }, { 21, 0 },
+    { 40, 28 }, { 41, 0 }, { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }
+};
+
 static void Refused(void)
 {
-    static const unsigned char kWrong[6][2] = { { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 4 }, { 3, 2 }, { 4, 9 } };
-    unsigned char bad[sizeof(kTune)];
-    Tune t;
+    unsigned char bank[sizeof(sBankBytes)], tune[sizeof(kTune)];
     int i;
 
-    CHECK(!Tune_Start(&t, &sBank, kTune, 11));
+    for (i = 0; i < (int)(sizeof(kBankFaults) / sizeof(kBankFaults[0])); i++) {
+        memcpy(bank, sBankBytes, sizeof(bank));
+        bank[kBankFaults[i].at] = kBankFaults[i].wrong;
+        CHECK(!Tune_BankSize(bank, sizeof(bank)));
+    }
+    for (i = 0; i < (int)(sizeof(kTuneFaults) / sizeof(kTuneFaults[0])); i++) {
+        memcpy(tune, kTune, sizeof(tune));
+        tune[kTuneFaults[i].at] = kTuneFaults[i].wrong;
+        CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
+    }
+    for (i = 2; i < 7; i++) sBankBytes[SIX_NOTES + 2 * i] = 1;
+    CHECK(Tune_BankSize(sBankBytes, sizeof(sBankBytes)));       /* six notes, and the end */
+    sBankBytes[SIX_NOTES + 2 * 7] = 1;
+    CHECK(!Tune_BankSize(sBankBytes, sizeof(sBankBytes)));      /* and none */
+    Make_Bank();
+}
+
+/* Cut short anywhere, and nothing is read behind the cut */
+static void Every_Length(unsigned char *edge)
+{
+    int n;
+
+    for (n = 0; n <= (int)sizeof(sBankBytes); n++) {
+        memcpy(edge - n, sBankBytes, (size_t)n);
+        CHECK(!Tune_BankSize(edge - n, n) == (n < (int)sizeof(sBankBytes)));
+    }
+    for (n = 0; n <= (int)sizeof(kTune); n++) {
+        memcpy(edge - n, kTune, (size_t)n);
+        CHECK(!Tune_Fits(&sBank, edge - n, n) == (n < (int)sizeof(kTune)));
+    }
+}
+
+/* Any byte wrong in any way: refused, or it plays and reads nothing that is not its. */
+static void Every_Byte(unsigned char *edge)
+{
+    static unsigned char room[256 * 16 * 256], out[TUNE_FAST];
+    unsigned char *const tune = edge - sizeof(kTune);
+    unsigned char *const bank = (unsigned char *)(((unsigned long)tune - sizeof(sBankBytes)) & ~1UL);
+    TuneBank b;
+    Tune t;
+    long n, all = 0, played = 0;
+
+    for (n = 0; n < 256L * (long)(sizeof(kBankHead) + sizeof(kTune)); n += FEWER > 1 ? 211 : 1) {
+        const int at = (int)(n >> 8), head = (int)sizeof(kBankHead);
+        int i;
+
+        memcpy(bank, sBankBytes, sizeof(sBankBytes));
+        memcpy(tune, kTune, sizeof(kTune));
+        *(at < head ? bank + at : tune + at - head) = (unsigned char)n;
+        all++;
+        if (!Tune_BankSize(bank, sizeof(sBankBytes))) continue;
+        Tune_Bank(&b, bank, room);
+        if (!Tune_Fits(&b, tune, sizeof(kTune))) continue;
+        played++;
+        Tune_Start(&t, &b, tune);
+        for (i = 0; i < 80; i++) {
+            if (i % 9 == 0) (void)Tune_Figure(&t, 0);
+            (void)Tune_Tick(&t, i & 1 ? out : 0);
+        }
+    }
+    CHECK(played > all / 8 && played < all);
+}
+
+/* A player that nothing was given yet, and one whose tune is over */
+static void Without_A_Tune(void)
+{
+    Tune t;
+
+    t.data = 0;
+    t.bank = &sBank;
     CHECK(Next(&t) == 99 && sOut[0] == 128 && sOut[TUNE_SLOW - 1] == 128);
     CHECK(!Tune_Tick(&t, 0) && !Tune_Figure(&t, 0));
-    Tune_Take(&t, 1);                   /* neither has anything to do */
-    Tune_Break(&t, 5);
-    for (i = 0; i < 6; i++) {
-        memcpy(bad, kTune, sizeof(bad));
-        bad[kWrong[i][0]] = kWrong[i][1];
-        CHECK(!Tune_Start(&t, &sBank, bad, sizeof(bad)));
-    }
+    Tune_Break(&t, 5);                  /* it has nothing to do */
 }
 
 /* What sounds in each tick: 64 + 41 (two levels less) + the drum's 10 */
@@ -92,7 +172,7 @@ static void Ends(void)
 
     memcpy(once, kTune, sizeof(once));
     once[5] = 0;
-    CHECK(Tune_Start(&t, &sBank, once, sizeof(once)));
+    Tune_Start(&t, &sBank, once);
     Skip(&t, 35);
     CHECK(Next(&t) == 51 && Next(&t) == 99 && Next(&t) == 99);
 }
@@ -251,7 +331,7 @@ static void Takes(void)
     CHECK(Next(&t) == 115);
     memcpy(sOwn, kTune, sizeof(kTune));
     sOwn[9] = 2;                        /* both sections are the only take */
-    (void)Tune_Start(&t, &sBank, sOwn, sizeof(kTune));
+    Tune_Start(&t, &sBank, sOwn);
     Tune_Take(&t, 1);
     CHECK(Next(&t) == 115 && t.section == 0);
 }
@@ -265,7 +345,7 @@ static void Shapes(void)
 
     memcpy(other, kTune, sizeof(other));
     other[12] = 1;
-    (void)Tune_Start(&t, &sBank, other, sizeof(other));
+    Tune_Start(&t, &sBank, other);
     Tune_Layers(&t, 0);
     CHECK(Next(&t) == -2 && Next(&t) == -6 && Next(&t) == -16 && Next(&t) == -32);
     CHECK(Next(&t) == -25 && Next(&t) == -20 && Next(&t) == -16);
@@ -283,7 +363,7 @@ static void Swayed(void)
 
     memcpy(other, kTune, sizeof(other));
     other[12] = 1;
-    (void)Tune_Start(&t, &sBank, other, sizeof(other));
+    Tune_Start(&t, &sBank, other);
     (void)Next(&t);
     step = t.voice[0].step;
     CHECK(t.voice[0].phase == ((step * TUNE_SLOW) & 0xFFFFFFUL));
@@ -310,22 +390,22 @@ static void Muted(void)
 }
 
 /* Any bytes for the first voice, in a section of 24 ticks, the others silent */
-static int Start_Own(Tune *t, const unsigned char *events, int size)
+static void Start_Own(Tune *t, const unsigned char *events, int size)
 {
     memcpy(sOwn, kTune, sizeof(kTune));
     memcpy(sOwn + sizeof(kTune), events, (size_t)size);
     sOwn[25] = sizeof(kTune);
     sOwn[27] = sOwn[29] = 0;
     memset(t, 77, sizeof(*t));
-    return Tune_Start(t, &sBank, sOwn, sizeof(sOwn));
+    Tune_Start(t, &sBank, sOwn);
 }
 
 /* A 3 has two bits of each length for how a note is touched. */
-static int Start_Touched(Tune *t, const unsigned char *events, int size)
+static void Start_Touched(Tune *t, const unsigned char *events, int size)
 {
-    (void)Start_Own(t, events, size);
+    Start_Own(t, events, size);
     sOwn[2] = 3;
-    return Tune_Start(t, &sBank, sOwn, sizeof(sOwn));
+    Tune_Start(t, &sBank, sOwn);
 }
 
 static void Touches(void)
@@ -337,17 +417,17 @@ static void Touches(void)
     Tune t;
     int i;
 
-    CHECK(Start_Touched(&t, kEvents, 10));
+    Start_Touched(&t, kEvents, 10);
     for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
     for (i = 0; i < 2; i++) CHECK(Next(&t) == 51);
     for (i = 0; i < 4; i++) CHECK(Next(&t) == 32);
     for (i = 0; i < 2; i++) CHECK(Next(&t) == 20);
     CHECK(Next(&t) == 0);
-    CHECK(Start_Touched(&t, kLong, 2));
+    Start_Touched(&t, kLong, 2);
     Skip(&t, 1);
     CHECK(t.voice[0].left == 31 * 6 + 4 - 1);
     /* in a 2 they are length */
-    CHECK(Start_Own(&t, kEvents + 4, 2));
+    Start_Own(&t, kEvents + 4, 2);
     CHECK(Next(&t) == 51 && t.voice[0].left == 64 * 6 + 4 - 1);
 }
 
@@ -358,17 +438,17 @@ static void Short_Notes(void)
     Tune t;
     int i;
 
-    CHECK(Start_Touched(&t, kEvents, 4));
+    Start_Touched(&t, kEvents, 4);
     for (i = 0; i < 6; i++) CHECK(Next(&t) == 64);
     for (i = 6; i < 12; i++) CHECK(Next(&t) == 0);
     for (i = 0; i < 12; i++) CHECK(Next(&t) == 64);
     /* a drum has neither, and keeps its time */
     sOwn[12] = 255;
     sOwn[sizeof(kTune)] = 1 | LOUD;
-    CHECK(Tune_Start(&t, &sBank, sOwn, sizeof(sOwn)));
+    Tune_Start(&t, &sBank, sOwn);
     CHECK(Next(&t) == 10 && t.voice[0].left == 11);
     /* nor has a figure, whatever its instrument played before */
-    CHECK(Start_Touched(&t, kEvents, 2));
+    Start_Touched(&t, kEvents, 2);
     (void)Tune_Figure(&t, 0);
     Skip(&t, 1);
     CHECK(t.figure.gate == 2);
@@ -381,7 +461,7 @@ static void Swings(void)
     Tune t;
     int i;
 
-    CHECK(Start_Own(&t, kEvents, 8));
+    Start_Own(&t, kEvents, 8);
     for (i = 0; i < 10; i++) CHECK(Next(&t) == 64);
     for (i = 0; i < 8; i++) CHECK(Next(&t) == 0);
     for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
@@ -395,7 +475,7 @@ static void Swings_On(void)
     Tune t;
     int i;
 
-    CHECK(Start_Own(&t, kEvents, 8));
+    Start_Own(&t, kEvents, 8);
     for (i = 0; i < 6; i++) CHECK(Next(&t) == 0);
     for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
     for (i = 0; i < 14; i++) CHECK(Next(&t) == 0);
@@ -407,7 +487,7 @@ static void High(void)
     static const unsigned char kHigh[2] = { (KEY + 12) | LOUD, 4 };
     Tune t;
 
-    (void)Start_Own(&t, kHigh, 2);
+    Start_Own(&t, kHigh, 2);
     CHECK(Next(&t) == 64 && t.voice[0].wave == sBank.scaled);
 }
 
@@ -417,14 +497,14 @@ static void Over_The_Bar(void)
     static const unsigned char kLong[2] = { KEY | LOUD, 8 };
     Tune t;
 
-    (void)Start_Own(&t, kLong, 2);
+    Start_Own(&t, kLong, 2);
     Tune_Layers(&t, 3);
     Skip(&t, 5);
     Tune_Layers(&t, 1);
     Skip(&t, 8);
     CHECK(Next(&t) == 64);
     sOwn[13] = 0x10;                    /* the same in layer 1 */
-    (void)Tune_Start(&t, &sBank, sOwn, sizeof(sOwn));
+    Tune_Start(&t, &sBank, sOwn);
     Skip(&t, 5);
     Tune_Layers(&t, 1);
     Skip(&t, 6);
@@ -476,26 +556,6 @@ static void Low_Figure(void)
     CHECK(t.figure.step == 10614605UL >> 8);
 }
 
-/* A bank or a tune that nobody made so: refused, not played for ever */
-static void Not_Ours(void)
-{
-    unsigned char tune[sizeof(kTune)];
-    Tune t;
-
-    sBankBytes[3] = 8;                  /* samples a tick: the 68000 counts to an odd end */
-    CHECK(Tune_BankSize(sBankBytes, 8) == 0);
-    sBankBytes[3] = 0;
-    CHECK(Tune_BankSize(sBankBytes, 8) == 0);
-    sBankBytes[3] = 2;
-    CHECK(Tune_BankSize(sBankBytes, 8) > 0);
-    sBankBytes[3] = 1;
-    memcpy(tune, kTune, sizeof(tune));
-    tune[9] = (unsigned char)(tune[6] + 1);
-    CHECK(!Tune_Start(&t, &sBank, tune, (long)sizeof(tune)));
-    tune[2] = 3;
-    CHECK(!Tune_Start(&t, &sBank, tune, (long)sizeof(tune)));
-}
-
 /* As many voices as there can be, and a figure */
 static void Eight(void)
 {
@@ -509,7 +569,7 @@ static void Eight(void)
     Tune t;
 
     memset(&t, 77, sizeof(t));
-    CHECK(Tune_Start(&t, &sBank, kEight, sizeof(kEight)));
+    Tune_Start(&t, &sBank, kEight);
     CHECK(Next(&t) == 51 && Tune_Figure(&t, 0));
     CHECK(Next(&t) == 51 - 2 && Next(&t) == 51 - 6 && Next(&t) == 51 - 16);
 }
@@ -553,11 +613,13 @@ static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
     Tune t;
     int i, n, made, late = 0;
 
-    CHECK(Tune_BankSize(bank, bank_size) <= (long)sizeof(room));
+    n = (int)Tune_BankSize(bank, bank_size);
+    CHECK(n - 1UL < sizeof(room));       /* and not 0 */
     Tune_Bank(&b, bank, room);
     b.words = (short)straight;
     memset(&t, 77, sizeof(t));
-    CHECK(Tune_Start(&t, &b, tune, size));
+    CHECK(Tune_Fits(&b, tune, size));
+    Tune_Start(&t, &b, tune);
     for (n = 0; n < 1000; n++) {
         if (n == 1 || n == 550 || n == 801) (void)Tune_Figure(&t, (short)(n & 1));
         if (n == 200) Tune_Layers(&t, 1);
@@ -587,9 +649,14 @@ static void Demo(void)
 
 TESTS(Test_Tune)
 {
+    unsigned char *const edge = Up_To_The_Edge(0);
+
     Make_Bank();
     Banks();
     Refused();
+    Every_Length(edge);
+    Every_Byte(edge);
+    Without_A_Tune();
     Heard();
     Ends();
     Unheard();
@@ -611,7 +678,6 @@ TESTS(Test_Tune)
     Over_The_Bar();
     Fewer();
     Low_Figure();
-    Not_Ours();
     Eight();
     Drum_Of_A_Faded_Tune();
     Demo();

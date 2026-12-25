@@ -1,15 +1,15 @@
-cell 16, on the word grid: 2336, in C: 2994
-cell 16, off it by 5: 2914, in C: 3314
-cell 16, off it by 12: 3362, in C: 3762
-cell 24, on it: 3096, in C: 4026
-cell 24, off it by 12: 4708, in C: 10064
-cell 32, on it: 3856, in C: 5058
-cell 32, off it by 5: 7326, in C: 13120
-cell 32, over the left edge: 5714, in C: 15284
-cell 32, over the right edge: 6182, in C: 12088
-cell 32 of two sheets, on it: 4106, in C: 5058
-cell 24 without a mask, on it: 2776, in C: 3194
-cell 24 without a mask, off it by 12: 3880, in C: 6864
+cell 16, on the word grid: 2336, in C: 3046
+cell 16, off it by 5: 2914, in C: 3366
+cell 16, off it by 12: 3362, in C: 3814
+cell 24, on it: 3096, in C: 4078
+cell 24, off it by 12: 4704, in C: 10104
+cell 32, on it: 3856, in C: 5110
+cell 32, off it by 5: 7322, in C: 13160
+cell 32, over the left edge: 5704, in C: 15320
+cell 32, over the right edge: 6182, in C: 12116
+cell 32 of two sheets, on it: 4106, in C: 5110
+cell 24 without a mask, on it: 2776, in C: 3234
+cell 24 without a mask, off it by 12: 3876, in C: 6904
 kept 24, at 0: 2924, in C: 4764
 mended, at 0: 932, in C: 2472
 kept 24, at 8: 3692, in C: 5532
@@ -27,12 +27,12 @@ copy 128 x 64: 6714, in C: 32814
 copy 64 x 64 in 8 bits: 25814, in C: 50096
 copy the screen: 108930, in C: 265824
 copy 512 x 100 out of 1024: 32328, in C: 78032
-20 letters: 6884, in C: 8822
-20 letters over a picture: 8808, in C: 10062
-20 letters between bytes: 12122, in C: 43194
-3 letters: 1976, in C: 2146
-3 letters between bytes: 4466, in C: 7324
-20 large letters: 14226, in C: 58296
+20 letters: 6884, in C: 45418
+20 letters over a picture: 8808, in C: 45384
+20 letters between bytes: 12122, in C: 47000
+3 letters: 1976, in C: 7666
+3 letters between bytes: 4466, in C: 7900
+20 large letters: 14226, in C: 211326
 fill 64 x 64: 4962, in C: 7444
 fill 16 x 16 at 7: 1236, in C: 1576
 fill 200 x 20 at 19: 3108, in C: 5762
@@ -50,14 +50,15 @@ tidy a name: 936
 clock, a step not due: 212
 clock, the part of a step: 630
 clock, a step due: 1164
-music, a tick of 2 voices and a drum: 23078
-music, a tick of 1 voice: 13406
-music, unheard, 3 notes begin: 5604
-music, the same in format 3: 5790
-music, a tick of 1 voice, to the hardware: 14240
-music, a tick unheard: 1562
+music, a tick of 2 voices and a drum: 23124
+music, a tick of 1 voice: 13410
+music, unheard, 3 notes begin: 5614
+music, the same in format 3: 5764
+music, a tick of 1 voice, to the hardware: 14218
+music, a tick unheard: 1570
 another hum, halved once: 5582
 music, a tick to the hardware: 6460
-music, the demo's, a tick on average: 22188
-music, the demo's, the dearest tick: 38382
+music, the demo's, looked over when it is loaded: 42820
+music, the demo's, a tick on average: 22181
+music, the demo's, the dearest tick: 38402
 an effect, a tick: 6444

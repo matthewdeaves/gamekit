@@ -198,15 +198,15 @@ static void Music(void)
 
     Make_Bank();
     Tune_Bank(&bank, sBankBytes, room);
-    (void)Tune_Start(&t, &bank, kTune, sizeof(kTune));
+    Tune_Start(&t, &bank, kTune);
     COST("music, a tick of 2 voices and a drum", (void)Tune_Tick(&t, out));
     for (i = 0; i < 23; i++) (void)Tune_Tick(&t, 0);
     COST("music, a tick of 1 voice", (void)Tune_Tick(&t, out));
-    (void)Tune_Start(&t, &bank, kTune, sizeof(kTune));
+    Tune_Start(&t, &bank, kTune);
     COST("music, unheard, 3 notes begin", (void)Tune_Tick(&t, 0));
     memcpy(touched, kTune, sizeof(touched));
     touched[2] = 3;
-    (void)Tune_Start(&t, &bank, touched, sizeof(touched));
+    Tune_Start(&t, &bank, touched);
     COST("music, the same in format 3", (void)Tune_Tick(&t, 0));
     for (i = 0; i < 24; i++) (void)Tune_Tick(&t, 0);
     bank.words = 1;
@@ -236,7 +236,9 @@ static void Whole_Tune(void)
 
     Tune_Bank(&bank, kBandSe, room);
     bank.words = 1;
-    (void)Tune_Start(&t, &bank, kBallSe, sizeof(kBallSe));
+    COST("music, the demo's, looked over when it is loaded",
+         (void)Tune_Fits(&bank, kBallSe, sizeof(kBallSe)));
+    Tune_Start(&t, &bank, kBallSe);
     for (n = 0; n < 1000; n++) {
         const unsigned from = (unsigned)Ask(3, 0);
         unsigned took;

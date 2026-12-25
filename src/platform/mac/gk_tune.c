@@ -8,6 +8,7 @@
 #include "gk_data.h"
 #include "gk_given.h"
 #include "gk_leave.h"
+#include "gk_mac.h"
 #include "gk_music.h"
 #include "gk_time.h"
 #include "gk_tune.h"
@@ -18,10 +19,10 @@
 #define A_VOICE 1350            /* microseconds a tick, on a Mac SE */
 
 typedef struct { short piece, fade, take; } Order;
-typedef struct { unsigned char *data; long size; } Piece;
 
-static const GkMusicOut *sOut;  /* NULL: no music */
-static Piece sPiece[GK_TUNE_MOST];
+static const GkMusicOut *sOut;  /* NULL: no music, and why */
+static const char *sWhy = "";
+static unsigned char *sPiece[GK_TUNE_MOST];
 static unsigned char *sBankData;
 static Ptr sWaves;
 static TuneBank sBank;
@@ -43,12 +44,9 @@ static volatile short sWaits;   /* sNext comes after the fade */
 
 static void Begin(void)
 {
-    const Piece *p = sPiece;
-
     sWaits = 0;
     if (sNext.piece < 0) return;
-    p += sNext.piece;
-    if (!Tune_Start(&sTune, &sBank, p->data, p->size)) return;
+    Tune_Start(&sTune, &sBank, sPiece[sNext.piece]);
     Tune_Take(&sTune, sNext.take);
     Tune_Layers(&sTune, (unsigned char)sLayers);
     sHas = sVoices + sNext.piece;
@@ -142,8 +140,11 @@ static int Load(short kind)
     Tune_Bank(&sBank, sBankData, sWaves);
     sTune.bank = &sBank;
     for (i = 0; i < GK_TUNE_MOST; i++) {
-        sPiece[i].data = GkData_Load(GK_TYPE('T', 'U', 'N', 'E'),
-            (short)(TUNE + 100 * kind + i), &sPiece[i].size);
+        sPiece[i] = GkData_Load(GK_TYPE('T', 'U', 'N', 'E'), (short)(TUNE + 100 * kind + i), &size);
+        if (sPiece[i] && !Tune_Fits(&sBank, sPiece[i], size)) {
+            GkData_Free(sPiece[i]);
+            sPiece[i] = NULL;
+        }
         sVoices[i] = TUNE_VOICES;       /* mull-ignore: cxx_assign_const, no piece has more */
     }
     return 1;
@@ -154,8 +155,8 @@ static void Unload(void)
     short i;
 
     for (i = 0; i < GK_TUNE_MOST; i++) {       /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
-        GkData_Free(sPiece[i].data);
-        sPiece[i].data = NULL;
+        GkData_Free(sPiece[i]);
+        sPiece[i] = NULL;
     }
     if (sWaves) DisposePtr(sWaves);
     GkData_Free(sBankData);
@@ -163,10 +164,12 @@ static void Unload(void)
     sBankData = NULL;
 }
 
+/* cppcheck-suppress-begin knownConditionTrueFalse ; kind, only on a PowerPC */
 int GkTune_Open(void)
 {
     const short kind = Kind();
 
+    sWhy = "There is not enough memory for the music.";
     if (Load(kind)) {
         if (kGkChannel.open(sBank.samples)) sOut = &kGkChannel;
 #if !defined(__powerpc__) && !defined(__ppc__)
@@ -175,15 +178,20 @@ int GkTune_Open(void)
             sBank.words = 1;
         }
 #endif
+        else if (!GkMac_Manager())
+            sWhy = kind ? "Music needs Sound Manager 3, which System 7.5 has." : "This Mac cannot play the music.";
     }
     if (sOut == NULL) {
         Unload();
         return GK_TUNE_NONE;
     }
+    sWhy = "";
     GkLeave_Do(GkTune_Close);
     sOut->volume(sPercent);
     return kind ? GK_TUNE_FREE : GK_TUNE_DEAR;
 }
+/* cppcheck-suppress-end knownConditionTrueFalse */
+const char *GkTune_Why(void) { return sWhy; }
 
 void GkTune_Close(void)
 {
@@ -200,7 +208,7 @@ void GkTune_Play(short piece, short fade)
 {
     if (sOut == NULL) return;
     /* mull-ignore-next: cxx_assign_const,cxx_ge_to_gt, all below 0 are silence; the sanitizer stops */
-    if (piece >= GK_TUNE_MOST || piece < 0 || sPiece[piece].data == NULL) piece = GK_SILENCE;
+    if (piece >= GK_TUNE_MOST || piece < 0 || sPiece[piece] == NULL) piece = GK_SILENCE;
     if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
     sGiven = 0;                         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
     sOrder.piece = piece;
@@ -225,13 +233,6 @@ void GkTune_Spare(short thousandths)
     sSpare = thousandths;
 }
 
-/* One sounds, or will */
-static int Playing(void)
-{
-    if (sGiven) return sOrder.piece >= 0;
-    return sTune.data != NULL;
-}
-
 int GkTune_Figure(short figure)
 {
     if (sOut == NULL || !sOut->running() || !Tune_Has(&sTune, figure)) return 0;
@@ -254,8 +255,10 @@ void GkTune_Volume(short percent)
 
 void GkTune_On(int on)
 {
+    const int plays = sGiven ? sOrder.piece >= 0 : sTune.data != NULL;      /* or will */
+
     sOff = (short)!on;
     if (sOut == NULL) return;
     if (sOff) sOut->halt();
-    else if (Playing() && !sOut->running()) sOut->go(Next);
+    else if (plays && !sOut->running()) sOut->go(Next);
 }

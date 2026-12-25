@@ -2,10 +2,10 @@
  * tune.h -- Plays a tune by adding up a few short waves, one tick (1/60.15 s)
  * at a time. Pure C, no Toolbox, no allocation; it may run at interrupt level.
  *
- * A game has one bank for each kind of Mac (instruments and drums) and any
- * number of tunes, about 1 KB each. Both are made by compose/. That program
- * also plays every tune through this very code from end to end and refuses one
- * whose voices together pass 8 bits: that is why nothing is clipped here.
+ * A game has one bank for each kind of Mac (instruments and drums) and any number of
+ * tunes, about 1 KB each. Compose makes both (README.md, "Music"). It plays every tune
+ * through this very code, and refuses one whose voices together pass 8 bits: that is
+ * why nothing is clipped here.
  */
 #ifndef TUNE_H
 #define TUNE_H
@@ -67,17 +67,20 @@ typedef struct {
     short fade, faded;          /* 8.8 a tick, and so far */
     unsigned char mute;         /* one bit a voice: for the tests */
     TuneVoice *who[TUNE_VOICES];    /* they sound; the first `many` in Tune_Words */
+    const signed char *wave[TUNE_VOICES];       /* with these */
     TunePair pair;
     short many;
 } Tune;
 
-/* How much memory Tune_Bank wants for a bank, 0 if this is not one. */
+/* How much memory Tune_Bank wants for a bank, 0 if this is not one, or a damaged one. */
 long Tune_BankSize(const unsigned char *data, long size);
 /* Both pieces of memory must stay. About 80 ms a wave on a Mac SE: once. */
 void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory);
 
-/* 0 if the tune is not one for this bank. */
-int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size);
+/* 0 if the tune is not one for this bank, or a damaged one: once, as it is loaded. The
+ * player looks no more, and what does not fit may not be started. */
+int Tune_Fits(const TuneBank *b, const unsigned char *d, long size);
+void Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune);
 /* Straight after the start: begin at another place, so that not every round
  * sounds like the last. Any number from 0 up; it wraps. */
 void Tune_Take(Tune *t, short take);

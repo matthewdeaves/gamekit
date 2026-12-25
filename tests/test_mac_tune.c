@@ -26,7 +26,7 @@ static char sNoTrap;
 enum { FIRST = 64 + 41 + 10, SECOND = 51 };     /* the tune's two sections */
 
 static int sLoaded, sRoom, sNoRoom;
-static int sNoBank, sWrong;     /* not there; of another kind */
+static int sNoBank, sWrong, sCut;       /* not there; of another kind; tunes cut short */
 #ifdef OLD_MAC
 static long sCpu = 1;
 #define LATER 1350              /* reckoned for what goes into the words after it */
@@ -156,7 +156,7 @@ unsigned char *GkData_Load(unsigned long type, short id, long *size)
     CHECK(bank ? id == 128 + sStep / 100 : type == GK_TYPE('T', 'U', 'N', 'E'));
     if (!bank) CHECK(piece >= 0 && piece < 64);
     if (sNoBank || (!bank && piece != 0 && piece != 2)) return NULL;
-    *size = bank ? (long)sizeof(sBankBytes) : (long)sizeof(kTune);
+    *size = bank ? (long)sizeof(sBankBytes) : (long)sizeof(kTune) - sCut;
     b = (unsigned char *)malloc((size_t)*size);
     if (!b) return NULL;
     memcpy(b, bank ? sBankBytes : kTune, (size_t)*size);
@@ -332,7 +332,7 @@ static void Known_Driver_Only(void)
     char *in = sRom.b + 0x1000 + 0x02D0 + 40;
 
     sUnit[3] = NULL;
-    CHECK(GkTune_Open() == GK_TUNE_NONE);
+    CHECK(GkTune_Open() == GK_TUNE_NONE && !strcmp(GkTune_Why(), "This Mac cannot play the music."));
     sUnit[3] = &sDcePtr;
     ++*in;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
@@ -701,7 +701,7 @@ static void None(void)
 {
     sStep = 200;
     sNoBank = 1;                                /* no music in this game */
-    CHECK(GkTune_Open() == GK_TUNE_NONE);
+    CHECK(GkTune_Why()[0] == 0 && GkTune_Open() == GK_TUNE_NONE && strstr(GkTune_Why(), "memory"));
     sNoBank = 0;
     sWrong = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
@@ -710,13 +710,27 @@ static void None(void)
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoRoom = 2;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
+    CHECK(strstr(GkTune_Why(), "memory"));
     sNoManager = 1;
-    CHECK(GkTune_Open() == GK_TUNE_NONE);
+    CHECK(GkTune_Open() == GK_TUNE_NONE && strstr(GkTune_Why(), "Sound Manager 3"));
     sNoManager = 0;
     sNoChannel = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoChannel = 0;
     CHECK(sLoaded == 0 && sRoom == 0 && sUpps == 0 && sTrap == &sExit);
+    CHECK(GkTune_Open() == GK_TUNE_FREE && GkTune_Why()[0] == 0);
+    GkTune_Close();
+}
+
+/* A damaged tune is a tune that is not there. */
+static void Cut_Short(void)
+{
+    sCut = 1;
+    CHECK(GkTune_Open() == GK_TUNE_FREE && sLoaded == 1);       /* the bank */
+    GkTune_Play(0, 0);
+    CHECK(Loudest(32) == 0);
+    GkTune_Close();
+    sCut = 0;
 }
 
 #ifdef MAC_68K
@@ -893,6 +907,7 @@ TESTS(Mac_Tune)
 {
     Make_Bank();
     None();
+    Cut_Short();
 #ifdef MAC_68K
     Kinds();
 #endif

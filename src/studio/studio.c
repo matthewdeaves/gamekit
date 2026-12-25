@@ -87,9 +87,7 @@ static double Hz(int pitch)
 /* Levels of 2 dB that a touch takes off */
 static double Touch(int touch)
 {
-    static const double kOff[4] = { 1, 0, 3, 5 };
-
-    return kOff[touch & (STUDIO_FULL | STUDIO_SOFT)];
+    return kTouch[touch & (STUDIO_FULL | STUDIO_SOFT)];
 }
 
 /* A note under way. The loudness goes straight from block to block. */
@@ -234,7 +232,7 @@ static int Play_Drum(Room *room, const StudioDrum *d, double from, double off, i
 /* Ticks from a section's start to one of its steps. */
 static double Ticks(const StudioPiece *piece, int step)
 {
-    return step / 2 * (piece->even + piece->odd) + (step & 1) * piece->even;
+    return (step >> 1) * (piece->even + piece->odd) + (step & 1) * piece->even;
 }
 
 /* 0 without memory, or when stopped. */
@@ -251,55 +249,36 @@ static int Play_Part(Studio *studio, Room *room, const StudioPiece *piece, int p
         for (n = 0; n < sec->notes[p]; n++) {
             const StudioNote *q = &sec->note[p][n];
             const double from = Ticks(piece, step), end = Ticks(piece, step + q->steps);
-            int fine;
 
             step += q->steps;
             if (q->pitch < 0) continue;
             if (studio->stop && studio->stop(studio->about)) return 0;
-            if (part->instrument < 0)
-                fine = Play_Drum(room, &studio->band->drum[q->pitch], at + from, part->off, q->touch);
-            else
-                fine = Play_Note(studio, room, part->instrument, q, at + from, end - from, part->off);
-            if (!fine) return 0;
+            if (!(part->instrument < 0
+                  ? Play_Drum(room, &studio->band->drum[q->pitch], at + from, part->off, q->touch)
+                  : Play_Note(studio, room, part->instrument, q, at + from, end - from, part->off))) return 0;
         }
         at += Ticks(piece, sec->steps);
     }
     return 1;
 }
 
-/* A delay that gives back what it was given `d` samples ago. */
-static int Comb(const float *in, float *out, int n, int times, int d, float damp, float ring)
+/* `in` through a delay that gives back what it was given `d` samples ago: a comb with
+ * this `ring`, or below 0 an all-pass, for which `in` and `out` are the same. */
+static int Delay(const float *in, float *out, const Room *room, double seconds, float damp, float ring)
 {
+    const int d = (int)(seconds * room->rate), times = room->round ? 2 : 1;
     float *line = (float *)calloc((size_t)d, sizeof(float)), low = 0;
     int i, r, k = 0;
 
     if (!line) return 0;
     for (r = 1; r <= times; r++)
-        for (i = 0; i < n; i++) {
-            const float y = line[k];
+        for (i = 0; i < room->n; i++) {
+            const float y = line[k], x = in[i];
 
             low += (y - low) * (1 - damp);
-            line[k] = in[i] + low * ring;
+            line[k] = x + (ring < 0 ? 0.6f * y : low * ring);
+            if (r == times) out[i] = ring < 0 ? y - 0.6f * line[k] : out[i] + y * 0.25f;
             if (++k == d) k = 0;
-            if (r == times) out[i] += y * 0.25f;
-        }
-    free(line);
-    return 1;
-}
-
-static int All_Pass(float *x, int n, int times, int d)
-{
-    float *line = (float *)calloc((size_t)d, sizeof(float));
-    int i, r, k = 0;
-
-    if (!line) return 0;
-    for (r = 1; r <= times; r++)
-        for (i = 0; i < n; i++) {
-            const float y = line[k], in = x[i] + 0.6f * y;
-
-            line[k] = in;
-            if (++k == d) k = 0;
-            if (r == times) x[i] = y - 0.6f * in;
         }
     free(line);
     return 1;
@@ -311,15 +290,13 @@ static int Add_Room(Room *room, const StudioBand *b)
 {
     static const double kComb[4] = { 0.0297, 0.0371, 0.0411, 0.0437 };
     static const double kPass[2] = { 0.0050, 0.0017 };
-    const int times = room->round ? 2 : 1;
     float *sum = (float *)calloc((size_t)room->n, sizeof(float));
     int c, i, fine = 1;
 
     if (!sum) return 0;
     for (c = 0; c < 4 && fine; c++)
-        fine = Comb(room->wet, sum, room->n, times, (int)(kComb[c] * room->rate),
-                    (float)b->damp, (float)b->ring);
-    for (c = 0; c < 2 && fine; c++) fine = All_Pass(sum, room->n, times, (int)(kPass[c] * room->rate));
+        fine = Delay(room->wet, sum, room, kComb[c], (float)b->damp, (float)b->ring);
+    for (c = 0; c < 2 && fine; c++) fine = Delay(sum, sum, room, kPass[c], 0, -1);
     for (i = 0; i < room->n && fine; i++) room->dry[i] += sum[i];
     free(sum);
     return fine;
@@ -394,7 +371,7 @@ static long Round(float *x, long n, double gain, short **out)
     long i;
 
     *out = (short *)malloc((size_t)n * sizeof(short));
-    for (i = 0; i < n && *out; i++) (*out)[i] = (short)floor((float)(x[i] * (float)gain) * 32767 + 0.5);
+    for (i = 0; i < n && *out; i++) (*out)[i] = (short)floor(x[i] * (float)gain * 32767 + 0.5);
     free(x);
     return *out ? n : 0;
 }
@@ -403,10 +380,9 @@ long Studio_Make(Studio *studio, const StudioPiece *piece, int layers, int rate,
 {
     float *x;
     const long n = Studio_Sum(studio, piece, layers, rate, &x);
-    long i;
 
     if (!n) return 0;
-    if (piece->drive > 0) for (i = 0; i < n; i++) x[i] = (float)tanh(piece->drive * x[i]);
+    if (piece->drive > 0) for (long i = 0; i < n; i++) x[i] = (float)tanh(piece->drive * x[i]);
     return Round(x, n, piece->gain, out);
 }
 
@@ -439,7 +415,7 @@ long Studio_MakeFigure(Studio *studio, int figure, const StudioTriad *triad, int
     if (fine) fine = Add_Room(&room, studio->band);
     n = Leave_Room(&room, fine, 1, &x);
     if (!n) return 0;
-    for (i = 0; i < n; i++) if (fabs(x[i]) > peak) peak = fabs(x[i]);
+    for (i = 0; i < n; i++) if (fabsf(x[i]) > peak) peak = fabsf(x[i]);
     return Round(x, n, peak > 0 ? PEAK / peak : 0, out);
 }
 

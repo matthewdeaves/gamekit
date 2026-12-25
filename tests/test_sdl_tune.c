@@ -123,7 +123,7 @@ enum { LOOPS = MUSIC_BALL, ENDS = MUSIC_END, MISSING = MUSIC_PIECES, FIGURE = FI
 static void None(void)
 {
     sNoAudio = 1;
-    CHECK(GkTune_Open() == GK_TUNE_NONE);
+    CHECK(GkTune_Open() == GK_TUNE_NONE && GkTune_Why()[0]);
     sNoAudio = 0;
     sNoDevice = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE && sRuns == 0);

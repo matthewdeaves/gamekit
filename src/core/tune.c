@@ -33,6 +33,8 @@ enum { ATTACK = 0, FALL = 1, HOLD = 3, RELEASE = 4, GATE = 5, VIBRATO = 6,
        DELAY = 7, WAVE = 8, OCTAVE = 9, WAVES = 10, INSTR = 12,
        HEAD = 12, FIGURE = 16 };
 #define DRUMS    255
+#define NOTES    96             /* C1 to B8 */
+#define TRIADS   27             /* B minor */
 #define FULL     ((TUNE_LEVELS - 1) << 8)
 
 /* 256ths of a wave a sample, times 65536, of C8 to B8 at 11127.27 Hz */
@@ -44,8 +46,6 @@ static const unsigned long kStep[12] = {
 static const short kLevel[TUNE_LEVELS] = {
     8, 10, 13, 16, 20, 26, 32, 41, 51, 64, 81, 102, 128, 162, 203, 256
 };
-/* Levels taken off a note: plain, accent, soft, and both: a ghost */
-static const unsigned char kTouch[4] = { 1, 0, 3, 5 };
 static const signed char kSway[16] = {
     0, 3, 6, 7, 8, 7, 6, 3, 0, -3, -6, -7, -8, -7, -6, -3
 };
@@ -55,10 +55,30 @@ static unsigned short Get16(const unsigned char *p)
     return (unsigned short)(p[0] << 8 | p[1]);
 }
 
+/* Whether nothing in it points past its lists, and every figure ends */
+static int Sound_Bank(const unsigned char *d, long samples)
+{
+    const unsigned char *in = d + 8, *const drum = in + d[4] * INSTR, *f = drum + 4 * d[6];
+    short i;
+
+    for (; in < drum; in += INSTR)      /* a fall of 128 and more would lead up again */
+        if (in[FALL] > 127 || in[HOLD] >= TUNE_LEVELS || !in[WAVES] || in[WAVE] + in[WAVES] > d[5]) return 0;
+    for (; in < f; in += 4)
+        if (in[2] > 127 || 2L * Get16(in) + Get16(in + 2) > samples) return 0;
+    for (; f < drum + 4 * d[6] + d[7] * FIGURE; f += FIGURE) {
+        if (f[0] >= d[4]) return 0;
+        for (i = 2; f[i]; i += 2)       /* a note is under C8, whatever the triad */
+            if (f[i] > 56 || (f[i] - 1) % 8 > 4 || i == FIGURE - 2) return 0;
+    }
+    return 1;
+}
+
 long Tune_BankSize(const unsigned char *data, long size)
 {
     if (size < 8 || data[0] != 'T' || data[1] != 'B' || data[2] != 2
         || data[3] < 1 || data[3] > 2) return 0;
+    size -= 8 + data[4] * INSTR + data[6] * 4 + data[7] * FIGURE + (long)data[5] * TUNE_WAVE;
+    if (size < 0 || !Sound_Bank(data, size)) return 0;
     return (long)data[5] * TUNE_WAVE * TUNE_LEVELS;
 }
 
@@ -81,6 +101,53 @@ void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory)
         for (l = 0; l < TUNE_LEVELS; l++)
             for (i = 0; i < TUNE_WAVE; i++)
                 *to++ = (signed char)((short)(wave[i] * kLevel[l] + 128) >> 8);
+}
+
+/* Whether pairs of a number and a length in steps are there from `at` on for so many
+ * ticks, and no number is over `most` */
+static int Enough(const unsigned char *d, long size, long at, long ticks, short most)
+{
+    const short in_length = most != TRIADS && d[2] == 3 ? 63 : 255;
+    long steps = 0;
+
+    for (; (steps >> 1) * (d[7] + d[8]) + (steps & 1) * d[7] < ticks; at += 2) {
+        if (at + 2 > size || (d[at] & 127) > most || !(d[at + 1] & in_length)) return 0;
+        steps += d[at + 1] & in_length;
+    }
+    return 1;
+}
+
+/* The section at `at`: how long it is, and from where the chords and each voice play */
+static int Section_Fits(const TuneBank *b, const unsigned char *d, long size, long at)
+{
+    const long drums = (b->figure - b->drum) / 4, instruments = (b->drum - b->instr) / INSTR;
+    short i;
+
+    if (at + 4 + 2 * d[4] > size || Get16(d + at) - 1U > 32766) return 0;
+    for (i = 0; i <= d[4]; i++) {
+        const unsigned short from = Get16(d + at + 2 + 2 * i);
+        const short plays = i ? d[HEAD + 2 * i - 2] : 0;
+
+        if (plays != DRUMS && plays >= instruments) return 0;
+        if (from && !Enough(d, size, from, Get16(d + at),
+                            !i ? TRIADS : plays == DRUMS ? (short)drums : NOTES)) return 0;
+    }
+    return 1;
+}
+
+int Tune_Fits(const TuneBank *b, const unsigned char *d, long size)
+{
+    long i, at, sections = 0;
+
+    /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
+    if (size < HEAD || d[0] != 'T' || d[1] != 'U' || (d[2] | 1) != 3
+        || d[3] * TUNE_SLOW != b->samples || d[4] > TUNE_VOICES || !d[6] || d[9] > d[6]) return 0;
+    at = HEAD + 2 * d[4];
+    if (at + d[6] > size) return 0;
+    for (i = 0; i < d[6]; i++) if (d[at + i] >= sections) sections = d[at + i] + 1;
+    for (at += (d[6] + 1) & ~1; sections > 0; sections--, at += 4 + 2 * d[4])
+        if (!Section_Fits(b, d, size, at)) return 0;
+    return 1;
 }
 
 static const unsigned char *Section(const Tune *t, short number)
@@ -252,7 +319,7 @@ static void Next_Of_Figure(Tune *t)
     v->gate = v->instr[GATE];
     v->at += 2;
     Pitch(t->bank, v, (short)(12 * (code >> 3) - 12 + (t->chord[0] & 15)
-                              + kChord[t->chord[0] >> 4][code & 7]));
+                              + kChord[t->chord[0] >> 4 & 1][code & 7]));
     v->on = v->held = 1;
     v->age = 0;
 }
@@ -297,33 +364,31 @@ void Tune_Break(Tune *t, short ticks)
 }
 
 /* Who sounds, and with which wave; how many. */
-static short Gather(Tune *t, TuneVoice **who, const signed char **wave)
+static short Gather(Tune *t)
 {
-    TuneVoice *v = t->voice, *const end = v + t->voices, **const first = who;
+    TuneVoice *v = t->voice, **who = t->who;
+    const TuneVoice *const end = v + t->voices;
+    const signed char **wave = t->wave;
     const unsigned char *off = t->data + HEAD + 1;
     /* the voice whose place a figure has */
     const short gone = t->figure.at || t->figure.on ? t->data[11] : -1;
     short i;
 
     for (i = 0; v < end; i++, v++, off += 2) {
-        if (t->mute && t->mute >> i & 1) continue;
-        if (i == gone) {
-            if (!t->figure.on) continue;
-            *wave = Wave(t, &t->figure, 0);
-            *who = &t->figure;
-        } else {
-            if (!v->on) continue;
-            *wave = Wave(t, v, (short)(*off & 15));
-            *who = v;
-        }
+        TuneVoice *const it = i == gone ? &t->figure : v;
+
+        if (!it->on || (t->mute && t->mute >> i & 1)) continue;
+        *wave = Wave(t, it, (short)(i == gone ? 0 : *off & 15));
+        *who = it;
         if (*wave) who++, wave++;
     }
-    return (short)(who - first);
+    return (short)(who - t->who);
 }
 
 static void Drums(Tune *t, unsigned char *out)
 {
-    TuneVoice *v = t->voice, *const end = v + t->voices;
+    TuneVoice *v = t->voice;
+    const TuneVoice *const end = v + t->voices;
     short i;
 
     for (i = 0; v < end; i++, v++) {
@@ -362,10 +427,10 @@ static int Sum(Tune *t, unsigned char *out, short hits)
 {
     const short samples = t->bank->samples;
     TuneVoice **who = t->who;
-    const signed char *wave[TUNE_VOICES];
-    const short n = Gather(t, who, wave);
+    const signed char **wave = t->wave;
+    const short n = Gather(t);
     TunePair p;
-    short i, many;
+    short left, many;
 
     if (n == 0) memset(out, 128, (size_t)samples);
     else if (n <= 2 && t->bank->words && !hits) {
@@ -375,14 +440,14 @@ static int Sum(Tune *t, unsigned char *out, short hits)
     }
     p.eights = out + (samples & ~7);    /* mull-ignore: cxx_and_to_or, only the 68000 asks: sim_tune */
     p.end = out + samples;
-    for (i = 0; i < n; i = (short)(i + many)) {
-        many = (short)((n - i) & 1 ? 1 : 2);    /* mull-ignore: cxx_sub_to_add, as odd or even */
+    for (left = n; left > 0; left = (short)(left - many), who += many, wave += many) {
+        many = (short)(left & 1 ? 1 : 2);
         p.out = out;
-        Take_Up(&p, who + i, wave + i, many);
+        Take_Up(&p, who, wave, many);
         if (many == 1) Tune_One_First(&p);
-        else if (i == 0) Tune_Pair_First(&p);
+        else if (left == n) Tune_Pair_First(&p);
         else Tune_Pair_More(&p);
-        Put_Down(&p, who + i, many);
+        Put_Down(&p, who, many);
     }
     Drums(t, out);
     return 1;
@@ -406,16 +471,11 @@ void Tune_Words(Tune *t, unsigned char *words, short last)
     Put_Down(&t->pair, t->who, t->many);
 }
 
-int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
+void Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune)
 {
     short i;
 
-    t->data = 0;
     t->bank = b;
-    /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
-    if (size < HEAD || tune[0] != 'T' || tune[1] != 'U' || (tune[2] | 1) != 3
-        || tune[3] * TUNE_SLOW != b->samples || tune[4] > TUNE_VOICES
-        || tune[9] > tune[6]) return 0;
     t->data = tune;
     t->voices = tune[4];
     t->sections = tune[6];
@@ -438,12 +498,11 @@ int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
     t->layers = t->heard = 255;         /* mull-ignore: cxx_assign_const, the first tick sees to it */
     t->rest = 0;                        /* mull-ignore: cxx_assign_const, 1 is over before the first note */
     Enter(t, 0);
-    return 1;
 }
 
 void Tune_Take(Tune *t, short take)
 {
-    const short a_take = t->data ? t->data[9] : 0;
+    const short a_take = t->data[9];
 
     /* mull-ignore-next: cxx_ge_to_gt, a tune starts with take 0 */
     if (a_take && take >= 0) Enter(t, (short)(take % (t->sections / a_take) * a_take));
@@ -471,7 +530,8 @@ static int Goes_On(Tune *t)
 
 int Tune_Tick(Tune *t, unsigned char *out)
 {
-    TuneVoice *v = t->voice, *const end = v + t->voices;
+    TuneVoice *v = t->voice;
+    const TuneVoice *const end = v + t->voices;
     short hits = 0;
 
     if (!t->data || !Goes_On(t)) {
