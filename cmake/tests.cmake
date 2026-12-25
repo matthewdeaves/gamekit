@@ -4,7 +4,9 @@ if(SANITIZE)
     foreach(layer gk_core gk_studio gk_platform gk_help)
         if(TARGET ${layer})
             target_compile_options(${layer} PUBLIC -g -fsanitize=address,undefined
-                -fno-sanitize-recover=undefined)
+                -fno-sanitize-recover=undefined
+                # what was never set is never 0 by luck
+                -ftrivial-auto-var-init=pattern)
             target_link_options(${layer} PUBLIC -fsanitize=address,undefined)
         endif()
     endforeach()

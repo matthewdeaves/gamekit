@@ -7,7 +7,7 @@ src/core/gk_pic.c pic
 src/core/gk_snd.c snd mac_sound
 src/core/gk_voice.c voice
 src/core/gk_wire.c wire
-src/core/tune.c tune old_mac_tune
+src/core/tune.c old_mac_tune tune
 src/platform/gk_report.c report sdl_big
 src/platform/gk_sound.c mac_sound old_mac_sound sdl_sound
 src/platform/mac/gk_app.c mac_app old_mac_app

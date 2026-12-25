@@ -35,7 +35,7 @@ tar -c --exclude=./out --exclude=./.git . | tar -xm -C "$work/tree"
 "$(command -v cc || command -v gcc)" -std=gnu99 -O2 -Wall -o "$work/leaveout" tools/leaveout.c
 # shellcheck disable=SC2086
 cmake -S "$work/tree" -B "$work/build" $how ${LEAVE_OUT_ARGS:-} >/dev/null
-[ -z "$kind" ] || cmake --build "$work/build" --target simulator >/dev/null
+cmake --build "$work/build" >"$work/said" 2>&1 || { tail -20 "$work/said"; exit 2; }     # the tests' data too
 
 builds() {
     for t in $1; do
@@ -47,7 +47,9 @@ builds() {
 noticed() {
     for t in $1; do
         builds "$t" || return 0
-        ctest --test-dir "$work/build" -R "^$t$test\$" --timeout 120 >"$work/said" 2>&1 || return 0
+        # a line less may be a loop without an end: 20 seconds of the processor
+        # shellcheck disable=SC3045     # dash and bash have it
+        (ulimit -t 20 && ctest --test-dir "$work/build" -R "^$t$test\$") >"$work/said" 2>&1 || return 0
         grep -q "100% tests passed" "$work/said" || { echo "no test $t$test"; exit 2; }
     done
     return 1
