@@ -189,9 +189,14 @@ Sounds: `gk_sounds(SOUNDS 1000 step.wav bang.wav)` makes the sounds 0 and 1 of
 `GkSound_Open(1000, ...)` out of WAV files with one channel, of any rate, and
 `${SOUNDS}` goes into the program with its sources (`cmake/sounds.cmake`).
 
-Music: `gk_music(MUSIC folder)` takes what the composer's program wrote, makes
-`music.h` with the numbers of the pieces, and `${MUSIC}` goes into the program
-with its sources (`cmake/music.cmake`, `cmake/demo.cmake`). A Mac plays the notes
+Music: a piece is a score, a text file as in `demo/music/scores`, and `compose`, the
+composer's program, turns a folder of them into one with `macse`, `mac11`, `mac22` (notes
+and short waves for three kinds of Mac) and `modern` (the same notes as C). `compose` is
+in the repo of our games' music, not here, and not public; `demo/music` is such a folder
+to begin with. `gk_music(MUSIC folder)` takes it: `${MUSIC}` goes into the program with
+its sources, and `${MUSIC_DIR}` into its include folders, for `music.h` with the numbers
+of the pieces (`cmake/music.cmake`, `cmake/demo.cmake`). Another tune in the folder, and
+the next build has it. A Mac plays the notes
 with short waves; a PC makes the same piece with room and more voices when the
 game starts, so no recording is shipped. A slow Mac plays fewer voices, by what
 it measures and what the game can spare: `GkTune_Spare`.

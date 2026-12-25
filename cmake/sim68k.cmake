@@ -3,7 +3,11 @@
 #   include(${GAMEKIT_DIR}/cmake/sim68k.cmake)
 #   gk_simulated(NAME FROM file.c... ON library...)     NAME.elf, see ask.h
 #   gk_simulated_test(NAME FROM file.c... ON library...)
-# the second for a test with TESTS() of check.h: `ctest` runs it as NAME_on_68000.
+#   gk_simulated_budget(NAME FROM file.c... ON library...)
+# the second for a test with TESTS() of check.h: `ctest` runs it as NAME_on_68000; the
+# third for a program that ends with "all within the budget", or it fails: budget_NAME.
+# DATA file... : what the program's own assembler takes in (.incbin), which no compiler
+# tells CMake; AFTER target... makes them.
 # ${GK_SIM} is the simulator, for a test that looks at the cycles. Where they go:
 #   PROFILE=1 [WHERE=Function] ./sim68k NAME.elf
 include_guard()
@@ -22,8 +26,14 @@ endforeach()
 
 # There is no Mac about it, so it is linked by hand.
 function(gk_simulated name)
-    cmake_parse_arguments(A "" "" "FROM;ON" ${ARGN})
+    cmake_parse_arguments(A "" "" "FROM;ON;DATA;AFTER" ${ARGN})
     add_library(sim_${name} OBJECT ${A_FROM})
+    if(A_DATA)
+        set_source_files_properties(${A_FROM} PROPERTIES OBJECT_DEPENDS "${A_DATA}")
+    endif()
+    if(A_AFTER)
+        add_dependencies(sim_${name} ${A_AFTER})
+    endif()
     target_link_libraries(sim_${name} PRIVATE ${A_ON})
     target_include_directories(sim_${name} PRIVATE ${GK_SIM_DIR} ${GK_CHECK_DIR})
     target_compile_definitions(sim_${name} PRIVATE SIMULATED)
@@ -46,4 +56,11 @@ function(gk_simulated_test name)
     add_test(NAME ${name}_on_68000 COMMAND ${GK_SIM} ${name}.elf)
     set_tests_properties(${name}_on_68000 PROPERTIES
         TIMEOUT 900 PASS_REGULAR_EXPRESSION "[1-9][0-9]* checks, 0 failed")
+endfunction()
+
+function(gk_simulated_budget name)
+    gk_simulated(${name} ${ARGN})
+    add_test(NAME budget_${name} COMMAND ${GK_SIM} ${name}.elf)
+    set_tests_properties(budget_${name} PROPERTIES
+        TIMEOUT 900 PASS_REGULAR_EXPRESSION "all within the budget")
 endfunction()

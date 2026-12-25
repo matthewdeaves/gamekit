@@ -22,7 +22,8 @@ before `add_subdirectory`.
 clock and wire. Run the game's bench on a Mac SE for the commit and for the one before
 it, one after the other on the same machine; never compare with a figure of another
 day. More than 1 % slower in any scene: do not commit it, and tell GameKit why. What
-each call costs is in `tests/cycles.txt`, nowhere else.
+each call costs on a 68000 is in `tests/cycles.txt`, in cycles; the screen, input and
+sounds, which need a Mac, in `demo/bench-se.txt`, in milliseconds.
 
 **Screen before input.** With `gk_screen` but still its own events a game calls, all
 in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and `EndUpdate`, `GkMac_Suspend`
@@ -39,12 +40,12 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | What | Look here |
 |---|---|
 | The picture stays white, or old | `GkScreen_Touched` for what was drawn, then `GkScreen_Show`; not while `GkScreen_Covered` |
-| Black and white on a colour Mac | `ask.colours` is 0, the monitor shows two colours, or `GkScreen_Why()` says it: System 6 without 32-Bit QuickDraw |
+| Black and white, or slow, on a colour Mac | `ask.colours` is 0, or `GkScreen_Why()` says it: the monitor shows fewer than 256 colours, or thousands; System 6 without 32-Bit QuickDraw |
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
 | No sound | `GkSound_Missing()` is not 0: too little memory, or an id that is not in the program; `GkSound_Open` gave 0 and Missing too: this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
-| No music | `GkTune_Open` before `GkSound_Open`, or it gave `GK_TUNE_NONE`; 35 to 55 KB are not there; a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_On(0)`; a beep of the system's on an old Mac: `GkTune_On(1)` |
+| No music | `GkTune_Why()` says it: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
 | Fewer voices than in the composer's | a slow Mac: `GkTune_Spare` |
 | No music or sound on a PC | `data` is not beside the program, or `gk_music`'s files are not in its sources |
 | No keys | another program is in front; `GkInput_Next` is not called until it gives 0 |
@@ -53,7 +54,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | No menu bar | in colour it is away until the pointer touches the upper edge, on a page without `GK_BUSY` that shows the pointer |
 | No About | item 1 of the first menu comes as `GK_MENU`, and that menu must be the first in the list |
 | The other program has no menu bar | `acceptSuspendResumeEvents` in the `SIZE` resource |
-| The settings are gone | `GkFile_Open` before the first read, with the same name; on System 7 they are in the Preferences folder, not beside the program |
+| The settings are gone | `GkFile_Open` before the first read, with the same name: before it nothing is read or written, and both give 0; on System 7 they are in the Preferences folder, not beside the program |
 
 ## Traps
 
@@ -62,6 +63,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | In 1 bit a colour is `GK_WHITE` (0) or `GK_BLACK` (1; anything but 0 is black) | the game turns its own colour numbers into these |
 | A `GkPic` has no clip, only its size | draw into a second `GkPic` that is the part: `bits` moved on by whole rows and an even number of bytes, `w` and `h` smaller |
 | Every row of a cell is read 4 bytes wide, also when `w` is 16 | the picture data needs 2 bytes more after its last row |
+| A click may lie outside the picture | on the black around it x or y is below 0, or past `w` or `h`: look before it becomes an index |
 | Pictures, cells and `rowBytes` are even | our compiler puts a `char` array at any address, and a 68000 stops at an odd one. Allocate it, or declare it as `short`, or as a `union` of the bytes, first, and a `short` |
 | A `long` has 8 bytes on a PC | picture data are bytes, not longs |
 | `GkBits1_Copy` takes the same columns on both sides | for another place move the pointers by whole words |
@@ -87,6 +89,76 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | GameKit logs nothing | log what a call returns |
 | A bench of ticks times 16626 passes 32 bits after an hour | multiply differences only |
 
+## Who calls what
+
+Rule 1 of [CLAUDE.md](CLAUDE.md): two users, or it goes back to the game it came from.
+Counted on 25 December 2026 on each game's newest branch, by
+`tools/parts.sh users FOLDER@BRANCH...`, and not the final count: Chess Barons and Battle
+Clans have still to take most of it. "GameKit" is its demo or another of its parts. What
+has one user when all six are on one version goes back.
+
+| Header | Functions | Users |
+|---|---|---|
+| `gk_bits1.h` | `GkBits1_Cell`, `GkBits1_Copy` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_clock.h` | `GkClock_Apart`, `GkClock_Due`, `GkClock_Open`, `GkClock_Part` | Midnight Freight |
+| `gk_dirty.h` | `GkDirty_Add` | GameKit |
+| `gk_font.h` | `GkFont_Text` | Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_moves1.h` | `GkKeep1_Draw`, `GkKeep1_Mend` | Tiny Thunder |
+| `gk_moves1.h` | `GkReady1_Draw`, `GkReady1_Make` | Midnight Freight |
+| `gk_name.h` | `GkName_Tidy` | GameKit |
+| `gk_pic.h` | `GkPic_Fill`, `GkPic_Frame` | Deep Ping, Battle Clans, Tiny Thunder, GameKit |
+| `gk_snd.h` | `GkSnd_Read`, `GkSnd_Soft`, `GkSnd_Words` | GameKit |
+| `gk_voice.h` | `GkVoice_Take` | GameKit |
+| `gk_wire.h` | `GkWire_Get16` | FuseBots, Tiny Thunder, Midnight Freight |
+| `gk_wire.h` | `GkWire_Get32`, `GkWire_Put32` | Tiny Thunder, Midnight Freight, GameKit |
+| `gk_wire.h` | `GkWire_Get8`, `GkWire_Put8` | Tiny Thunder, Midnight Freight |
+| `gk_wire.h` | `GkWire_GetText`, `GkWire_PutText` | Midnight Freight |
+| `gk_wire.h` | `GkWire_Open` | FuseBots, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_wire.h` | `GkWire_Put16`, `GkWire_Read` | FuseBots, Midnight Freight |
+| `gk_app.h` | `GkApp_Check`, `GkApp_End`, `GkApp_Say`, `GkApp_Speed`, `GkApp_Start` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_app.h` | `GkApp_Owner` | Deep Ping, Midnight Freight, GameKit |
+| `gk_data.h` | `GkData_Free` | Tiny Thunder, Midnight Freight, GameKit |
+| `gk_data.h` | `GkData_Load` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_file.h` | `GkFile_Open`, `GkFile_Read`, `GkFile_Write` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_file.h` | `GkFile_Text` | GameKit |
+| `gk_input.h` | `GkInput_Keys` | Deep Ping, Tiny Thunder, GameKit |
+| `gk_input.h` | `GkInput_Next` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_report.h` | `GkReport_Line`, `GkReport_Save` | FuseBots, Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_report.h` | `GkReport_Show` | Deep Ping, Tiny Thunder, GameKit |
+| `gk_screen.h` | `GkScreen_Close`, `GkScreen_Covered`, `GkScreen_Direct`, `GkScreen_Open`, `GkScreen_Pointer`, `GkScreen_Show`, `GkScreen_Touched`, `GkScreen_Why` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_screen.h` | `GkScreen_Colours` | Tiny Thunder, Midnight Freight, GameKit |
+| `gk_sound.h` | `GkSound_Close`, `GkSound_On`, `GkSound_Open`, `GkSound_Play` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_sound.h` | `GkSound_Hum` | Tiny Thunder, Midnight Freight, GameKit |
+| `gk_sound.h` | `GkSound_Missing` | GameKit |
+| `gk_speaker.h` | `GkSpeaker_Close`, `GkSpeaker_Hum`, `GkSpeaker_Open`, `GkSpeaker_Start`, `GkSpeaker_Stop` | GameKit |
+| `gk_time.h` | `GkTime_Micros` | FuseBots, Deep Ping, GameKit |
+| `gk_time.h` | `GkTime_Ms` | Tiny Thunder, Midnight Freight |
+| `gk_time.h` | `GkTime_Ticks` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_tune.h` | `GkTune_Begin_At`, `GkTune_Why` | nobody yet (new; the first is `GkTune_Take` in Midnight Freight) |
+| `gk_tune.h` | `GkTune_Break` | Deep Ping |
+| `gk_tune.h` | `GkTune_Close`, `GkTune_On`, `GkTune_Open`, `GkTune_Play`, `GkTune_Spare` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_tune.h` | `GkTune_Figure` | GameKit |
+| `gk_tune.h` | `GkTune_Layers` | Deep Ping, Midnight Freight, GameKit |
+| `gk_tune.h` | `GkTune_Volume` | Tiny Thunder |
+| `gk_full.h` | `GkFull_Bar` | GameKit |
+| `gk_full.h` | `GkFull_Enter`, `GkFull_Keep`, `GkFull_Leave`, `GkFull_MenuBar` | FuseBots, GameKit |
+| `gk_leave.h` | `GkLeave_Do`, `GkLeave_Forget` | GameKit |
+| `gk_mac.h` | `GkMac_Bar`, `GkMac_Exposed`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
+| `gk_look.h` | `GkLook_Differ`, `GkLook_Dot`, `GkLook_Save` | Midnight Freight |
+| `gk_net.h` | `GkNet_Clock`, `GkNet_Loss`, `GkNet_Rate`, `GkNet_Still` | nobody yet |
+| `gk_net.h` | `GkNet_Link`, `GkNet_Next`, `GkNet_Open`, `GkNet_Send` | Midnight Freight |
+| `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | nobody yet |
+
+What a game still has of its own though GameKit has the same, and why:
+
+| Game | Its own | GameKit's | Why, and what is to be done |
+|---|---|---|---|
+| FuseBots | `src/sound_mac.c`, the driver of the SE (`Fill` and around it) | `gk_sound`, `gk_se` | older than GameKit's, which came from it and takes 5 % of the time, not 20: move |
+| FuseBots | `src/input*.c`, `src/renderer*.c` | `gk_input`, `gk_screen` | four players on one keyboard, and 64-pixel art on a PC: stay |
+| Chess Barons | `mac/leave.c`, `mac/sound.c`, the opening half of `mac/gfx_mac.c`, `mac/files.c` | `gk_leave`, `gk_sound`, `gk_screen`, `gk_file` | written before GameKit: move, one part a commit; the games' files that a player names stay |
+| Battle Clans | `mac/video.c`, `mac/fullscreen.c`, `mac/sound.c`, `src/rects.c` | `gk_screen`, `gk_full`, `gk_sound`, `gk_dirty` | copies out of FuseBots and Deep Ping from before GameKit: move |
+| Deep Ping | `mac/enter.c` | none | it looks for memory before main; if another game wants it, it comes here |
+
 ## Changes
 
 A game writes the commit it was built with into its CLAUDE.md. Whoever changes a
@@ -94,6 +166,36 @@ call here says so in this list, with what a game must do. What is new to a game:
 `git diff ITS_COMMIT NEW_COMMIT -- MIGRATION.md`, run in this repo.
 
 **0.1.0**, not released. The newest on top.
+
+After 426a4f8 (25 December 2026).
+
+*It builds, and does the wrong thing:*
+
+- `GkScreen_Why` after a success now also speaks of the monitor: "Set the monitor to 256
+  colours ...". It is a hint, as before.
+- `GkFile_Read` and `GkFile_Write` before `GkFile_Open` give 0; they used to take the
+  folder that happened to be current.
+- `gk_music` stops the build when a file of the music folder is missing, and takes a
+  relative folder from the game's own.
+- A tune or a bank that is damaged, or a tune of another bank, is not loaded: that piece
+  is silent. Every folder that `compose` wrote with format 2 or 3 passes.
+
+*A game may now delete, or use:*
+
+- `GkTune_Why()`: why there is no music, a line for the settings page.
+- `GkSound_Hum` sees that a loop is another one though it lies at the same address: a
+  game may fill one buffer anew, and need not change between two.
+- `GkSound_Missing` counts sounds past the 96th too.
+- For a game's CMake: `gk_health` and `gk_tidy` (`cmake/health.cmake`),
+  `gk_simulated_budget` and the words DATA and AFTER (`cmake/sim68k.cmake`), and
+  `tools/box.sh` and `tools/mutants.cmake`, the same files in every repo.
+
+*Cured or quicker, nothing to do:*
+
+- **A cell into a part of a picture** (a `GkPic` whose `w` is less than its `rowBytes`)
+  touched up to 4 bytes to the right of the part, and past the last row of the memory.
+  Whole pictures were right, and cost what they did.
+- A changed tune is in the next build: before, only a clean build had it.
 
 After 1841b8d and f323945 (25 December 2026).
 
@@ -198,7 +300,7 @@ Before that:
   of the games' own `start-se.sh`, `fastse.sh`, `seprof.py` and the lock in
   `build-classic.sh`. A game keeps its script for the emulator.
 - New: `gk_clock`, one time for all machines of a game (Midnight Freight's
-  `Pace`; Tiny Thunder's race is the second user). `GkNet_Clock` gives a test
+  `Pace`). `GkNet_Clock` gives a test
   each machine's own clock, wrong by up to a fifth: whoever keeps common time
   hands that to his session, and not `net.now`.
 - **`-fno-fold-mem-offsets` for all C of a 68000 program.** GCC 16.1 has that pass

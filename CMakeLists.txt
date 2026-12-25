@@ -113,7 +113,7 @@ if(GK_OWN)
         include(cmake/simulated.cmake)
     else()
         include(cmake/tests.cmake)
-        include(cmake/health.cmake)
+        include(cmake/own_health.cmake)
         # cmake --build <dir> --target mutants: mutation testing
         add_custom_target(mutants COMMAND ${CMAKE_COMMAND}
             -DBIN=${CMAKE_BINARY_DIR}/mutants -DMIN=80 -P tools/mutants.cmake

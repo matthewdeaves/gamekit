@@ -48,6 +48,7 @@ numbers.
 
 ## Code
 
+- Every header says what each result means, 0 above all, and in which order its calls come.
 - What a game gives a call lies within what the header names: that is not checked, and
   a wrong number is the game's fault. Where nothing would show it, `GK_GIVEN` stops a
   Debug build on a PC (`gk_given.h`). What comes from a network, a disk or a resource
@@ -80,7 +81,9 @@ numbers.
 
 - Run `tools/check.sh` and `health` before a commit. Commit files by name.
   GitHub's Actions are off while the repo is private: these two and `mutants`
-  are the steps of `ci.yml`, in containers, all but macOS.
+  are the steps of `ci.yml`, in containers, all but macOS. There the mutants run once a week.
+- `tools/box.sh`, `tools/mutants.cmake`: the same file in every repo. `cmake/health.cmake`
+  and `cmake/sim68k.cmake`: the games include them from here.
 - A change of a header is a change in four games: say in the commit what they
   must do.
 - No machine names, addresses, ROMs or system files here.

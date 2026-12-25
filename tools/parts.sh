@@ -1,8 +1,36 @@
 #!/bin/sh
 # How many lines each part has, and whether that is more than CLAUDE.md, rule 10,
 # allows it. The font's table counts nowhere.
+#   tools/parts.sh users FOLDER@BRANCH...
+# the table in MIGRATION.md: which games call which functions (rule 1). On the
+# machine itself, where the games' repos are.
 set -eu
 cd "$(dirname "$0")/.."
+
+users() {
+    for header in src/core/gk_*.h src/platform/gk_*.h src/platform/mac/gk_full.h src/platform/mac/gk_leave.h \
+        src/platform/mac/gk_mac.h tests/help/gk_*.h; do
+        sed 's|^ \*.*||; s|/\*.*||' "$header" | grep -oE '\bGk[A-Za-z0-9]+_[A-Za-z0-9_]+\(' | tr -d '(' | sort -u |
+        while read -r name; do
+            by=
+            for game in "$@"; do
+                folder=${game%@*}
+                git -C "$folder" grep -qw "$name" "${game#*@}" -- '*.c' '*.h' '*.S' '*.cmake' ':!*fake*' || continue
+                by="$by, $(basename "$folder" | sed 's/^old-mac-//')"
+            done
+            own=$(basename "$header" .h)
+            grep -rqw "$name" src demo --include='*.c' --exclude="$own.c" --exclude="${own}_*.c" && by="$by, GameKit"
+            echo "$(basename "$header")|${by#, }|$name"
+        done
+    done | awk -F'|' '
+        { k = $1 "|" $2; if (!(k in names)) order[++n] = k; names[k] = names[k] (names[k] ? ", " : "") "`" $3 "`" }
+        END { for (i = 1; i <= n; i++) { split(order[i], a, "|"); print "| `" a[1] "` | " names[order[i]] " | " (a[2] ? a[2] : "none") " |" } }'
+}
+if [ "${1:-}" = users ]; then
+    shift
+    users "$@"
+    exit
+fi
 over=0
 
 part() {

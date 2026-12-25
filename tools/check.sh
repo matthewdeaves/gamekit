@@ -10,6 +10,7 @@ chain=/Retro68-build/toolchain
 build() {
     box=$1 dir=out/$2
     shift 2
+    # shellcheck disable=SC2016     # for the shell in the box
     "$here/tools/box.sh" "$box" sh -ec '
         dir=$1
         shift

@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 3 * * 0'        # Sundays: the mutants too, which take over an hour
   workflow_dispatch:            # for a branch, by hand: gh workflow run ci.yml --ref BRANCH
 
 permissions:
@@ -76,3 +78,25 @@ jobs:
       - name: Test on the simulated 68000
         if: matrix.mac == '68k'
         run: ctest --test-dir build --output-on-failure
+
+  # Four in five changes to the code must make a test fail. The box of tools/box.sh,
+  # as far as this needs it: Debian 13, clang 19 and the Mull that is made for both
+  mutants:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+    timeout-minutes: 240
+    steps:
+      - name: Install Mull
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git clang-19 make cmake libsdl2-dev pkg-config
+          get() { curl -sSfLo "$2" "https://github.com/mull-project/mull/releases/download/0.40.0/$3"; echo "$1  $2" | sha256sum -c -; }
+          get 4edb94b46b60b1fd68449fe18ad2cbadb866c5d5535ead5dfdb924da10850c30 /tmp/mull.deb Mull-0.40.0-debian-amd64-13.deb
+          get f0745b8b18281b432943927c723668ec2ce388920e3a8784d5e861de5edf6f10 /tmp/mull-19.deb Mull-19-0.40.0-LLVM-19.1.7-debian-amd64-13.deb
+          apt-get install -y --no-install-recommends /tmp/mull.deb /tmp/mull-19.deb
+
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Change the code, and see whether a test fails
+        run: cmake -B build && cmake --build build --target mutants
