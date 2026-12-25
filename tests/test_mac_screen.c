@@ -869,24 +869,35 @@ static void Black_Twice(void)
 {
     GkScreenAsk ask;
     GkPic pic;
+    int i, zeros = 0;
 
     Switch_On(&kMachine[4]);
     memset(sColours[0], 255, 3);
     memset(sColours[1], 0, 3);
     memset(sColours[254], 255, 3);
     memset(sColours[255], 0, 3);
+    memset(sColours[20], 0, 3 * 8);             /* Deep Ping has nine */
     ask.title = "Test";
     ask.colours = (const unsigned char (*)[3])sColours;
     ask.direct = 0;
     CHECK(GkScreen_Open(&ask, &pic));
+    for (i = 1; i < 255; i++) zeros += sTubeColours.ctTable[i].rgb.red == 0 && sPalette.ctTable[i].rgb.red == 1;
+    CHECK(zeros == 9);
     sSlow = 0;
     GkScreen_Touched(0, 0, 16, 16);
     GkScreen_Show();
     CHECK(!sSlow);
     CHECK(sPalette.ctTable[0].rgb.red == 65535 && sPalette.ctTable[255].rgb.red == 0);
     CHECK(sPalette.ctTable[1].rgb.red == 1 && sPalette.ctTable[1].rgb.green == 0);
-    CHECK(sTubeColours.ctTable[1].rgb.red == 0);
     CHECK(sTubeColours.ctTable[254].rgb.red == 65534 && sTubeColours.ctTable[254].rgb.green == 65535);
+    GkScreen_Colours(ask.colours);              /* these the screen has as we say them */
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(!sSlow && sTubeColours.ctTable[20].rgb.red == 1);
+    ActivatePalette(&sOurs);                    /* back from another program */
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(!sSlow && sTubeColours.ctTable[20].rgb.red == 0);
     GkScreen_Close();
 }
 
