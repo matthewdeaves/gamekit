@@ -157,7 +157,7 @@ void GkTune_Play(short piece, short fade)
     sOrder.fade = fade;
     sOrder.take = sTake;
     sGiven = 1;
-    if (!sOff && piece >= 0 && !sOut->running()) (void)sOut->go(Next);
+    if (!sOff && piece >= 0 && !sOut->running()) sOut->go(Next);
 }
 
 void GkTune_Take(short take)
@@ -199,5 +199,5 @@ void GkTune_On(int on)
     sOff = (short)!on;
     if (sOut == NULL) return;
     if (sOff) sOut->halt();
-    else if (GkTune_Playing() && !sOut->running()) (void)sOut->go(Next);
+    else if (GkTune_Playing() && !sOut->running()) sOut->go(Next);
 }

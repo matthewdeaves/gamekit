@@ -69,6 +69,7 @@ void GkSound_Take(short first, short takes)
 {
     Sample *s;
 
+    /* mull-ignore-next: cxx_ge_to_gt, GkSound_Play looks again, and 96 the sanitizer stops */
     if (first < 0 || first >= sSamples || takes < 1) return;
     s = &sSample[first];
     if (takes > 1) s->last = (short)((s->last + 1 + GkTime_Ticks() % (unsigned long)(takes - 1)) % takes);

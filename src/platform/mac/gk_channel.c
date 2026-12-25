@@ -103,16 +103,15 @@ static int Open(short samples)
 
 /* Both are made before the first is sent, or its callback could come while the
  * second is being made. */
-static int Go(GkNextTick next)
+static void Go(GkNextTick next)
 {
     Halt();                     /* the end of what played may still be there */
     sNext = next;
-    if (!Make(0)) return 0;
+    if (!Make(0)) return;
     (void)Make(1);
     sRunning = 1;
     Send(0);
     Send(1);
-    return 1;
 }
 
 static int Running(void) { return sRunning; }

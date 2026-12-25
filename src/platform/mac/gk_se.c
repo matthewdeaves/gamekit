@@ -95,12 +95,12 @@ static void Copy(void)
 
 static void Make_Effect(long n)
 {
-    if (n >= GK_SND_TICK) {
+    if (n >= GK_SND_TICK) {     /* mull-ignore: cxx_ge_to_gt, equal is equal */
         n = GK_SND_TICK;
         sFrom = sEffect.at;
     } else {
         memcpy(sTick, sEffect.at, (size_t)n);
-        memset(sTick + n, 128, (size_t)(GK_SND_TICK - n));
+        memset(sTick + n, 128, (size_t)(GK_SND_TICK - n));      /* mull-ignore: cxx_sub_to_add, the sanitizer stops */
     }
     sEffect.at += n;
     sEffect.length -= n;
@@ -189,7 +189,6 @@ static void Go(void)
 {
     if (sRunning) return;
     Halt();                                     /* the last ticks of silence */
-    sSame = OTHER;
     Make();
     memset(&sRecord, 0, sizeof(sRecord));       /* mode 0: free form */
     sRecord.step[0] = 1;                        /* the hardware's own speed */
@@ -242,7 +241,7 @@ void GkSe_Effect(const GkSnd *s)
         sFresh = 1;
         return;
     }
-    sQuiet = 0;
+    sQuiet = 0;                 /* mull-ignore: cxx_assign_const, any number below LINGER does */
     sEffect.at = s->at;
     sEffect.length = s->length;
     Go();
@@ -268,16 +267,15 @@ static void Quiet(void) { sNext = NULL; }
 
 static void Close(void)
 {
-    Quiet();
+    Quiet();                    /* mull-ignore: cxx_remove_void_call, without its data it ends too */
     GkSe_Close();
 }
 
-static int Play(GkNextTick next)
+static void Play(GkNextTick next)
 {
-    sQuiet = 0;
+    sQuiet = 0;                 /* mull-ignore: cxx_assign_const, any number below LINGER does */
     sNext = next;
     Go();
-    return Running();
 }
 
 /* The hardware's own is for all sounds, and it is the user's. */

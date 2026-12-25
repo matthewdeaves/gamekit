@@ -12,7 +12,7 @@ typedef int (*GkNextTick)(unsigned char *out);
 typedef struct {
     int  (*open)(short samples);        /* a tick; 0: not on this Mac */
     void (*close)(void);
-    int  (*go)(GkNextTick next);        /* until that gives 0 */
+    void (*go)(GkNextTick next);        /* until that gives 0 */
     void (*halt)(void);                 /* silent, and nothing is left behind */
     int  (*running)(void);              /* 0: `next` is not called any more */
     void (*volume)(short percent);

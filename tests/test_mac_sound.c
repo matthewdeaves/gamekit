@@ -267,6 +267,7 @@ static void On_An_Se(void)
     GkSound_Hum(kNoHum, kNoHum);
     CHECK(!sSeHum);
     GkSound_Play(1);
+    GkSound_Hum(Hum(sHigh, 0), kNoHum);
     if (sUndo) (*sUndo)();                         /* as when the program is ended */
     CHECK(sSeOpen == 0 && !sUndo);
     GkSound_Close();

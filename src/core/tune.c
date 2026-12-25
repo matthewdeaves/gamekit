@@ -331,10 +331,10 @@ static void Sum(Tune *t, unsigned char *out)
     short i = 0, j, many;
 
     if (n == 0) Silence(out, samples);
-    p.eights = out + (samples & ~7);
+    p.eights = out + (samples & ~7);    /* mull-ignore: cxx_and_to_or, only the 68000 asks: sim_tune */
     p.end = out + samples;
     for (; i < n; i = (short)(i + many)) {
-        many = (short)((n - i) & 1 ? 1 : 2);
+        many = (short)((n - i) & 1 ? 1 : 2);    /* mull-ignore: cxx_sub_to_add, as odd or even */
         p.out = out;
         for (j = 0; j < many; j++) {
             p.wave[j] = wave[i + j];

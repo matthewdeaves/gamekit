@@ -103,6 +103,7 @@ static DCtlHandle sUnit[4];
 static ParamBlockRec *sQueue;   /* the first; its qLink the second */
 static short sCount;
 static Ptr sTask;
+static short sPlayed;           /* ticks of the first */
 static int sFills, sKills, sWrites, sRefuses, sOtherDriver;
 
 Ptr LMGetUTableBase(void) { return (Ptr)sUnit; }
@@ -129,17 +130,18 @@ static void Finish(short result)
 {
     ParamBlockRec *p = sQueue;
 
+    sPlayed = 0;
     sQueue = (ParamBlockRec *)p->ioParam.qLink;
     sDce.dCtlQHdr.qHead = (QElemPtr)sQueue;
     p->ioParam.ioResult = result;
 }
 
-/* The driver's own task: it plays what is there to its end. */
+/* The driver's own task: it plays what is there to its end, four ticks. */
 void Call_Fill(Ptr fill)
 {
     CHECK(fill == sRom.b + 0x1000 + 0x02D0);
     sFills++;
-    if (sQueue) Finish(0);
+    if (sQueue && ++sPlayed == 4) Finish(0);
     sCount = (short)(sQueue != NULL);           /* once more, or no more */
     memset(sWords, 128, sizeof(sWords));
 }
@@ -297,8 +299,8 @@ static void Over(void)
     CHECK(Written(8) == 5 && Tick() == 0);
     CHECK(sQueue != NULL && sFills == 0);
     CHECK(Written(110) == 0 && sQueue != NULL && sFills == 0);
-    CHECK(Written(20) == 1);                    /* by the driver */
-    CHECK(sQueue == NULL && sTask == sRom.b + 0x1000 + 0x02D0 && sFills == 1);
+    CHECK(Written(20) == 4);                    /* by the driver */
+    CHECK(sQueue == NULL && sTask == sRom.b + 0x1000 + 0x02D0 && sFills == 4);
     GkTune_Play(GK_SILENCE, 3);
     CHECK(sWrites == 1);
     GkTune_Play(2, 0);                          /* once, 36 ticks */
@@ -323,12 +325,36 @@ static void At_Once(void)
     s.length = 185;
     GkSpeaker_Start(0, &s);
     CHECK(Tick() == 0 && Tick() == 50 && Tick() == 0);
-    CHECK(Written(117) == 0 && sQueue != NULL); /* counted from its end */
-    CHECK(Written(5) == 1 && sQueue == NULL && sWrites == 2);
+    CHECK(Written(118) == 0 && sFills == 4);    /* two seconds from its end */
+    (void)Tick();
+    CHECK(sFills == 5);
+    CHECK(Written(5) == 3 && sQueue == NULL && sWrites == 2);
     GkSpeaker_Start(0, &s);
     CHECK(sWrites == 3 && Tick() == 50 && Tick() == 0);
     GkTune_On(0);
     CHECK(sKills == 0);
+}
+
+/* However long after the last one it comes, also while the driver is on its way
+ * out: it is heard. */
+static void At_Any_Time(void)
+{
+    static unsigned char data[6 + 185];
+    GkSnd s;
+    int i, k, first, heard;
+
+    memset(data, 128 + 50, sizeof(data));
+    s.at = data + 6;
+    s.length = 185;
+    for (i = 112; i < 126; i++) {
+        GkSpeaker_Start(0, &s);
+        for (k = 0; k < i; k++) (void)Tick();
+        GkSpeaker_Start(0, &s);
+        first = Tick();
+        heard = (first == 50) + (Tick() == 50) + (Tick() == 50);
+        CHECK(heard == 1 && Tick() == 0);
+    }
+    for (k = 0; k < 130; k++) (void)Tick();
 }
 
 static void Loop(int height)
@@ -356,6 +382,16 @@ static void Hums(void)
     Loop(31);
     Loop(32);                                   /* two between two ticks */
     CHECK(Tick() == 30 && Tick() == 32 && Written(9) == 0);
+    Loop(33);
+    (void)Tick();
+    Loop(32);                                   /* the 33 is on its way, and is left alone */
+    CHECK(Tick() == 33 && Tick() == 32);
+    Loop(33);
+    (void)Tick();
+    GkSpeaker_Stop(0);                          /* no effect: the hum comes all the same */
+    CHECK(Tick() == 32 && Tick() == 33);
+    Loop(32);
+    (void)Tick();
     GkSpeaker_Start(0, &s);
     CHECK(Tick() == 32 && Tick() == 50 && Tick() == 50 && Tick() == 32 && Written(9) == 0);
 }
@@ -371,9 +407,10 @@ static void Hum_And_Tune(void)
     CHECK(Tick() == 32 && Written(200) == 0);
     GkSpeaker_Hum(NULL);
     CHECK(Tick() == 32 && Tick() == 0 && Written(100) == 0 && sQueue != NULL);
-    CHECK(Written(30) == 1 && sQueue == NULL);
+    CHECK(Written(30) == 4 && sQueue == NULL);
+    i = sWrites;
     Loop(33);
-    CHECK(Tick() == 33 && sWrites == 4);
+    CHECK(Tick() == 33 && sWrites == i + 1);
     GkSpeaker_Hum(NULL);
 }
 
@@ -381,14 +418,15 @@ static void Hum_And_Tune(void)
 static void Somebody_Else(void)
 {
     static ParamBlockRec beep;
+    int i;
 
     GkTune_Play(0, 0);
     (void)Tick();
     beep.ioParam.ioRefNum = -4;
     (void)PBWriteAsync(&beep);
-    (void)Tick();
+    for (i = 0; i < 4; i++) (void)Tick();       /* our record to its end */
     CHECK(sQueue == &beep && sTask == sRom.b + 0x1000 + 0x02D0);
-    (void)Tick();
+    for (i = 0; i < 4; i++) (void)Tick();
     CHECK(sQueue == NULL && beep.ioParam.ioResult == 0);
     GkTune_On(1);                               /* and the tune comes back */
     CHECK(Tick() == FIRST && sTask != sRom.b + 0x1000 + 0x02D0 && GkTune_Playing());
@@ -434,6 +472,7 @@ TESTS(Mac_Tune)
     Effects_First();
     Over();
     At_Once();
+    At_Any_Time();
     Hums();
     Hum_And_Tune();
     Somebody_Else();

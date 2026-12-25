@@ -24,7 +24,8 @@ void GkSound_Play(short sound);
 void GkSound_Take(short first, short takes);
 /* What goes on and on, a motor: two loops added, of GK_SND_TICK signed samples at
  * GK_SND_RATE, each halved so often; NULL: none. They stay until the next call,
- * which may come in every picture: only a change costs time. On a Mac SE a sound
+ * which may come in every picture: only a change costs time. Off at GK_AWAY and on
+ * at GK_BACK (GkSound_On) brings one back after another program had the speaker. On a Mac SE a sound
  * takes their place while it lasts, and so does music. A pitch that goes evenly
  * into a tick, 60.15 Hz times 1, 2, 3 ..., has no seam. */
 typedef struct { const signed char *at; short soft; } GkHum;

@@ -27,9 +27,9 @@ games come to it.
     decision of 24 December 2026; no part grows past its figure without asking,
     and what only one game uses goes back to it):
     - the plain part and the Mac, without the font's table: under 3,400
-      (now 3,140);
+      (now 3,250);
     - scrolling, `src/scroll`: under 700;
-    - the music with `src/studio`: under 2,200 (now 2,090). Five games order
+    - the music with `src/studio`: under 2,200 (now 2,085). Five games order
       music, the same score is played in three ways, and one of them needs
       interrupts, which no game should have to get right twice;
     - SDL2: under 1,000 (now 893).
