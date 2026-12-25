@@ -243,7 +243,7 @@ void GkTune_Play(short piece, short fade)
     if (!sDevice) return;
     /* mull-ignore-next: cxx_assign_const,cxx_ge_to_gt, all below 0 are silence; the sanitizer stops */
     if (piece < 0 || piece >= kGkTunes.pieces) piece = GK_SILENCE;
-    /* mull-ignore-next: cxx_ge_to_gt,cxx_ge_to_lt,cxx_remove_void_call, made a little later, but made */
+    /* mull-ignore-next: cxx_ge_to_gt,cxx_ge_to_lt,cxx_remove_void_call, made a little later, but made; none is wanted: the sanitizer stops */
     if (piece >= 0) Shelf_Want(&sShelf, piece);     /* before the others */
     SDL_LockAudioDevice(sDevice);
     sNow.next = piece;

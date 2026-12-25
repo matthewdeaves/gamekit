@@ -20,8 +20,8 @@ static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
 static short sSamples, sMissing, sVoices, sOff;
 static short sHum, sHalves;     /* whether one was asked for, and how soft */
-#define LOOKS ((GK_SND_TICK + 7) / 8)
-static signed char sLooks[LOOKS];       /* every eighth sample of it */
+#define LOOKS (GK_SND_TICK / 23 + 1)
+static signed char sLooks[LOOKS];       /* every 23rd sample of it, the last too */
 static unsigned char sLoop[GK_SND_TICK];
 
 static void Load(Sample *s, short id)
@@ -82,13 +82,14 @@ void GkSound_Hum(const signed char *loop, short halves)
 {
     const signed char *at = loop;
     int other = sHum != (loop != NULL) || halves != sHalves;
-    short i;
+    signed char *was = sLooks;
 
     if (sVoices == 0) return;
-    for (i = 0; loop && i < LOOKS; i++, at += 8) {
-        other |= sLooks[i] ^ *at;
-        sLooks[i] = *at;
-    }
+    for (; loop && was < sLooks + LOOKS; was++, at += 23)
+        if (*was != *at) {
+            *was = *at;
+            other = 1;
+        }
     if (!other) return;
     sHum = loop != NULL;
     sHalves = halves;

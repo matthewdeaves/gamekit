@@ -11,7 +11,11 @@
 #include "gk_moves1.h"
 #include "gk_name.h"
 #include "gk_wire.h"
+#include "gk_data.h"
 #include "gk_snd.h"
+#include "gk_sound.h"
+#include "gk_speaker.h"
+#include "gk_time.h"
 #include "tune.h"
 #include "demo_tunes.h"
 #include "tune_data.h"
@@ -216,6 +220,25 @@ static void Music(void)
     COST("music, a tick to the hardware", GkSnd_Words(words, out, TUNE_SLOW));
 }
 
+/* What gk_sound.c needs of a machine, and here is none */
+unsigned char *GkData_Load(unsigned long type, short id, long *size) { (void)type; (void)id; (void)size; return 0; }
+void GkData_Free(unsigned char *bytes) { (void)bytes; }
+unsigned long GkTime_Ticks(void) { return 0; }
+short GkSpeaker_Open(void) { return 1; }
+void GkSpeaker_Close(void) { }
+void GkSpeaker_Start(short voice, const GkSnd *s) { (void)voice; (void)s; }
+void GkSpeaker_Stop(short voice) { (void)voice; }
+void GkSpeaker_Hum(const unsigned char *loop) { (void)loop; }
+
+static void Hums(void)
+{
+    static signed char loop[GK_SND_TICK];
+
+    (void)GkSound_Open(0, 0, 0);
+    COST("GkSound_Hum, a motor's next loop", GkSound_Hum((loop[0] = 9, loop), 1));
+    COST("GkSound_Hum, the same again", GkSound_Hum(loop, 1));
+}
+
 /* The budget: so many hundredths of an SE's time, which has 130,240 cycles in a
  * tick. The build fails when it is not kept. */
 static void Within(const char *name, unsigned took, unsigned percent)
@@ -275,6 +298,7 @@ void Sim_Main(int a, int b)
     Rest();
     Clock();
     Music();
+    Hums();
     Whole_Tune();
     Effect();
     Ask(0, 0);

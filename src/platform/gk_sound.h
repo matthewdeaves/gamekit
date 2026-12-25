@@ -26,7 +26,7 @@ void GkSound_Close(void);
 void GkSound_Play(short sound);
 /* What goes on and on, a motor: a loop of GK_SND_TICK signed samples at GK_SND_RATE,
  * halved so often; NULL: none. It is copied, and stays until the next call, which may
- * come in every picture, and from the same memory filled anew: every eighth sample is
+ * come in every picture, and from the same memory filled anew: every 23rd sample is
  * looked at, and only another loop or number costs time. It takes no voice
  * from the sounds. On a Mac SE, which has one, a sound takes its place while it lasts,
  * and so does music. A pitch that goes evenly into a tick, 60.15 Hz times 1, 2, 3 ...,

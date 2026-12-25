@@ -208,8 +208,8 @@ static int Open_All(const GkScreenAsk *ask, GkPic *out)
     Choose(&all, ask->colours != NULL);
     rgb = sPic.deep ? ask->colours : NULL;
     sWhy = "The game needs a screen of 512 x 340.";
-    /* mull-ignore-next: cxx_sub_to_add, the left edge is 0 */
-    if (all.right - all.left < sPic.w || all.bottom - all.top < sPic.h) return 0;
+    if (all.bottom - all.top < sPic.h
+        || all.right - all.left < sPic.w) return 0;     /* mull-ignore: cxx_sub_to_add, the left edge is 0 */
     sWhy = "There is not enough memory.";
     Place(&all);
     if (!sColourQD) Find_Glass(&all);

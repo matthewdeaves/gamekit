@@ -184,7 +184,8 @@ After 426a4f8 (25 December 2026).
 
 - `GkTune_Why()`: why there is no music, a line for the settings page.
 - `GkSound_Hum` sees that a loop is another one though it lies at the same address: a
-  game may fill one buffer anew, and need not change between two.
+  game may fill one buffer anew, and need not change between two. The same again takes a
+  Mac SE 0.1 ms.
 - `GkSound_Missing` counts sounds past the 96th too.
 - For a game's CMake: `gk_health` and `gk_tidy` (`cmake/health.cmake`),
   `gk_simulated_budget` and the words DATA and AFTER (`cmake/sim68k.cmake`), and
