@@ -389,6 +389,34 @@ static void Effects_First(void)
     for (i = 0; i < 26; i++) (void)Tick();
 }
 
+/* Where a sample of a tick lies in the hardware's words: they are written from word 18
+ * on, and the last samples at the front. */
+static int Has(const unsigned char *at, int n)
+{
+    int k, bad = 0;
+
+    for (k = 0; k < 185; k++) bad += sWords[2 * ((18 + 2 * k) % 370)] != (k < n ? at[k] : 128);
+    return !bad;
+}
+
+/* A sound that is another in each sample: tick after tick of it, to its end */
+static void Effect_Goes_On(void)
+{
+    static unsigned char data[6 + 400];
+    GkSnd s;
+    int i;
+
+    for (i = 0; i < 400; i++) data[6 + i] = (unsigned char)(i * 7 + i / 185 * 50);
+    s.at = data + 6;
+    s.length = 400;
+    GkSpeaker_Start(0, &s);
+    (void)Tick();                               /* what was made before it */
+    for (i = 0; i < 3; i++) {
+        (void)Tick();
+        CHECK(Has(data + 6 + 185 * i, i < 2 ? 185 : 30));
+    }
+}
+
 /* The words are written where they change, and nowhere else. */
 static int Written(int ticks)
 {
@@ -594,6 +622,7 @@ TESTS(Mac_Tune)
     CHECK(GkSpeaker_Open() == 1);
     Plays();
     Effects_First();
+    Effect_Goes_On();
     Over();
     At_Once();
     At_Any_Time();

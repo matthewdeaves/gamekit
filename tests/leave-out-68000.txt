@@ -1,0 +1,8 @@
+# For tools/leave-out.sh in the Mac's box: what stands beside the assembler
+src/core/gk_bits1.c bits1
+src/core/gk_font.c font
+src/core/gk_pic.c pic
+src/core/gk_snd.c snd
+src/core/gk_wire.c wire
+src/core/gk_dirty.c dirty
+src/core/tune.c tune

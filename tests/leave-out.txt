@@ -1,0 +1,31 @@
+# For tools/leave-out.sh: a source file, and the tests that may notice a missing line
+src/core/gk_bits1.c bits1
+src/core/gk_dirty.c dirty
+src/core/gk_font.c font
+src/core/gk_name.c name
+src/core/gk_pic.c pic
+src/core/gk_snd.c snd mac_sound
+src/core/gk_voice.c voice
+src/core/gk_wire.c wire
+src/core/tune.c tune old_mac_tune
+src/platform/gk_report.c report sdl_big
+src/platform/gk_sound.c mac_sound old_mac_sound sdl_sound
+src/platform/mac/gk_app.c mac_app old_mac_app
+src/platform/mac/gk_channel.c mac_tune
+src/platform/mac/gk_data.c mac_sound
+src/platform/mac/gk_file.c mac_file
+src/platform/mac/gk_full.c mac_screen old_mac_screen
+src/platform/mac/gk_input.c mac_input
+src/platform/mac/gk_leave.c mac_leave mac_screen
+src/platform/mac/gk_screen.c old_mac_screen mac_screen
+src/platform/mac/gk_se.c old_mac_tune old_mac_sound
+src/platform/mac/gk_speaker.c mac_sound old_mac_sound mac_68k_sound old_mac_tune
+src/platform/mac/gk_time.c mac_time old_mac_time
+src/platform/mac/gk_tune.c mac_tune old_mac_tune mac_68k_tune
+src/platform/sdl/gk_app.c sdl_big
+src/platform/sdl/gk_data.c sdl_big
+src/platform/sdl/gk_file.c sdl_big
+src/platform/sdl/gk_input.c sdl_big
+src/platform/sdl/gk_screen.c sdl_big sdl_se
+src/platform/sdl/gk_speaker.c sdl_sound sdl_big
+src/platform/sdl/gk_tune.c sdl_tune

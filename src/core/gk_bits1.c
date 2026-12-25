@@ -108,7 +108,6 @@ static void OverEdge(const Rows *r, short from, short end)
             /* mull-ignore-next: cxx_lt_to_le, the same */
             unsigned int ink = down < 0 ? s << -down : s >> down;
 
-            over &= 0xFFFF;
             PUT16(to + 2L * i, (GET16(to + 2L * i) & ~over) | (ink & over));
         }
     }

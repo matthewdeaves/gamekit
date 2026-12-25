@@ -737,6 +737,7 @@ static void One(const Machine *m, int direct)
     CHECK(pic.deep == m->big && sDevice.gdRect.right == m->wAfter);
     CHECK(pic.w == (m->big ? 640 : 512) && pic.h == (m->big ? 480 : 320));
     CHECK(GkScreen_Direct() == (direct && !m->quickdraw));
+    CHECK(pic.rowBytes == (m->big ? 656 : GkScreen_Direct() ? m->w / 8 : 64));
     CHECK((sBar == 0) == m->big && GkMac_Window() == &sOurs);
     CHECK(sStrip == (m->strip && !m->big));
     p.h = p.v = 0;
