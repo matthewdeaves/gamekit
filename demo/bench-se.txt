@@ -1,26 +1,26 @@
 The demo's bench (key B) on a Mac SE of the emulator maxivmac at the speed of a
-real one, 4 MB, System 6. GameKit after 92953c1; the buffer's cells and shows
-after 5294c53; all with sound or music after 2ab3a8f (demo/music, three voices
-and drums). Built by GCC 16.1.0 of Retro68 with -O2.
+real one, 4 MB, System 6. GameKit d7eb3f3: cells, copies, fills and text in the
+68000's own loops, music with GkTune_Spare(125), of the demo's three voices and
+drums one voice. Built by GCC 16.1.0 of Retro68 with -O2.
 
                      buffer     straight on the screen
                                  silent    with music
-cells a second          384         716           552    24 x 24 with a mask, erased and drawn
-input, keys             146 us      146 us        199 us
-input, mouse too        424 us      424 us        571 us
+cells a second          440         804           644    24 x 24 with a mask, erased and drawn
+input, keys             147 us      147 us        176 us
+input, mouse too        427 us      427 us        527 us
 input, not busy      16,626 us   16,626 us     16,626 us    waits a tick for others
-keys held               123 us      123 us        167 us
-covered?                296 us      296 us        396 us
-show 24 x 24            780 us       66 us         87 us    1,610 with the pointer over it
-show all             21,927 us       68 us         92 us
-a sound begun                        284 us        296 us    2,302 us with the ROM's driver alone
-another hum                        2,839 us                  in demo.c: two loops added
-a frame of six cells               8,599 us     10,537 us
-the same, a sound on               9,014 us                  11,166 us with the ROM's driver alone
-the same, a hum on                 8,406 us                  it repeats by itself
+keys held               124 us      124 us        148 us
+covered?                298 us      298 us        366 us
+show 24 x 24            709 us       66 us         81 us    1,610 with the pointer over it
+show all             18,473 us       69 us         83 us
+a sound begun           283 us      283 us        297 us    2,302 us with the ROM's driver alone
+another hum           2,735 us    2,735 us      3,085 us    in demo.c: two loops added
+a frame of six cells 13,603 us    7,595 us      8,649 us    10,537 with all voices and the loops in C
+the same, a sound on 14,670 us    7,959 us      8,267 us
+the same, a hum on   13,241 us    7,444 us      8,854 us    it repeats by itself
 
-Music takes 18 to 23 % of the processor while it sounds (26 to 27 before the odd
-voice had a loop of its own), a sound 5 %, a hum nothing. The emulator wrote down
+In play one voice takes 12 to 20 % of the processor. All of them take 18 to 23 % (26 to 27
+before the odd voice had a loop of its own), a sound 5 %, a hum nothing. The emulator wrote down
 what the hardware got, and a PC played along with it: of 3,072 ticks of music (51
 s, a bench among them) 2,625 were the tune's, sample for sample, 447 were the
 bells', and none was anything else. A hum stood for 181 ticks as made, and came
