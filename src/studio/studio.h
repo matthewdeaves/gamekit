@@ -29,7 +29,7 @@ typedef struct {
     double length, dull, room;              /* seconds, 0 to 1 */
 } StudioDrum;
 
-/* A few notes for an event, counted from the root of the triad that sounds. */
+/* The composer's program still writes these two, and the triads; nothing plays them. */
 typedef struct {
     char name[24];
     int instrument, off, notes;
@@ -94,11 +94,6 @@ void Studio_Close(Studio *studio);
  * a piece are equally long: play them in step. */
 long Studio_Make(Studio *studio, const StudioPiece *piece, int layers, int rate, short **out);
 int Studio_Layers(const StudioPiece *piece);        /* those it has, as bits */
-
-/* Figure n of the band in this harmony, about 9 dB over a tune. */
-long Studio_MakeFigure(Studio *studio, int figure, const StudioTriad *triad, int rate, short **out);
-/* The harmony at a sample of the piece, for the figure that belongs there. */
-const StudioTriad *Studio_TriadAt(const StudioPiece *piece, long sample, int rate);
 
 /* For compose, which has yet to measure: not levelled, 1 is a full wave. */
 long Studio_Sum(Studio *studio, const StudioPiece *piece, int layers, double rate, float **out);

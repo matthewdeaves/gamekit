@@ -20,13 +20,9 @@ void GkWire_Read(GkWire *w, const void *bytes, long size);
 void GkWire_Put8(GkWire *w, unsigned v);
 void GkWire_Put16(GkWire *w, unsigned v);
 void GkWire_Put32(GkWire *w, unsigned long v);
-/* A text in a field of `field` bytes, cut to fit, zeros after it. */
-void GkWire_PutText(GkWire *w, const char *text, int field);
 
 unsigned      GkWire_Get8(GkWire *w);
 unsigned      GkWire_Get16(GkWire *w);
 unsigned long GkWire_Get32(GkWire *w);
-/* Into field + 1 bytes, always ended; what is not ASCII text becomes '?'. */
-void GkWire_GetText(GkWire *w, char *out, int field);
 
 #endif

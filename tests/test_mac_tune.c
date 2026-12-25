@@ -55,7 +55,7 @@ OSErr Gestalt(OSType what, long *answer)
 
 static int Loudest(int ticks);          /* of so many: each Mac has its own */
 
-enum { LOOPS = 0, ENDS = 2, ENDS_TICKS = 36, MISSING = 1, FIGURE = 0 };
+enum { LOOPS = 0, ENDS = 2, ENDS_TICKS = 36, MISSING = 1 };
 static int Open_Tunes(void) { return GkTune_Open() != GK_TUNE_NONE; }
 #include "tune_contract.h"
 
@@ -347,7 +347,7 @@ static void Known_Driver_Only(void)
     GkTune_On(0);
     GkTune_On(1);
     GkTune_Volume(50);
-    CHECK(!GkTune_Figure(0) && sWrites == 0);
+    CHECK(sWrites == 0);
 }
 
 static int sSpread;             /* how often the words were written */
@@ -813,19 +813,6 @@ static void Orders(void)
     CHECK(Buffer() == 0);
 }
 
-static void Figure_In_Time(void)
-{
-    GkTune_Play(0, 0);
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Buffer() == 115 && Heard(1) == 105);
-    CHECK(!GkTune_Figure(1) && !GkTune_Figure(-1) && GkTune_Figure(0));
-    (void)Buffer();
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Heard(0) == -2 && Heard(1) == -6);
-}
-
 /* So many ticks and no more: the first voice's next note is at tick 18. */
 static void Break_In_Time(void)
 {
@@ -848,7 +835,6 @@ static void Ends(void)
     for (i = 0; i < 11; i++) CHECK(Buffer() != 999);
     CHECK(Heard(3) == SECOND);
     CHECK(Buffer() == 999 || Buffer() == 999);
-    CHECK(!GkTune_Figure(0));
     GkTune_Play(2, 0);
     while (sWaiting == 4) (void)Buffer();
     CHECK(sWaiting == 2);  /* the last buffer, silent */
@@ -913,7 +899,6 @@ TESTS(Mac_Tune)
 #endif
     Plays();
     Orders();
-    Figure_In_Time();
     Break_In_Time();
     Ends();
     Off();

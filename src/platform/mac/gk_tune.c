@@ -31,7 +31,7 @@ static short sTake, sOff, sPercent = 100;
 
 /* From the game to the interrupt; `given` is set last. */
 static Order sOrder;
-static volatile short sGiven, sFigure, sBreak, sLayers = 255, sSpare = 125;
+static volatile short sGiven, sBreak, sLayers = 255, sSpare = 125;
 /* The interrupt's */
 static Order sNext;
 static short *sHas;             /* of the piece that sounds: see sVoices */
@@ -86,8 +86,7 @@ static void Obey(void)
     }
     Tune_Layers(&sTune, (unsigned char)sLayers);
     if (sBreak) Tune_Break(&sTune, sBreak);
-    if (sFigure) (void)Tune_Figure(&sTune, (short)(sFigure - 1));
-    sBreak = sFigure = 0;
+    sBreak = 0;
 }
 
 static int Next(unsigned char *out, short last)
@@ -231,13 +230,6 @@ void GkTune_Layers(short bits)
 void GkTune_Spare(short thousandths)
 {
     sSpare = thousandths;
-}
-
-int GkTune_Figure(short figure)
-{
-    if (sOut == NULL || !sOut->running() || !Tune_Has(&sTune, figure)) return 0;
-    sFigure = (short)(figure + 1);
-    return 1;
 }
 
 void GkTune_Break(short ticks)

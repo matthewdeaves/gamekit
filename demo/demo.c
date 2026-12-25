@@ -111,8 +111,8 @@ static void Draw_Page(void)
 {
     static const char *const kMusic[] = {
         "No music on this machine",
-        "M: music, slow here  L: its layer  F: a figure  E: its end",
-        "M: music  L: its layer  F: a figure  E: its end"
+        "M: music, slow here  L: its layer  E: its end",
+        "M: music  L: its layer  E: its end"
     };
     char line[LETTERS + 1] = "GameKit demo: ", name[24];
     const char *why = GkScreen_Why();
@@ -364,7 +364,6 @@ static int Open(void)
     return 1;
 }
 
-/* A figure where there is a harmony for it, else the bell */
 static void Do_Music(int c)
 {
     switch (c) {
@@ -375,9 +374,6 @@ static void Do_Music(int c)
     case 'l':
         sLayer = !sLayer;
         GkTune_Layers(sLayer ? 3 : 1);
-        break;
-    case 'f':
-        if (!GkTune_Figure(FIGURE_UP)) GkSound_Play(0);
         break;
     case 'e':
         sMusic = 0;
@@ -392,7 +388,7 @@ static void Do(int c)
     case ' ': GkSound_Play(0); break;
     case 'b': Bench(); break;
     case GK_ESC: sQuit = 1; break;
-    case 'm': case 'l': case 'f': case 'e': Do_Music(c); break;
+    case 'm': case 'l': case 'e': Do_Music(c); break;
     case 'h':
         sGear = (short)((sGear + 1) & 3);
         Motor(sGear);

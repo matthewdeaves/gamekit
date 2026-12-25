@@ -139,12 +139,10 @@ Each header is one screen long and is the manual of its part.
 |---|---|
 | `gk_pic` | a picture in memory, 1 or 8 bits a pixel; fill, frame |
 | `gk_bits1` | cells with a mask, and copies, in 1 bit |
-| `gk_moves1` | cells that move over a picture: kept and mended, or ready for their place |
 | `gk_font` | text in one 8 x 8 font |
 | `gk_dirty` | what changed, as a few rectangles |
 | `gk_voice` | which voice plays the next sound |
-| `gk_clock` | one time for all machines of a game |
-| `gk_wire` | numbers and names to and from a message, with a limit |
+| `gk_wire` | numbers to and from a message, with a limit |
 | `gk_snd` | the samples in a sound's data, and a tick of them for an SE |
 | `gk_name` | players' names, made fit to show |
 | `tune` | the notes of a piece made into samples, a tick at a time |
@@ -155,14 +153,14 @@ Each header is one screen long and is the manual of its part.
 | `gk_screen` | the picture on the screen; the monitor and menu bar given back |
 | `gk_input` | what the player and the system did; which keys are down |
 | `gk_sound` | short sounds, the more important one wins; a hum for a motor |
-| `gk_tune` | music: pieces with layers, figures in their harmony, fades |
+| `gk_tune` | music: pieces with layers, fades |
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |
 | `gk_report` | what a timing build found, on the screen and in a file |
 | `mac/enter` | a 68000 program with too little memory says so: CMake's `gk_enter()` |
 | `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the menu bar, the window for dialogs, what is undone at the end |
 
-The loops of `gk_pic`, `gk_bits1`, `gk_moves1` and `gk_font` are written for a 68000 too, in the files
+The loops of `gk_pic`, `gk_bits1` and `gk_font` are written for a 68000 too, in the files
 `*_68000.S`; the C beside them is what every other machine runs and what the
 tests hold them to. What the calls cost on a 68000 is in `tests/cycles.txt`
 (processor cycles, with those of the C; a Mac SE has some 7.8 million a second)
@@ -177,9 +175,7 @@ and warns when that folder has changes that are in none.
 
 For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
 looked for, and there is only `gk_core`. For a game's own tests on a PC there is
-`gk_help`, never linked into a game: `tests/help/check.h`, `gk_net.h`, a network
-that loses and delays, `gk_look.h`, which compares and saves pictures, and
-`gk_odds.h`, which plays rounds until it is sure whether a habit beats play. The
+`gk_help`, never linked into a game: `tests/help/check.h` and `gk_odds.h`, which plays rounds until it is sure whether a habit beats play. The
 same test on a simulated 68000, with its cycles: `cmake/sim68k.cmake`.
 
 A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)

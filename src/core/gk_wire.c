@@ -1,5 +1,4 @@
-/* gk_wire.c -- see gk_wire.h. The cursor from PeerChess src/rules/wire.c
- * faecee9, the text fields from Deep Ping src/wire.c cd6b692. */
+/* gk_wire.c -- see gk_wire.h. The cursor from PeerChess src/rules/wire.c faecee9. */
 #include "gk_wire.h"
 
 void GkWire_Open(GkWire *w, void *bytes, long size)
@@ -62,15 +61,6 @@ void GkWire_Put32(GkWire *w, unsigned long v)
     p[3] = (unsigned char)v;
 }
 
-void GkWire_PutText(GkWire *w, const char *text, int field)
-{
-    unsigned char *p = Room(w, field);
-
-    if (!p) return;
-    for (; field > 0 && *text; field--) *p++ = (unsigned char)*text++;
-    for (; field > 0; field--) *p++ = 0;
-}
-
 unsigned GkWire_Get8(GkWire *w)
 {
     const unsigned char *p = Take(w, 1);
@@ -91,13 +81,4 @@ unsigned long GkWire_Get32(GkWire *w)
 
     return p ? (unsigned long)p[0] << 24 | (unsigned long)p[1] << 16
                | (unsigned long)p[2] << 8 | p[3] : 0;
-}
-
-void GkWire_GetText(GkWire *w, char *out, int field)
-{
-    const unsigned char *p = Take(w, field);
-
-    for (; p && field > 0 && *p; field--, p++)
-        *out++ = (char)(*p >= ' ' && *p < 127 ? *p : '?');
-    *out = 0;
 }

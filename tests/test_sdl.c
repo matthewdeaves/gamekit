@@ -12,7 +12,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "events.h"
-#include "gk_look.h"
 #include "gk_app.h"
 #include "gk_data.h"
 #include "gk_file.h"
@@ -101,6 +100,13 @@ static SDL_Window *Ours(void)
     return w;
 }
 
+static int Dot(const GkPic *p, int x, int y)
+{
+    const unsigned char *row = p->bits + (long)y * p->rowBytes;
+
+    return p->deep ? row[x] : row[x >> 3] >> (7 - (x & 7)) & 1;
+}
+
 /* The window's pixels are the picture's, in its colours. */
 static int Seen(void)
 {
@@ -112,7 +118,7 @@ static int Seen(void)
                              (int)sizeof(got[0])) != 0) return 0;
     for (y = 0; y < sPic.h; y++)
         for (x = 0; x < sPic.w; x++) {
-            int c = GkLook_Dot(&sPic, x, y);
+            int c = Dot(&sPic, x, y);
             Uint32 want = !sPic.deep ? (c ? 0 : 0xFFFFFF)
                 : (Uint32)(sColours[c][0] << 16 | sColours[c][1] << 8 | sColours[c][2]);
 

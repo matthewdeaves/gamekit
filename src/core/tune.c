@@ -8,24 +8,21 @@
  *           (ticks before the end), vibrato, its delay, first wave, lowest
  *           octave, waves, 0
  *       drums * 4: offset from the samples' start / 2, length
- *       figures * 16: instrument, levels taken off, then up to 7 notes: 1 +
- *           octave * 8 + root, third, sharp fourth, fifth or seventh (0 to
- *           4), and ticks; 0 ends it
+ *       figures * 16: not played any more, and left out
  *       waves * 256 signed bytes, then the drums' samples, signed
  * tune: 'T' 'U' 2 or 3, samples a tick / 185, voices, loops, sections in order,
  *       ticks of an even step, of an odd one, sections a take, ticks a bar,
- *       the voice that gives way to a figure (255: none)
+ *       one not used
  *       voices * 2: instrument (255 drums), layer * 16 + levels taken off
  *       a byte a section in order, padded to even
- *       sections * (4 + 2 * voices): length in ticks, where the triads are,
+ *       sections * (4 + 2 * voices): length in ticks, the triads (not used),
  *           where each voice's events are (0: none)
- *       triads: root (0 is C) + 16 if minor, and length in steps
  *       events: note (0 rest, 1 is C1; bit 7: accent) and length in steps.
  *           In a 3 the length has 6 bits; bit 7: soft, bit 6: short, which
  *           is let go at half its length
  */
 #include <string.h>
-#include "chord.h"
+#include "touch.h"
 #include "tune.h"
 #include "tune_sum.h"
 
@@ -34,7 +31,6 @@ enum { ATTACK = 0, FALL = 1, HOLD = 3, RELEASE = 4, GATE = 5, VIBRATO = 6,
        HEAD = 12, FIGURE = 16 };
 #define DRUMS    255
 #define NOTES    96             /* C1 to B8 */
-#define TRIADS   27             /* B minor */
 #define FULL     ((TUNE_LEVELS - 1) << 8)
 
 /* 256ths of a wave a sample, times 65536, of C8 to B8 at 11127.27 Hz */
@@ -55,21 +51,15 @@ static unsigned short Get16(const unsigned char *p)
     return (unsigned short)(p[0] << 8 | p[1]);
 }
 
-/* Whether nothing in it points past its lists, and every figure ends */
+/* Whether nothing in it points past its lists */
 static int Sound_Bank(const unsigned char *d, long samples)
 {
-    const unsigned char *in = d + 8, *const drum = in + d[4] * INSTR, *f = drum + 4 * d[6];
-    short i;
+    const unsigned char *in = d + 8, *const drum = in + d[4] * INSTR;
 
     for (; in < drum; in += INSTR)      /* a fall of 128 and more would lead up again */
         if (in[FALL] > 127 || in[HOLD] >= TUNE_LEVELS || !in[WAVES] || in[WAVE] + in[WAVES] > d[5]) return 0;
-    for (; in < f; in += 4)
+    for (; in < drum + 4 * d[6]; in += 4)
         if (in[2] > 127 || 2L * Get16(in) + Get16(in + 2) > samples) return 0;
-    for (; f < drum + 4 * d[6] + d[7] * FIGURE; f += FIGURE) {
-        if (f[0] >= d[4]) return 0;
-        for (i = 2; f[i]; i += 2)       /* a note is under C8, whatever the triad */
-            if (f[i] > 53 || (f[i] - 1) % 8 > 4 || i == FIGURE - 2) return 0;
-    }
     return 1;
 }
 
@@ -92,10 +82,9 @@ void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory)
     b->instr = data + 8;
     b->drum = b->instr + data[4] * INSTR;
     b->scaled = to;
-    b->figure = b->drum + data[6] * 4;
-    b->figures = data[7];
+    b->drums = data[6];
     b->words = 0;
-    wave = (const signed char *)b->figure + data[7] * FIGURE;
+    wave = (const signed char *)b->drum + data[6] * 4 + data[7] * FIGURE;
     b->hits = wave + data[5] * TUNE_WAVE;
     for (w = 0; w < data[5]; w++, wave += TUNE_WAVE)   /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         for (l = 0; l < TUNE_LEVELS; l++)
@@ -103,34 +92,33 @@ void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory)
                 *to++ = (signed char)((short)(wave[i] * kLevel[l] + 128) >> 8);
 }
 
-/* Whether pairs of a number and a length in steps are there from `at` on for so many
- * ticks, and no number is over `most` */
+/* Whether pairs of a note and a length in steps are there from `at` on for so many
+ * ticks, and no note is over `most` */
 static int Enough(const unsigned char *d, long size, long at, long ticks, short most)
 {
-    const short in_length = most != TRIADS && d[2] == 3 ? 63 : 255;
+    const short in_length = d[2] == 3 ? 63 : 255;
     long steps = 0;
 
     for (; (steps >> 1) * (d[7] + d[8]) + (steps & 1) * d[7] < ticks; at += 2) {
-        if (at + 2 > size || (most == TRIADS ? d[at] : d[at] & 127) > most || !(d[at + 1] & in_length)) return 0;
+        if (at + 2 > size || (d[at] & 127) > most || !(d[at + 1] & in_length)) return 0;
         steps += d[at + 1] & in_length;
     }
     return 1;
 }
 
-/* The section at `at`: how long it is, and from where the chords and each voice play */
+/* The section at `at`: how long it is, and from where each voice plays */
 static int Section_Fits(const TuneBank *b, const unsigned char *d, long size, long at)
 {
-    const long drums = (b->figure - b->drum) / 4, instruments = (b->drum - b->instr) / INSTR;
+    const long instruments = (b->drum - b->instr) / INSTR;
     short i;
 
     if (at + 4 + 2 * d[4] > size || Get16(d + at) - 1U > 32766) return 0;
-    for (i = 0; i <= d[4]; i++) {
-        const unsigned short from = Get16(d + at + 2 + 2 * i);
-        const short plays = i ? d[HEAD + 2 * i - 2] : 0;
+    for (i = 0; i < d[4]; i++) {
+        const unsigned short from = Get16(d + at + 4 + 2 * i);
+        const short plays = d[HEAD + 2 * i];
 
         if (plays != DRUMS && plays >= instruments) return 0;
-        if (from && !Enough(d, size, from, Get16(d + at),
-                            !i ? TRIADS : plays == DRUMS ? (short)drums : NOTES)) return 0;
+        if (from && !Enough(d, size, from, Get16(d + at), plays == DRUMS ? b->drums : NOTES)) return 0;
     }
     return 1;
 }
@@ -161,14 +149,11 @@ static const unsigned char *Section(const Tune *t, short number)
 static void Enter(Tune *t, short number)
 {
     const unsigned char *s = Section(t, number);
-    const unsigned short chord = Get16(s + 2);
     short i;
 
     t->section = number;
     t->left = (short)Get16(s);
     t->bar = 0;
-    t->chord = chord ? t->data + chord - 2 : 0;
-    t->chordLeft = 0;
     for (i = 0; i < t->voices; i++) {
         const unsigned short at = Get16(s + 4 + 2 * i);
 
@@ -182,11 +167,10 @@ static void Enter(Tune *t, short number)
 static void Pitch(const TuneBank *b, TuneVoice *v, short note)
 {
     const unsigned char *in = v->instr;
-    const short up = (short)(note + 12);        /* a figure's begin an octave under C1 */
-    const short octave = (short)(up / 12 - 1);
+    const short octave = (short)(note / 12);
     short wave = (short)(octave - in[OCTAVE]);
 
-    v->step = kStep[up % 12] >> (7 - octave);
+    v->step = kStep[note % 12] >> (7 - octave);
     if (b->samples == TUNE_FAST) v->step >>= 1;
     if (wave < 0) wave = 0;             /* mull-ignore: cxx_lt_to_le, 0 is 0 */
     if (wave >= in[WAVES]) wave = (short)(in[WAVES] - 1);
@@ -284,7 +268,7 @@ static void Let_Go(Tune *t)
         if (!Heard(t, &t->voice[i])) t->voice[i].held = 0;
 }
 
-/* What does not belong to a voice: bars, harmony, a silence. */
+/* What does not belong to a voice: bars, a silence. */
 static void Clock(Tune *t)
 {
     if (t->bar == 0) {
@@ -296,53 +280,6 @@ static void Clock(Tune *t)
     }
     t->bar--;
     if (t->rest) t->rest--;
-    if (t->chord && t->chordLeft == 0) {
-        t->chord += 2;
-        /* a triad has an even number of steps, compose sees to it */
-        t->chordLeft = (short)((t->chord[1] >> 1) * (t->data[7] + t->data[8]));
-    }
-    t->chordLeft--;
-}
-
-/* The next note of the figure. Its notes are counted from the root of the triad
- * that sounds. */
-static void Next_Of_Figure(Tune *t)
-{
-    TuneVoice *v = &t->figure;
-    const short code = (short)(v->at[0] - 1);
-
-    if (code < 0 || !t->chord) {        /* the next section has no harmony */
-        v->at = 0;
-        return;
-    }
-    v->left = v->at[1];
-    v->gate = v->instr[GATE];
-    v->at += 2;
-    Pitch(t->bank, v, (short)(12 * (code >> 3) - 12 + (t->chord[0] & 15)
-                              + kChord[t->chord[0] >> 4][code & 7]));
-    v->on = v->held = 1;
-    v->age = 0;
-}
-
-int Tune_Has(const Tune *t, short figure)
-{
-    const unsigned char *tune = t->data;
-
-    return tune && t->chord && tune[11] != 255
-        && figure >= 0 && figure < t->bank->figures;
-}
-
-int Tune_Figure(Tune *t, short figure)
-{
-    const unsigned char *f;
-
-    if (!Tune_Has(t, figure)) return 0;
-    f = t->bank->figure + figure * FIGURE;
-    t->figure.instr = t->bank->instr + f[0] * INSTR;
-    t->figure.soft = f[1];
-    t->figure.at = f + 2;
-    t->figure.left = 0;
-    return 1;
 }
 
 void Tune_Layers(Tune *t, unsigned char bits)
@@ -370,16 +307,12 @@ static short Gather(Tune *t)
     const TuneVoice *const end = v + t->voices;
     const signed char **wave = t->wave;
     const unsigned char *off = t->data + HEAD + 1;
-    /* the voice whose place a figure has */
-    const short gone = t->figure.at || t->figure.on ? t->data[11] : -1;
     short i;
 
     for (i = 0; v < end; i++, v++, off += 2) {
-        TuneVoice *const it = i == gone ? &t->figure : v;
-
-        if (!it->on || (t->mute && t->mute >> i & 1)) continue;
-        *wave = Wave(t, it, (short)(i == gone ? 0 : *off & 15));
-        *who = it;
+        if (!v->on || (t->mute && t->mute >> i & 1)) continue;
+        *wave = Wave(t, v, (short)(*off & 15));
+        *who = v;
         if (*wave) who++, wave++;
     }
     return (short)(who - t->who);
@@ -492,9 +425,6 @@ void Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune)
         v->phase = 0;
         v->layer = (unsigned char)(1 << (tune[HEAD + 1 + 2 * i] >> 4));
     }
-    t->figure.at = 0;
-    t->figure.on = 0;
-    t->figure.phase = 0;                /* mull-ignore: cxx_assign_const, 1 is a 65,536th of a sample */
     t->layers = t->heard = 255;         /* mull-ignore: cxx_assign_const, heard: the first tick sees to it */
     t->rest = 0;                        /* mull-ignore: cxx_assign_const, 1 is over before the first note */
     Enter(t, 0);
@@ -547,8 +477,6 @@ int Tune_Tick(Tune *t, unsigned char *out)
         else Shape(v);
         hits |= v->hits;
     }
-    if (t->figure.at && t->figure.left == 0) Next_Of_Figure(t);
-    if (t->figure.on) Shape(&t->figure);
     if (out) return Sum(t, out, hits);
     /* mull-ignore-next: cxx_lt_to_le, no voice too many is heard */
     for (v = t->voice; v < end; v++) v->hits = 0;

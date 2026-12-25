@@ -3,12 +3,11 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "chord.h"
+#include "touch.h"
 #include "studio.h"
 
 #define TABLE  2048
 #define BLOCK  32              /* samples from one look at the envelope to the next */
-#define PEAK   0.35            /* of a figure */
 #define TWO_PI 6.283185307179586
 
 typedef struct {
@@ -392,52 +391,4 @@ int Studio_Layers(const StudioPiece *piece)
 
     for (p = 0; p < piece->parts; p++) bits |= 1 << piece->part[p].layer;
     return bits;
-}
-
-long Studio_MakeFigure(Studio *studio, int figure, const StudioTriad *triad, int rate, short **out)
-{
-    const StudioFigure *f = &studio->band->figure[figure];
-    int i, ticks = 0, at = 0, fine;
-    double peak = 0;
-    float *x;
-    long n;
-    Room room;
-
-    for (i = 0; i < f->notes; i++) ticks += f->ticks[i];
-    fine = Enter_Room(&room, rate, (long)((ticks / STUDIO_TICKS + 0.25) * rate), 0);
-    for (i = 0; i < f->notes && fine; i++) {
-        StudioNote q = { 0, 0, 0 };
-
-        q.pitch = (signed char)(12 * (f->octave[i] + 1) + triad->root + kChord[triad->minor][f->degree[i]]);
-        fine = Play_Note(studio, &room, f->instrument, &q, at, f->ticks[i], f->off);
-        at += f->ticks[i];
-    }
-    if (fine) fine = Add_Room(&room, studio->band);
-    n = Leave_Room(&room, fine, 1, &x);
-    if (!n) return 0;
-    for (i = 0; i < n; i++) if (fabsf(x[i]) > peak) peak = fabsf(x[i]);
-    return Round(x, n, peak > 0 ? PEAK / peak : 0, out);
-}
-
-const StudioTriad *Studio_TriadAt(const StudioPiece *piece, long sample, int rate)
-{
-    double ticks = sample * STUDIO_TICKS / rate;
-    int o, i;
-
-    for (o = 0; o < piece->orders; o++) {
-        const StudioSection *sec = &piece->section[piece->order[o]];
-        const double all = Ticks(piece, sec->steps);
-        int step = 0;
-
-        if (ticks >= all) {
-            ticks -= all;
-            continue;
-        }
-        for (i = 0; i < sec->triads; i++) {
-            step += sec->triad[i].steps;
-            if (ticks < Ticks(piece, step)) return &sec->triad[i];
-        }
-        return 0;
-    }
-    return 0;
 }

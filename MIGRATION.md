@@ -26,7 +26,8 @@ each call costs on a 68000 is in `tests/cycles.txt`, in cycles; the screen, inpu
 sounds, which need a Mac, in `demo/bench-se.txt`, in milliseconds.
 
 **Screen before input.** With `gk_screen` but still its own events a game calls, all
-in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and `EndUpdate`, `GkMac_Suspend`
+in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and `EndUpdate` (1: the game draws
+all of it again), `GkMac_Suspend`
 when another program comes or goes, and `GkMac_ToPicture` for a click. With
 `gk_input` these calls go.
 
@@ -69,6 +70,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | A `long` has 8 bytes on a PC | picture data are bytes, not longs |
 | `GkBits1_Copy` takes the same columns on both sides | for another place move the pointers by whole words |
 | `kGkFont` starts at the space, and its highest bit is leftmost | other fonts of 8 x 8 often start at 0, lowest bit leftmost |
+| After `GkScreen_Show_From` the picture of `GkScreen_Open` is old in that place | the game draws there before it touches it, and all after `GK_REDRAW`; `GkScreen_Colours` in thousands of colours shows the old one for a moment |
 | Without a buffer what is drawn is seen being drawn | hide the pointer first; draw all after `GK_REDRAW` and after `GK_BACK` |
 | `GkScreen_Covered` takes a Mac SE 0.4 ms | once a pass, not once a drawing |
 | `GkInput_Next` must be called until it gives 0 | a loop that stops early leaves the pass open, and the next one is short |
@@ -84,7 +86,6 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | `GetGWorldPixMap` gives a wrong handle up to 32-Bit QuickDraw 1.2 | `world->portPixMap`, which is right wherever there is a `GWorld` |
 | With MacTCP open, a Mac SE plays the first 1 ms of one sound tick in nine wrong, and all of a tick while AppleTalk sends | neither the game nor GameKit holds interrupts back there: open no network where none is wanted |
 | The stack that `GkApp_Start` takes is all of it, not what is added | an SE gives 8 KB, and interrupts and MacTCP use the same |
-| `GkWire_GetText` writes one byte more than the field | the 0 at its end: a field of 15 wants 16 |
 | `GkFile_Write` wants all bytes at once | put head and game together first |
 | `GkTime_Micros` wraps after 71 minutes, ticks do not | differences only, and none longer than an hour |
 | GameKit logs nothing | log what a call returns |
@@ -101,11 +102,8 @@ has one user when all six are on one version goes back.
 | Header | Functions | Users |
 |---|---|---|
 | `gk_bits1.h` | `GkBits1_Cell`, `GkBits1_Copy` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_clock.h` | `GkClock_Apart`, `GkClock_Due`, `GkClock_Open`, `GkClock_Part` | Midnight Freight |
 | `gk_dirty.h` | `GkDirty_Add` | GameKit |
 | `gk_font.h` | `GkFont_Text` | Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_moves1.h` | `GkKeep1_Draw`, `GkKeep1_Mend` | Tiny Thunder |
-| `gk_moves1.h` | `GkReady1_Draw`, `GkReady1_Make` | Midnight Freight |
 | `gk_name.h` | `GkName_Tidy` | GameKit |
 | `gk_pic.h` | `GkPic_Fill`, `GkPic_Frame` | Deep Ping, Battle Clans, Tiny Thunder, GameKit |
 | `gk_snd.h` | `GkSnd_Read`, `GkSnd_Soft`, `GkSnd_Words` | GameKit |
@@ -113,7 +111,6 @@ has one user when all six are on one version goes back.
 | `gk_wire.h` | `GkWire_Get16` | FuseBots, Tiny Thunder, Midnight Freight |
 | `gk_wire.h` | `GkWire_Get32`, `GkWire_Put32` | Tiny Thunder, Midnight Freight, GameKit |
 | `gk_wire.h` | `GkWire_Get8`, `GkWire_Put8` | Tiny Thunder, Midnight Freight |
-| `gk_wire.h` | `GkWire_GetText`, `GkWire_PutText` | Midnight Freight |
 | `gk_wire.h` | `GkWire_Open` | FuseBots, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_wire.h` | `GkWire_Put16`, `GkWire_Read` | FuseBots, Midnight Freight |
 | `gk_app.h` | `GkApp_Check`, `GkApp_End`, `GkApp_Say`, `GkApp_Speed`, `GkApp_Start` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
@@ -127,6 +124,7 @@ has one user when all six are on one version goes back.
 | `gk_report.h` | `GkReport_Line`, `GkReport_Save` | FuseBots, Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_report.h` | `GkReport_Show` | Deep Ping, Tiny Thunder, GameKit |
 | `gk_screen.h` | `GkScreen_Close`, `GkScreen_Covered`, `GkScreen_Direct`, `GkScreen_Open`, `GkScreen_Pointer`, `GkScreen_Show`, `GkScreen_Touched`, `GkScreen_Why` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_screen.h` | `GkScreen_Show_From` | nobody yet (new; Tiny Thunder's race, Chess Barons' pages) |
 | `gk_screen.h` | `GkScreen_Colours` | Tiny Thunder, Midnight Freight, GameKit |
 | `gk_sound.h` | `GkSound_Close`, `GkSound_On`, `GkSound_Open`, `GkSound_Play` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_sound.h` | `GkSound_Hum` | Tiny Thunder, Midnight Freight, GameKit |
@@ -136,19 +134,15 @@ has one user when all six are on one version goes back.
 | `gk_time.h` | `GkTime_Ms` | Tiny Thunder, Midnight Freight |
 | `gk_time.h` | `GkTime_Ticks` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_tune.h` | `GkTune_Begin_At`, `GkTune_Why` | nobody yet (new; the first is `GkTune_Take` in Midnight Freight) |
-| `gk_tune.h` | `GkTune_Break` | Deep Ping |
+| `gk_tune.h` | `GkTune_Break` | Deep Ping; ordered for Battle Clans, Tiny Thunder and Midnight Freight in the composer's contract |
 | `gk_tune.h` | `GkTune_Close`, `GkTune_On`, `GkTune_Open`, `GkTune_Play`, `GkTune_Spare` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_tune.h` | `GkTune_Figure` | GameKit |
 | `gk_tune.h` | `GkTune_Layers` | Deep Ping, Midnight Freight, GameKit |
-| `gk_tune.h` | `GkTune_Volume` | Tiny Thunder |
+| `gk_tune.h` | `GkTune_Volume` | Tiny Thunder; ordered for FuseBots and Battle Clans there |
 | `gk_full.h` | `GkFull_Bar` | GameKit |
 | `gk_full.h` | `GkFull_Enter`, `GkFull_Keep`, `GkFull_Leave`, `GkFull_MenuBar` | FuseBots, GameKit |
 | `gk_leave.h` | `GkLeave_Do`, `GkLeave_Forget` | GameKit |
-| `gk_mac.h` | `GkMac_Bar`, `GkMac_Exposed`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
-| `gk_look.h` | `GkLook_Differ`, `GkLook_Dot`, `GkLook_Save` | Midnight Freight |
-| `gk_net.h` | `GkNet_Clock`, `GkNet_Loss`, `GkNet_Rate`, `GkNet_Still` | nobody yet |
-| `gk_net.h` | `GkNet_Link`, `GkNet_Next`, `GkNet_Open`, `GkNet_Send` | Midnight Freight |
-| `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | nobody yet |
+| `gk_mac.h` | `GkMac_Bar`, `GkMac_Exposed`, `GkMac_Gestalt`, `GkMac_Has`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
+| `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | nobody yet: it goes unless Deep Ping or Battle Clans take it with this version |
 
 What a game still has of its own though GameKit has the same, and why:
 
@@ -203,6 +197,35 @@ After 426a4f8 (25 December 2026).
   touched up to 4 bytes to the right of the part, and past the last row of the memory.
   Whole pictures were right, and cost what they did.
 - A changed tune is in the next build: before, only a clean build had it.
+
+After 2543041 (25 December 2026).
+
+*It does not build until this is done:*
+
+- What one game alone called is back in it, as a patch with its tests, under the same
+  names: Midnight Freight has `gk_clock`, `GkReady1`, the names in a message
+  (`GkWire_PutText`, `_GetText`) and, for its tests, `gk_look` and `gk_net`; Tiny Thunder
+  has `GkKeep1`.
+- `GkTune_Figure` is gone, as no game called it: a figure in a tune bank is skipped, so
+  every folder that `compose` wrote still plays. So are `Studio_MakeFigure` and
+  `Studio_TriadAt`; `chord.h` is `touch.h`.
+
+*It builds, and does the wrong thing:*
+
+- `GkMac_Exposed` says whether the game must draw. Only a game with its own events calls it.
+
+*A game may now use:*
+
+- `GkScreen_Show_From`: a part of a picture of the game's own goes to the screen at once,
+  in one copy: Tiny Thunder's 640 x 360 took an emulated Mac II 401 ms, not 462.
+  Chess Barons has its pages in pictures with a colour table of their own, for which the
+  system looks up every dot; through this call it does not.
+
+*Cured, nothing to do:*
+
+- The window is black until the first picture, not white (Midnight Freight, 2 s).
+- System 6 before 6.0.4 has no Gestalt: the program stopped there. Now it is black and
+  white on it.
 
 After 1841b8d and f323945 (25 December 2026).
 

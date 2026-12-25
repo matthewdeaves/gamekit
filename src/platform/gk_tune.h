@@ -43,9 +43,6 @@ void GkTune_Layers(short bits);
  * voice, 200 two. A PC does its work beforehand and loses none. */
 void GkTune_Spare(short thousandths);
 
-/* A few notes for an event, in the harmony that sounds. 0: nothing plays that
- * they would fit, music is off, or it is a Mac SE's bank, which has none: play a sound. */
-int  GkTune_Figure(short figure);
 void GkTune_Break(short ticks);         /* silence in what sounds, its time goes on */
 
 void GkTune_Volume(short percent);      /* of the sounds'; not on a Mac SE */

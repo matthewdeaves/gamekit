@@ -1,5 +1,5 @@
 /*
- * gk_pixels.h -- Inside the plain layer only: two or four bytes of pixels at an
+ * gk_pixels.h -- For loops over pictures, here and in a game: two or four bytes of pixels at an
  * even address as a number, the leftmost pixel in the highest bit. The 68000
  * and the PowerPC read them so; others byte by byte.
  */

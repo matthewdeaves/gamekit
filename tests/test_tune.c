@@ -5,7 +5,6 @@
 #include "demo_tunes.h"      /* the demo's, as bytes: cmake/demo.cmake */
 #include "edge.h"
 
-#define SIX_NOTES 36            /* the figure in the bank */
 
 static unsigned char sRoom[2 * 16 * 256];
 static TuneBank sBank;
@@ -46,7 +45,7 @@ static void Banks(void)
     CHECK(Tune_BankSize(kTune, sizeof(kTune)) == 0);
     CHECK(Tune_BankSize(sBankBytes, sizeof(sBankBytes)) == (long)sizeof(sRoom));
     Tune_Bank(&sBank, sBankBytes, sRoom);
-    CHECK(sBank.samples == TUNE_SLOW && sBank.figures == 1);
+    CHECK(sBank.samples == TUNE_SLOW && sBank.drums == 1);
     CHECK((signed char)sRoom[0] == 2 && sRoom[15 * 256] == 64 && sRoom[14 * 256 + 255] == 51);
     CHECK((signed char)sRoom[31 * 256] == -32);
 }
@@ -58,13 +57,12 @@ static const Fault kBankFaults[] = {
     { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 3 }, { 3, 0 }, { 3, 3 },
     { 4, 0 }, { 5, 1 },         /* no instruments, too few waves */
     { 9, 128 }, { 11, 16 }, { 18, 0 }, { 18, 3 }, { 28, 2 },
-    { 33, 1 }, { 34, 128 }, { 35, HITS + 1 },
-    { 36, 2 }, { 38, 6 }, { 38, 57 }, { 40, 8 }
+    { 33, 1 }, { 34, 128 }, { 35, HITS + 1 }
 };
 static const Fault kTuneFaults[] = {
     { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 4 }, { 3, 2 }, { 4, 9 }, { 6, 0 }, { 9, 3 },
     { 12, 2 }, { 14, 254 }, { 19, 2 }, { 20, 128 }, { 21, 0 },
-    { 40, 28 }, { 40, 128 }, { 41, 0 }, { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }
+    { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }
 };
 
 static void Refused(void)
@@ -82,17 +80,12 @@ static void Refused(void)
         tune[kTuneFaults[i].at] = kTuneFaults[i].wrong;
         CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
     }
-    for (i = 2; i < 7; i++) sBankBytes[SIX_NOTES + 2 * i] = 1;
-    CHECK(Tune_BankSize(sBankBytes, sizeof(sBankBytes)));       /* six notes, and the end */
-    sBankBytes[SIX_NOTES + 2 * 7] = 1;
-    CHECK(!Tune_BankSize(sBankBytes, sizeof(sBankBytes)));      /* and none */
-    Make_Bank();
 }
 
 /* The largest of everything is not refused. */
 static void Just_Fits(void)
 {
-    static const Fault kMost[] = { { 9, 127 }, { 38, 53 } };
+    static const Fault kMost[] = { { 9, 127 }, { 11, 15 } };
     static unsigned char large[sizeof(kBankHead) + 2 * 256 + 32768];
     static unsigned char silent[50] = { 'T', 'U', 2, 1, 8, 1, 1, 4, 2, 0, 12, 255 };
     unsigned char tune[sizeof(kTune)];
@@ -120,32 +113,32 @@ static void Just_Fits(void)
     tune[31] = 16;                              /* 5 steps of 4 and 2 ticks, at the end */
     tune[55] = 5;
     CHECK(Tune_Fits(&sBank, tune, sizeof(tune)));
-    tune[2] = 3;                                /* the length of a triad has 8 bits, of a note 6 */
-    tune[41] = 64;
+    tune[2] = 3;                                /* the length of a note has 6 bits */
     tune[45] = SOFT | 4;
     CHECK(Tune_Fits(&sBank, tune, sizeof(tune)));
     tune[45] = SOFT | SHORT;
     CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
 }
 
-/* The last of five drums and the second figure are looked at as the first */
+/* The last of five drums is looked at as the first; figures are only left out. */
 static void Last_Of_Each(void)
 {
-    enum { DRUM = 32, FIGURES = DRUM + 5 * 4, WAVES = FIGURES + 32 };
+    enum { DRUM = 32, FIGURES = DRUM + 5 * 4, WAVES = FIGURES + 2 * 16 };
     static unsigned char bank[WAVES + 2 * 256 + HITS];
+    static unsigned char room[2 * 16 * 256];
+    TuneBank b;
     int i;
 
     memcpy(bank, sBankBytes, DRUM);
     for (i = DRUM; i < FIGURES; i += 4) memcpy(bank + i, sBankBytes + DRUM, 4);
-    memcpy(bank + FIGURES, sBankBytes + SIX_NOTES, 16);
-    memcpy(bank + FIGURES + 16, sBankBytes + SIX_NOTES, 16);
+    memset(bank + FIGURES, 255, 2 * 16);
+    memset(bank + WAVES, 64, 256);
     bank[6] = 5;
     bank[7] = 2;
     CHECK(Tune_BankSize(bank, sizeof(bank)));
-    bank[FIGURES - 1]++;                 /* one sample more than there are */
-    CHECK(!Tune_BankSize(bank, sizeof(bank)));
-    bank[FIGURES - 1]--;
-    bank[FIGURES + 16] = 2;             /* no such instrument */
+    Tune_Bank(&b, bank, room);
+    CHECK(b.drums == 5 && room[15 * 256] == 64 && room[31 * 256] == 0);
+    bank[FIGURES - 1]++;                /* one sample more than there are */
     CHECK(!Tune_BankSize(bank, sizeof(bank)));
 }
 
@@ -205,7 +198,6 @@ static void Every_Byte(unsigned char *edge)
         played++;
         Tune_Start(&t, &b, tune);
         for (i = 0; i < 80; i++) {
-            if (i % 9 == 0) (void)Tune_Figure(&t, 0);
             (void)Tune_Tick(&t, i & 1 ? out : 0);
         }
     }
@@ -220,7 +212,7 @@ static void Without_A_Tune(void)
     t.data = 0;
     t.bank = &sBank;
     CHECK(Next(&t) == 99 && sOut[0] == 128 && sOut[TUNE_SLOW - 1] == 128);
-    CHECK(!Tune_Tick(&t, 0) && !Tune_Figure(&t, 0));
+    CHECK(!Tune_Tick(&t, 0));
     Tune_Break(&t, 5);                  /* it has nothing to do */
 }
 
@@ -335,58 +327,15 @@ static void Drums_Do_Not_Fade(void)
     CHECK(t.voice[2].hits == HITS - TUNE_SLOW);
 }
 
-/* In the place of the second voice: 4 levels a tick up to 15, one down */
-static void Figures(void)
-{
-    Tune t;
-
-    (void)Start(&t);
-    Skip(&t, 2);
-    CHECK(Tune_Has(&t, 0) && !Tune_Has(&t, 1) && !Tune_Has(&t, -1));
-    CHECK(!Tune_Figure(&t, 1) && Tune_Figure(&t, 0));
-    CHECK(Next(&t) == 64 - 2);          /* level 4 */
-    CHECK(t.figure.wave == sBank.scaled + 16 * 256);
-    CHECK(Next(&t) == 64 - 6 && Next(&t) == 64 - 16 && Next(&t) == 64 - 32);
-    CHECK(Next(&t) == 64 - 5);          /* let go two ticks before its end */
-    CHECK(Next(&t) == 64);
-    CHECK(Next(&t) == 64 - 2);          /* the fifth */
-    Skip(&t, 5);
-    CHECK(Next(&t) == 41);              /* the voice is back */
-    CHECK(Tune_Figure(&t, 0));          /* now it is A minor */
-    Skip(&t, 1);
-    CHECK(t.figure.step > 0 && t.figure.at);
-    Skip(&t, 8);
-    CHECK(Tune_Has(&t, 0));             /* the last tick with it */
-    Skip(&t, 1);
-    CHECK(!Tune_Figure(&t, 0));         /* no harmony is said for this section */
-    (void)Start(&t);
-    Skip(&t, 23);                       /* the last two ticks with it */
-    CHECK(Tune_Figure(&t, 0));
-    Skip(&t, 2);
-    CHECK(t.figure.at && !t.chord);     /* its second note has nothing to go by */
-    Skip(&t, 12);
-    CHECK(!t.figure.at && !t.figure.on);
-}
-
 static void Pitches(void)
 {
     Tune t;
-    unsigned long c, a;
+    unsigned long c;
 
     (void)Start(&t);
     Skip(&t, 2);
     c = t.voice[0].step;
     CHECK(c == 6311482UL >> 4);         /* C4: four octaves under C8 */
-    (void)Tune_Figure(&t, 0);
-    Skip(&t, 1);
-    CHECK(t.figure.step == c >> 1);
-    Skip(&t, 9);
-    (void)Tune_Figure(&t, 0);
-    Skip(&t, 1);
-    a = t.figure.step;
-    CHECK(a == 10614605UL >> 5);
-    Skip(&t, 6);
-    CHECK(t.figure.step == 7951969UL >> 4);     /* and E above, a fifth */
 }
 
 /* Room for a tune of a test's own */
@@ -524,11 +473,6 @@ static void Short_Notes(void)
     sOwn[sizeof(kTune)] = 1 | LOUD;
     Tune_Start(&t, &sBank, sOwn);
     CHECK(Next(&t) == 10 && t.voice[0].left == 11);
-    /* nor has a figure, whatever its instrument played before */
-    Start_Touched(&t, kEvents, 2);
-    (void)Tune_Figure(&t, 0);
-    Skip(&t, 1);
-    CHECK(t.figure.gate == 2);
 }
 
 /* An odd number of steps begins with the even one of 4 ticks, or the odd of 2. */
@@ -606,34 +550,7 @@ static void Fewer(void)
     CHECK(Start(&t) && Next(&t) == 64 + 41 + 10);
 }
 
-/* A second figure; its first note is the lowest there is. */
-static void Low_Figure(void)
-{
-    unsigned char two[2 * 16];
-    TuneBank bank = sBank;
-    Tune t;
-
-    memset(two, 0, sizeof(two));
-    two[16 + 1] = 1;                    /* a level less */
-    two[16 + 2] = 1;
-    two[16 + 3] = 4;
-    bank.figure = two;
-    bank.figures = 2;
-    (void)Start(&t);
-    t.bank = &bank;
-    Skip(&t, 2);
-    CHECK(Tune_Figure(&t, 1));
-    CHECK(Next(&t) == 64 + 51);
-    CHECK(t.figure.step == 6311482UL >> 8);     /* C, an octave under C1 */
-    Skip(&t, 3);
-    CHECK(Next(&t) == 64 + 41);
-    Skip(&t, 6);                        /* over A minor: lower than C1 all the same */
-    CHECK(Tune_Figure(&t, 1));
-    (void)Next(&t);
-    CHECK(t.figure.step == 10614605UL >> 8);
-}
-
-/* As many voices as there can be, and a figure */
+/* As many voices as there can be */
 static void Eight(void)
 {
     static const unsigned char kEight[] = {
@@ -647,8 +564,7 @@ static void Eight(void)
 
     memset(&t, 77, sizeof(t));
     Tune_Start(&t, &sBank, kEight);
-    CHECK(Next(&t) == 51 && Tune_Figure(&t, 0));
-    CHECK(Next(&t) == 51 - 2 && Next(&t) == 51 - 6 && Next(&t) == 51 - 16);
+    CHECK(Next(&t) == 51 && Next(&t) == 51);
 }
 
 static void Drum_Of_A_Faded_Tune(void)
@@ -698,7 +614,6 @@ static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
     CHECK(Tune_Fits(&b, tune, size));
     Tune_Start(&t, &b, tune);
     for (n = 0; n < 1000; n++) {
-        if (n == 1 || n == 550 || n == 801) (void)Tune_Figure(&t, (short)(n & 1));
         if (n == 200) Tune_Layers(&t, 1);
         if (n == 300) Tune_Layers(&t, 3);
         if (n == 420) Tune_Break(&t, 40);
@@ -720,7 +635,7 @@ static void Demo(void)
 
     CHECK(slow == 3389192767UL);
     CHECK(Play_Demo(kBandSe, sizeof(kBandSe), kBallSe, sizeof(kBallSe), 1) == slow);
-    CHECK(fast == 2231118545UL);
+    CHECK(fast == 3196585284UL);
     CHECK(Play_Demo(kBand22, sizeof(kBand22), kEnd22, sizeof(kEnd22), 0) == 1291872433UL);
 }
 
@@ -744,7 +659,6 @@ TESTS(Test_Tune)
     Silences();
     Fades();
     Drums_Do_Not_Fade();
-    Figures();
     Pitches();
     Takes();
     Shapes();
@@ -757,7 +671,6 @@ TESTS(Test_Tune)
     High();
     Over_The_Bar();
     Fewer();
-    Low_Figure();
     Eight();
     Drum_Of_A_Faded_Tune();
     Demo();

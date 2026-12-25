@@ -27,7 +27,7 @@ function(gk_test name)
     gk_limit(${name})
 endfunction()
 
-foreach(name bits1 moves1 pic font wire name dirty voice clock snd tune)
+foreach(name bits1 pic font wire name dirty voice snd tune)
     gk_test(${name})
 endforeach()
 gk_test(help ON gk_help)
@@ -77,7 +77,7 @@ if(TARGET gk_platform)
             USER=Tester)
         list(APPEND env GAMEKIT_SCREEN=${screen})       # "big" is no name it knows
         # two programs: Mull takes one that it has seen as done
-        gk_test(sdl_${screen} SOURCE sdl ON gk_platform gk_help ${CMAKE_DL_LIBS})
+        gk_test(sdl_${screen} SOURCE sdl ON gk_platform ${CMAKE_DL_LIBS})
         set_tests_properties(sdl_${screen} PROPERTIES ENVIRONMENT "${env}")
     endforeach()
 endif()

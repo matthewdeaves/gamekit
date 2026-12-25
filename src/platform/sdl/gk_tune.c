@@ -16,16 +16,11 @@
 #endif
 
 #define RATE   22050
-#define TRIADS 24               /* major on each of 12 roots, then minor */
 #define SOFT   (1.0f / 441)     /* a sample: 20 ms from nothing to all */
-
-typedef struct { short *at; long n; } Samples;
 
 static SDL_AudioDeviceID sDevice;
 static SDL_Thread *sWorker;
 static Shelf sShelf;
-static Samples *sFigure;        /* of figure f in triad t: [f * TRIADS + t] */
-static atomic_int sFigures;     /* so many of them are made */
 
 /* What sounds */
 static struct {
@@ -35,7 +30,6 @@ static struct {
     long at, bar, toBar, rest;  /* samples */
     float fade, level, open;    /* fade: a sample's part of it */
     float gain[STUDIO_LAYERS];
-    Samples figure;             /* what is left of it */
 } sNow;
 
 /* What the game said, before GkTune_Open too */
@@ -48,24 +42,11 @@ static long Samples_Of(double ticks)
 
 /* ---- The worker ---- */
 
-static int Make_Figure(void)
-{
-    const int n = atomic_load(&sFigures);
-    StudioTriad triad = { 0, 0, 2 };
-
-    if (n >= kGkTunes.band->figures * TRIADS) return 0;
-    triad.root = (unsigned char)(n % 12);
-    triad.minor = (unsigned char)(n / 12 % 2);
-    sFigure[n].n = Studio_MakeFigure(sShelf.studio, n / TRIADS, &triad, RATE, &sFigure[n].at);
-    atomic_store(&sFigures, n + 1);
-    return 1;
-}
-
 static int SDLCALL Work(void *unused)
 {
     (void)unused;
     while (!atomic_load(&sShelf.stop))
-        if (!Shelf_Work(&sShelf) && !Make_Figure()) SDL_Delay(50);
+        if (!Shelf_Work(&sShelf)) SDL_Delay(50);
     return 0;
 }
 
@@ -165,10 +146,6 @@ static void SDLCALL Mix(void *unused, Uint8 *stream, int bytes)
         SDL_zeroa(sum);
         for (i = 0; i < did; i += Run(sum + i, did - i)) { }
         for (i = 0; i < did; i++) {
-            if (sNow.figure.n > 0) {
-                sum[i] += *sNow.figure.at++;
-                sNow.figure.n--;
-            }
             sum[i] *= sSaid.volume;
             out[i] = (Sint16)SDL_clamp(sum[i], -32767, 32767);
         }
@@ -198,10 +175,8 @@ int GkTune_Open(void)
     SDL_zero(sNow);
     sNow.piece = sNow.next = -1;        /* mull-ignore: cxx_assign_const, all below 0 are none */
     sNow.open = 1;
-    atomic_store(&sFigures, 0);
     if (!Shelf_Open(&sShelf, kGkTunes.band, kGkTunes.piece, kGkTunes.pieces, RATE)) return GK_TUNE_NONE;
-    sFigure = (Samples *)calloc((size_t)(kGkTunes.band->figures * TRIADS + 1), sizeof(*sFigure));
-    if (sFigure && Open_Device()) sWorker = SDL_CreateThread(Work, "music", NULL);
+    if (Open_Device()) sWorker = SDL_CreateThread(Work, "music", NULL);
     if (!sWorker) {
         GkTune_Close();
         return GK_TUNE_NONE;
@@ -217,8 +192,6 @@ const char *GkTune_Why(void)
 
 void GkTune_Close(void)
 {
-    int i;
-
     if (!sShelf.studio) return;
     Shelf_Stop(&sShelf);
     if (sWorker) SDL_WaitThread(sWorker, NULL);
@@ -228,10 +201,6 @@ void GkTune_Close(void)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
     sDevice = 0;
-    /* mull-ignore-next: cxx_assign_const,cxx_remove_void_call,cxx_lt_to_le, the sanitizer stops, and one more is empty */
-    for (i = 0; i < atomic_load(&sFigures); i++) free(sFigure[i].at);
-    free(sFigure);                      /* mull-ignore: cxx_remove_void_call, the sanitizer stops */
-    sFigure = NULL;
     Shelf_Close(&sShelf);
 }
 
@@ -271,26 +240,6 @@ void GkTune_Layers(short bits)
 void GkTune_Spare(short thousandths)
 {
     (void)thousandths;
-}
-
-int GkTune_Figure(short figure)
-{
-    const StudioTriad *t;
-    int ok = 0;
-
-    if (!sDevice || sSaid.off || figure < 0) return 0;
-    SDL_LockAudioDevice(sDevice);
-    t = sNow.piece < 0 ? NULL
-      : Studio_TriadAt(&kGkTunes.piece[sNow.piece], sNow.at, RATE);
-    if (t) {
-        const int n = figure * TRIADS + t->root % 12 + (t->minor ? 12 : 0);
-
-        /* mull-ignore-next: cxx_lt_to_le,cxx_gt_to_ge, the one behind the last is empty, and none before it */
-        ok = n < atomic_load(&sFigures) && sFigure[n].n > 0;
-        if (ok) sNow.figure = sFigure[n];
-    }
-    SDL_UnlockAudioDevice(sDevice);
-    return ok;
 }
 
 void GkTune_Break(short ticks)

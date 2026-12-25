@@ -49,21 +49,19 @@ static void Work_All(void)
 
 /* ---- What must be heard ---- */
 
-static short *sLayer[2], *sEnd, *sUp;
-static long sBallLong, sEndLong, sUpLong;
+static short *sLayer[2], *sEnd;
+static long sBallLong, sEndLong;
 
 static void Make_Expected(void)
 {
     Studio *s = Studio_Open(kGkTunes.band, NULL, NULL);
-    const StudioTriad *t = Studio_TriadAt(&kGkTunes.piece[MUSIC_BALL], 5000, RATE);
 
-    CHECK(s && t);
-    if (!s || !t) return;
+    CHECK(s != NULL);
+    if (!s) return;
     sBallLong = Studio_Make(s, &kGkTunes.piece[MUSIC_BALL], 1, RATE, &sLayer[0]);
     CHECK(Studio_Make(s, &kGkTunes.piece[MUSIC_BALL], 2, RATE, &sLayer[1]) == sBallLong);
     sEndLong = Studio_Make(s, &kGkTunes.piece[MUSIC_END], 1, RATE, &sEnd);
-    sUpLong = Studio_MakeFigure(s, FIGURE_UP, t, RATE, &sUp);
-    CHECK(sBallLong > 0 && sEndLong > 0 && sUpLong > 0);
+    CHECK(sBallLong > 0 && sEndLong > 0);
     Studio_Close(s);
 }
 
@@ -116,7 +114,7 @@ static int Open_Tunes(void)
     return 1;
 }
 
-enum { LOOPS = MUSIC_BALL, ENDS = MUSIC_END, MISSING = MUSIC_PIECES, FIGURE = FIGURE_UP };
+enum { LOOPS = MUSIC_BALL, ENDS = MUSIC_END, MISSING = MUSIC_PIECES };
 #define ENDS_TICKS ((int)(sEndLong / 367) + 1)
 #include "tune_contract.h"
 
@@ -132,7 +130,6 @@ static void None(void)
     CHECK(GkTune_Open() == GK_TUNE_NONE && sRuns == 0 && sOpen == 0);
     sNoThread = 0;
     GkTune_Play(MUSIC_BALL, 0);
-    CHECK(!GkTune_Figure(FIGURE_UP));
     GkTune_Close();
 }
 
@@ -147,27 +144,11 @@ static void Waits(void)
     GkTune_Play(MUSIC_END, 0);
     Mix(500);
     GkTune_Play(MUSIC_BALL, 100);
-    CHECK(!GkTune_Figure(FIGURE_UP));
     Mix(500);
     CHECK(Silent(0, 500));
     Work_All();
     Mix(5000);
     CHECK(Same(0, 5000, 0, 3) == 5000);
-}
-
-static void Figures(void)
-{
-    int i;
-
-    CHECK(!GkTune_Figure(FIGURES) && !GkTune_Figure(-1) && GkTune_Figure(FIGURE_UP));
-    Mix(5000);
-    for (i = 0; i < 5000 && i < sUpLong; i++)
-        if (!Near(sOut[i], sLayer[0][5000 + i] + sLayer[1][5000 + i] + sUp[i])) break;
-    CHECK(i == 5000 || i == sUpLong);
-    Mix((int)sUpLong);
-    Mix(1000);
-    CHECK(Same(0, 1000, 11000 + sUpLong - 1000, 3) == 1000);
-    CHECK(sUpLong > 5000);
 }
 
 /* A layer goes where the bar ends, 128 ticks of 1/60.15 s, within 20 ms. */
@@ -178,7 +159,7 @@ static void Layers(void)
 
     GkTune_Play(MUSIC_BALL, 0);         /* 20 ms to fade the one before */
     Mix(441);
-    CHECK(Near(sOut[440], 0));
+    CHECK(abs(sOut[440]) < 32767 / 441 + 1);     /* a 441st of what it was */
     GkTune_Layers(0);
     Mix(bar + 1000);
     i = Same(0, bar + 1000, 0, 3);
@@ -222,31 +203,7 @@ static void Next_One(void)
     CHECK(i > fade - 30 && i < fade + 30);
     for (i = 0; i < sEndLong; i += 10000) Mix(10000);
     Mix(100);
-    CHECK(Silent(0, 100) && !GkTune_Figure(FIGURE_UP));
-}
-
-/* In the harmony of the moment: a minor one */
-static void Minor_Figure(void)
-{
-    const long at = (long)(4.5 * 128 * RATE / STUDIO_TICKS);
-    const StudioTriad *t = Studio_TriadAt(&kGkTunes.piece[MUSIC_BALL], at, RATE);
-    Studio *s = Studio_Open(kGkTunes.band, NULL, NULL);
-    short *up;
-    long n, i;
-
-    n = Studio_MakeFigure(s, FIGURE_UP, t, RATE, &up);
-    CHECK(t && t->minor && t->root > 0 && n > 3000);
-    GkTune_Begin_At(1);
-    GkTune_Play(MUSIC_BALL, 0);
-    Mix((int)(at - (long)(4 * 128 * RATE / STUDIO_TICKS)));
-    CHECK(GkTune_Figure(FIGURE_UP));
-    Mix(3000);
-    for (i = 0; i < 3000 && sOut[i] == sLayer[0][at + i] + sLayer[1][at + i] + up[i]; i++) { }
-    CHECK(i == 3000);
-    GkTune_Play(GK_SILENCE, 0);
-    Mix((int)n);
-    free(up);
-    Studio_Close(s);
+    CHECK(Silent(0, 100));
 }
 
 static void Takes_And_Rounds(void)
@@ -297,11 +254,9 @@ TESTS(Sdl_Tune)
     Short_Piece();
     None();
     Waits();
-    Figures();
     Layers();
     Quiet();
     Next_One();
-    Minor_Figure();
     Takes_And_Rounds();
     GkTune_Close();
     CHECK(sOpen == 0 && sRuns == 0 && sJoined);
@@ -327,5 +282,4 @@ TESTS(Sdl_Tune)
     free(sLayer[0]);
     free(sLayer[1]);
     free(sEnd);
-    free(sUp);
 }

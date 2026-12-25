@@ -36,7 +36,6 @@ takes it, what goes wrong and what changed.
       It was 3,400 until 25 December 2026: faults were cured that every game had
       (the port, the box of `GkApp_Say`, the Apple menu, the menu bar in colour).
       That was the last time: what comes next takes something out first;
-    - scrolling, `src/scroll`: under 700;
     - the music with `src/studio`: under 2,240, 40 more than before 25 December 2026
       for soft and short notes; the next wish takes lines out first. Five games order
       music, the same score is played in three ways, and one of them needs

@@ -1,7 +1,7 @@
 /*
  * tune_contract.h -- What gk_tune.h says, played to every machine's own player: a
  * test with a pretended loudspeaker includes it. Before that it says which pieces to
- * take, LOOPS and ENDS, that one's ENDS_TICKS, MISSING and a FIGURE, and has
+ * take, LOOPS and ENDS, that one's ENDS_TICKS, and MISSING, and has
  *   Loudest(ticks)   time goes on by so many; the loudest that was heard in it
  *   Open_Tunes()     GkTune_Open, and all is ready to play; 0: it is not
  */
@@ -43,7 +43,7 @@ static void Said_Before(void)
     GkTune_Layers(0);
     CHECK(Open_Tunes() && GkTune_Why()[0] == 0);
     GkTune_Play(LOOPS, 0);
-    CHECK(Silence_Comes() && !GkTune_Figure(FIGURE));
+    CHECK(Silence_Comes());
     GkTune_On(1);
     CHECK(Is_Heard());
     one = Start_Of(LOOPS);
@@ -85,7 +85,7 @@ static void Break_Ends_With_It(void)
 static void Off_And_On(void)
 {
     GkTune_On(0);
-    CHECK(Silence_Comes() && !GkTune_Figure(FIGURE));
+    CHECK(Silence_Comes());
     GkTune_On(1);
     CHECK(Is_Heard());                          /* the same goes on */
     GkTune_On(0);
@@ -109,10 +109,9 @@ static void Fades_And_Ends(void)
     GkTune_Play(GK_SILENCE, 60);
     CHECK(Loudest(32) > 0);
     (void)Loudest(32);
-    CHECK(Silence_Comes() && !GkTune_Figure(FIGURE));
+    CHECK(Silence_Comes());
     GkTune_Play(LOOPS, 0);
-    CHECK(Is_Heard() && GkTune_Figure(FIGURE) && !GkTune_Figure(-1));
-    (void)Loudest(32);                          /* a PC lets the figure ring out */
+    CHECK(Is_Heard());
     GkTune_Play(MISSING, 0);
     CHECK(Silence_Comes());
     GkTune_Play(ENDS, 0);
@@ -129,7 +128,6 @@ static void Closed_Is_Silent(void)
     GkTune_On(1);
     GkTune_Break(3);
     GkTune_Volume(100);
-    CHECK(!GkTune_Figure(FIGURE));
     GkTune_Close();
 }
 

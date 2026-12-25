@@ -21,8 +21,7 @@ typedef struct {
     const signed char *scaled;  /* every wave at every level */
     const unsigned char *instr, *drum;
     const signed char *hits;    /* the samples of the drums */
-    const unsigned char *figure;
-    short figures;
+    short drums;
     short samples;              /* a tick: TUNE_SLOW or TUNE_FAST */
     short words;                /* set it, and Tune_Tick may give TUNE_WORDS */
 } TuneBank;
@@ -56,11 +55,8 @@ typedef struct {
     const TuneBank *bank;
     const unsigned char *data;  /* 0: nothing plays */
     TuneVoice voice[TUNE_VOICES];
-    TuneVoice figure;           /* what an event plays, over everything */
     short voices, section, sections;
     short left;                 /* ticks of this section */
-    const unsigned char *chord; /* the harmony now, and the ticks it has left */
-    short chordLeft;
     short bar;                  /* ticks to the end of the bar */
     short rest;                 /* ticks of silence still to come */
     unsigned char layers, heard;    /* asked for; and until the bar ends */
@@ -94,10 +90,6 @@ void Tune_Layers(Tune *t, unsigned char bits);
 void Tune_Voices(Tune *t, short most);
 /* Silence for so many ticks; the tune goes on underneath. */
 void Tune_Break(Tune *t, short ticks);
-/* A few quick notes for an event, in the harmony that sounds now. They take the
- * place of one voice. 0: this tune or bank has none; use a sample. */
-int Tune_Figure(Tune *t, short figure);
-int Tune_Has(const Tune *t, short figure);      /* only the question */
 void Tune_Fade(Tune *t, short ticks);   /* silent after so many, then over */
 /* The next tick: bank->samples bytes, 128 is silence. 0 when it is over; the
  * bytes are silence then. A tune that loops is never over by itself. With out

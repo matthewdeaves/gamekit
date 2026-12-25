@@ -1,66 +1,54 @@
-cell 16, on the word grid: 2336, in C: 3046
-cell 16, off it by 5: 2914, in C: 3366
-cell 16, off it by 12: 3362, in C: 3814
-cell 24, on it: 3096, in C: 4078
-cell 24, off it by 12: 4704, in C: 10104
-cell 32, on it: 3856, in C: 5110
-cell 32, off it by 5: 7322, in C: 13160
-cell 32, over the left edge: 5704, in C: 15320
-cell 32, over the right edge: 6182, in C: 12116
-cell 32 of two sheets, on it: 4106, in C: 5110
-cell 24 without a mask, on it: 2776, in C: 3234
-cell 24 without a mask, off it by 12: 3876, in C: 6904
-kept 24, at 0: 2924, in C: 4764
-mended, at 0: 932, in C: 2472
-kept 24, at 8: 3692, in C: 5532
-mended, at 8: 932, in C: 2472
-kept 24, at 9: 4626, in C: 7778
-mended, at 9: 1228, in C: 3470
-kept 24, at 12: 4338, in C: 7778
-mended, at 12: 1228, in C: 3470
-ready 24, anywhere: 2512, in C: 3494
-copy 16 x 16: 910, in C: 4986
-copy 24 x 24: 1464, in C: 7774
-copy 48 x 24: 1622, in C: 9358
-copy 64 x 64: 4154, in C: 30382
-copy 128 x 64: 6714, in C: 32814
-copy 64 x 64 in 8 bits: 25814, in C: 50096
-copy the screen: 108930, in C: 265824
-copy 512 x 100 out of 1024: 32328, in C: 78032
-20 letters: 6884, in C: 45418
-20 letters over a picture: 8808, in C: 45384
-20 letters between bytes: 12122, in C: 47000
-3 letters: 1976, in C: 7666
-3 letters between bytes: 4466, in C: 7900
-20 large letters: 14226, in C: 211326
-fill 64 x 64: 4962, in C: 7444
-fill 16 x 16 at 7: 1236, in C: 1576
-fill 200 x 20 at 19: 3108, in C: 5762
-fill 24 x 16 at 8: 1210, in C: 1566
-fill 100 x 1 at 5: 860, in C: 1384
-fill the screen: 80800, in C: 156992
-frame 64 x 64: 6500
-dirty, a new one: 672
+cell 16, on the word grid: 2328, in C: 3046
+cell 16, off it by 5: 2906, in C: 3366
+cell 16, off it by 12: 3354, in C: 3814
+cell 24, on it: 3088, in C: 4078
+cell 24, off it by 12: 4696, in C: 10104
+cell 32, on it: 3848, in C: 5110
+cell 32, off it by 5: 7314, in C: 13160
+cell 32, over the left edge: 5696, in C: 15320
+cell 32, over the right edge: 6174, in C: 12116
+cell 32 of two sheets, on it: 4098, in C: 5110
+cell 24 without a mask, on it: 2768, in C: 3234
+cell 24 without a mask, off it by 12: 3868, in C: 6904
+copy 16 x 16: 902, in C: 4978
+copy 24 x 24: 1476, in C: 7766
+copy 48 x 24: 1634, in C: 9350
+copy 64 x 64: 4166, in C: 30374
+copy 128 x 64: 6726, in C: 32806
+copy 64 x 64 in 8 bits: 25826, in C: 50088
+copy the screen: 108942, in C: 265816
+copy 512 x 100 out of 1024: 32340, in C: 78024
+20 letters: 6884, in C: 45410
+20 letters over a picture: 8820, in C: 45376
+20 letters between bytes: 12134, in C: 46992
+3 letters: 1988, in C: 7658
+3 letters between bytes: 4478, in C: 7892
+20 large letters: 14238, in C: 211318
+fill 64 x 64: 4962, in C: 7436
+fill 16 x 16 at 7: 1240, in C: 1584
+fill 200 x 20 at 19: 3104, in C: 5762
+fill 24 x 16 at 8: 1222, in C: 1558
+fill 100 x 1 at 5: 864, in C: 1392
+fill the screen: 80792, in C: 156988
+frame 64 x 64: 6508
+dirty, a new one: 664
 dirty, joined: 998
-put 8: 266
+put 8: 258
 put 16: 322
 put 32: 392
-get 32: 350
+get 32: 342
 tidy a name: 936
-clock, a step not due: 212
-clock, the part of a step: 630
-clock, a step due: 1164
-music, a tick of 2 voices and a drum: 23124
-music, a tick of 1 voice: 13410
-music, unheard, 3 notes begin: 5614
-music, the same in format 3: 5764
-music, a tick of 1 voice, to the hardware: 14218
-music, a tick unheard: 1570
+music, a tick of 2 voices and a drum: 22054
+music, a tick of 1 voice: 12584
+music, unheard, 3 notes begin: 4768
+music, the same in format 3: 4918
+music, a tick of 1 voice, to the hardware: 13866
+music, a tick unheard: 1370
 another hum, halved once: 5582
 music, a tick to the hardware: 6460
-GkSound_Hum, a motor's next loop: 6530
-GkSound_Hum, the same again: 812
-music, the demo's, looked over when it is loaded: 44414
-music, the demo's, a tick on average: 22181
-music, the demo's, the dearest tick: 38402
+GkSound_Hum, a motor's next loop: 6522
+GkSound_Hum, the same again: 816
+music, the demo's, looked over when it is loaded: 40528
+music, the demo's, a tick on average: 21608
+music, the demo's, the dearest tick: 37278
 an effect, a tick: 6444

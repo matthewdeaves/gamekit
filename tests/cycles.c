@@ -5,10 +5,8 @@
 #include <string.h>
 #include "ask.h"
 #include "gk_bits1.h"
-#include "gk_clock.h"
 #include "gk_dirty.h"
 #include "gk_font.h"
-#include "gk_moves1.h"
 #include "gk_name.h"
 #include "gk_wire.h"
 #include "gk_data.h"
@@ -33,9 +31,6 @@ extern __typeof__(GkBits1_Cell) C_GkBits1_Cell;
 extern __typeof__(GkBits1_Copy) C_GkBits1_Copy;
 extern __typeof__(GkPic_Fill) C_GkPic_Fill;
 extern __typeof__(GkFont_Text) C_GkFont_Text;
-extern __typeof__(GkKeep1_Draw) C_GkKeep1_Draw;
-extern __typeof__(GkKeep1_Mend) C_GkKeep1_Mend;
-extern __typeof__(GkReady1_Draw) C_GkReady1_Draw;
 
 #define TIME(call) \
     do { \
@@ -92,30 +87,6 @@ static void Cells(void)
     }
 }
 
-/* 24 x 24 as a vehicle moves; what GkBits1_Cell takes is above */
-static void Moving(void)
-{
-    static const struct { const char *draw, *mend; short down; } kCases[] = {
-        { "kept 24, at 0", "mended, at 0", 0 }, { "kept 24, at 8", "mended, at 8", 8 },
-        { "kept 24, at 9", "mended, at 9", 9 }, { "kept 24, at 12", "mended, at 12", 12 }
-    };
-    static unsigned short kept[24 * GK_READY1_ROW / 2];
-    GkKeep1 k;
-    int i;
-
-    k.to = sScreen;
-    k.woven = sCell;
-    k.kept = (unsigned char *)kept;
-    k.row = ROW;
-    k.rows = 24;
-    for (i = 0; i < (int)(sizeof(kCases) / sizeof(kCases[0])); i++) {
-        k.down = kCases[i].down;
-        BOTH(kCases[i].draw, GkKeep1_Draw, (&k));
-        BOTH(kCases[i].mend, GkKeep1_Mend, (&k));
-    }
-    BOTH("ready 24, anywhere", GkReady1_Draw, (sScreen, ROW, (unsigned char *)kept, 24));
-}
-
 static void Copies(void)
 {
     BOTH("copy 16 x 16", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 4, 6, 16));
@@ -126,18 +97,6 @@ static void Copies(void)
     BOTH("copy 64 x 64 in 8 bits", GkBits1_Copy, (sScreen, 320, sBuffer, 320, 0, 64, 64));
     BOTH("copy the screen", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 0, ROW, HIGH));
     BOTH("copy 512 x 100 out of 1024", GkBits1_Copy, (sScreen, ROW, sBuffer, 2 * ROW, 0, ROW, 100));
-}
-
-/* Asked in every pass, and in every picture */
-static void Clock(void)
-{
-    static GkClock clock;
-
-    GkClock_Open(&clock, 200, 1000);
-    COST("clock, a step not due", GkClock_Due(&clock, 1100));
-    COST("clock, the part of a step", GkClock_Part(&clock, 1100));
-    GkClock_Apart(&clock, 3);
-    COST("clock, a step due", GkClock_Due(&clock, 1201));
 }
 
 static void Text(void)
@@ -292,11 +251,9 @@ void Sim_Main(int a, int b)
     sFrom = (unsigned)Ask(3, 0);
     sEmpty = (unsigned)Ask(3, 0) - sFrom;
     Cells();
-    Moving();
     Copies();
     Text();
     Rest();
-    Clock();
     Music();
     Hums();
     Whole_Tune();

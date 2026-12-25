@@ -78,7 +78,7 @@ elseif(GAMEKIT_SDL)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 endif()
 
-# Help for a game's tests: a pretended network, a look at pictures. Not there in
+# Help for a game's tests: is a habit worth more than play. Not there in
 # a build for a Mac, and nothing but a test or a tool links it.
 if(GK_PLATFORM STREQUAL "sdl")
     file(GLOB GK_HELP CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/help/*.c)

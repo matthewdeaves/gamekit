@@ -4,7 +4,7 @@
 #   add_application(Game main.c game.r ${MUSIC})
 #   target_include_directories(Game PRIVATE ${MUSIC_DIR})
 # FOLDER has macse, mac11, mac22 and modern. The folder VAR_DIR gets music.h with
-# the numbers of the pieces, MUSIC_TITLE ..., and of the figures, FIGURE_GAIN ...
+# the numbers of the pieces, MUSIC_TITLE ...
 # Another tune or bank in FOLDER, and the next build has it.
 set(GK_TUNE_H ${CMAKE_CURRENT_LIST_DIR}/../src/platform/gk_tune.h CACHE INTERNAL "")
 function(gk_music var folder)
@@ -33,16 +33,7 @@ function(gk_music var folder)
     if(many GREATER most)
         message(FATAL_ERROR "gk_music: ${many} pieces in ${folder}, and GameKit has room for ${most}")
     endif()
-    file(READ ${folder}/modern/music.c figures)
-    string(REGEX MATCH "StudioFigure kFigure[^;]*" figures "${figures}")
-    string(REGEX MATCHALL "{ \"[a-z0-9_]+" figures "${figures}")
-    list(TRANSFORM figures REPLACE "{ \"(.*)" "FIGURE_\\1,")
-    list(TRANSFORM figures TOUPPER)
     string(REPLACE ";" "\n    " enum "${pieces};MUSIC_PIECES")
-    if(figures)
-        string(REPLACE ";" "\n    " figures "${figures};FIGURES")
-        string(APPEND enum "\n};\nenum {\n    ${figures}")
-    endif()
     file(GENERATE OUTPUT ${dir}/music.h CONTENT
         "/* Written by gk_music() in GameKit's cmake/music.cmake. */\nenum {\n    ${enum}\n};\n")
 
