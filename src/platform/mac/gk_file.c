@@ -68,7 +68,9 @@ static int Fill(short volume, long folder, const unsigned char *file,
 
 /* Into a new file, which then takes the old one's place. If the Mac stops
  * between the last two calls, the new one is all there is: the reader takes it,
- * and the next save gives it its name before it writes another. */
+ * and the next save gives it its name before it writes another. Never is it
+ * written without an old one, an empty one the first time: so the reader never
+ * gets the half of it. */
 int GkFile_Write(const char *name, const void *bytes, long size)
 {
     unsigned char file[32], fresh[32];
@@ -78,6 +80,7 @@ int GkFile_Write(const char *name, const void *bytes, long size)
     Pascal(fresh, name, ".new");
     err = HRename(sVolume, sFolder, fresh, file);
     if (err != noErr && err != fnfErr && err != dupFNErr) return 0;
+    HCreate(sVolume, sFolder, file, sCreator, 'pref');
     HCreate(sVolume, sFolder, fresh, sCreator, 'pref');
     if (!Fill(sVolume, sFolder, fresh, bytes, size)) {
         HDelete(sVolume, sFolder, fresh);

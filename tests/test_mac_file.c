@@ -176,13 +176,14 @@ static int Holds(const char *name, const char *want)
 static void Beside_The_Program(void)
 {
     char b[20];
+    File *f;
 
     GkFile_Open("Test", GK_TYPE('T', 'e', 's', 't'));
     CHECK(GkFile_Read("Test File", b, 20) == 0);
     CHECK(GkFile_Write("Test File", "0123456789", 10));
-    CHECK(Files() == 1 && !strcmp(sDisk[0].name, "Test File"));
-    CHECK(sDisk[0].folder == 602 && sFlushed > 0);
-    CHECK(sDisk[0].creator == 'Test' && sDisk[0].type == 'pref');
+    f = Find(-2, 60, (ConstStr255Param)"\011Test File", 0);
+    CHECK(Files() == 1 && f && sFlushed > 0);
+    if (f) CHECK(f->creator == 'Test' && f->type == 'pref');
     sFlushed = 0;
     CHECK(GkFile_Write("Test File", "abc", 3) && Holds("Test File", "abc"));
     CHECK(Files() == 1 && sFlushed == 2 && sAsked == 3);
@@ -255,6 +256,32 @@ static void Never_Lost_Twice(void)
     memcpy(sDisk, old, sizeof(old));
 }
 
+/* The same for the first save of all: nothing or the whole of it, never a part. */
+static void First_Save(void)
+{
+    static const char kText[] = "the first";
+    File old[4], between[4];
+    int one, two, ended = 0;
+
+    memcpy(old, sDisk, sizeof(old));
+    for (one = 0; !ended; one++) {
+        int had;
+
+        memset(sDisk, 0, sizeof(sDisk));
+        ended = Save(kText, one, 0);
+        had = Holds("Test File", kText);
+        CHECK(had || Holds("Test File", ""));
+        memcpy(between, sDisk, sizeof(between));
+        for (two = 0; two < 40; two++) {        /* and of the next, on a full disk too */
+            memcpy(sDisk, between, sizeof(between));
+            (void)Save("second", two / 2, two & 1);
+            CHECK(Holds("Test File", had ? kText : "") || Holds("Test File", "second"));
+        }
+    }
+    CHECK(one > 7);
+    memcpy(sDisk, old, sizeof(old));
+}
+
 /* The disk will not give the only one its name: nothing is written over it. */
 static void Nameless(void)
 {
@@ -308,6 +335,7 @@ TESTS(Mac_File)
     Beside_The_Program();
     Never_Lost();
     Never_Lost_Twice();
+    First_Save();
     Nameless();
     Preferences();
     Long_Names();
