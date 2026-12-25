@@ -171,7 +171,7 @@ static void Choose(Rect *all, int colours)
                         && version >= gestalt8BitQD);
     sPic.deep = (short)(colours && Is_Big(version));
     sHint = colours && sColourQD && version < gestalt32BitQD
-          ? "Black and white: colours need System 7, or Apple's 32-Bit QuickDraw." : "";
+          ? "Black and white: colours need System 7 or 32-Bit QuickDraw." : "";
     if (sPic.deep) (void)GkFull_Enter();
     *all = sColourQD ? (**GetMainDevice()).gdRect : qd.screenBits.bounds;
     if (!sPic.deep) all->top = (short)(all->top + GetMBarHeight());

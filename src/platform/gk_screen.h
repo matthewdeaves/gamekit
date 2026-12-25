@@ -42,7 +42,7 @@ void GkScreen_Show(void);               /* what was touched since the last */
  * white. */
 void GkScreen_Colours(const unsigned char (*colours)[3]);
 
-/* Something else is in front: do not draw. 0.3 ms on a Mac SE: once a pass. */
+/* Something else is in front: do not draw. 0.4 ms on a Mac SE: once a pass. */
 int  GkScreen_Covered(void);
 /* The mouse's. A click on the menu bar or another program shows it again: a
  * game that hides it says so in every pass, which costs nothing if it is so.

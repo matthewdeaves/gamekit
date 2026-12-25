@@ -18,7 +18,8 @@
  * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where music takes an eighth of the
  * time while it sounds, or what GkTune_Spare allows, and fewer voices play. With
  * GK_SILENCE nothing of it runs. GK_TUNE_NONE: no music here, for want of memory or
- * on an old Mac whose sound driver we do not know; the other calls do nothing. */
+ * on a Mac II or later without Sound Manager 3, as with System 7.0; the other calls
+ * do nothing. */
 enum { GK_TUNE_NONE, GK_TUNE_DEAR, GK_TUNE_FREE };
 int  GkTune_Open(void);
 void GkTune_Close(void);
