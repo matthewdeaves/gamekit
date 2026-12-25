@@ -46,7 +46,7 @@ static void Banks(void)
     CHECK(Tune_BankSize(sBankBytes, sizeof(sBankBytes)) == (long)sizeof(sRoom));
     memset(&sBank, 0x55, sizeof(sBank));        /* it was something else before */
     Tune_Bank(&sBank, sBankBytes, sRoom);
-    CHECK(sBank.samples == TUNE_SLOW && sBank.drums == 1);
+    CHECK(sBank.samples == TUNE_SLOW && sBank.drums == 1 && sBank.words == 0);
     CHECK((signed char)sRoom[0] == 2 && sRoom[15 * 256] == 64 && sRoom[14 * 256 + 255] == 51);
     CHECK((signed char)sRoom[31 * 256] == -32);
 }

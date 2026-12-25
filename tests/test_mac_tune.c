@@ -689,6 +689,15 @@ static long sVolume;
 
 int GkMac_Manager(void) { return !sNoManager; }
 
+void GkMac_Command(SndChannelPtr channel, unsigned short what, long at)
+{
+    SndCommand c = { 0, 0, 0 };
+
+    c.cmd = what;
+    c.param2 = at;
+    (void)SndDoImmediate(channel, &c);
+}
+
 SndCallBackUPP NewSndCallBackUPP(SndCallBackProcPtr p) { sUpps++; return p; }
 void DisposeSndCallBackUPP(SndCallBackUPP p) { CHECK(p != NULL); sUpps--; }
 

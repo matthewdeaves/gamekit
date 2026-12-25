@@ -5,6 +5,7 @@
 #ifndef GK_MAC_H
 #define GK_MAC_H
 
+#include <Sound.h>
 #include <Windows.h>
 
 WindowPtr GkMac_Window(void);
@@ -35,6 +36,7 @@ int GkMac_Has(unsigned short trap);
 long GkMac_Gestalt(OSType what);
 
 /* From gk_speaker.c to the music */
-int GkMac_Manager(void);                /* Sound Manager 3 is here */
+int  GkMac_Manager(void);               /* Sound Manager 3 is here */
+void GkMac_Command(SndChannelPtr channel, unsigned short what, long at);        /* at once */
 
 #endif

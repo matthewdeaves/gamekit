@@ -142,7 +142,7 @@ has one user when all six are on one version goes back.
 | `gk_full.h` | `GkFull_Bar` | GameKit |
 | `gk_full.h` | `GkFull_Enter`, `GkFull_Keep`, `GkFull_Leave`, `GkFull_MenuBar` | FuseBots, GameKit |
 | `gk_leave.h` | `GkLeave_Do`, `GkLeave_Forget` | GameKit |
-| `gk_mac.h` | `GkMac_Bar`, `GkMac_Exposed`, `GkMac_Gestalt`, `GkMac_Has`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
+| `gk_mac.h` | `GkMac_Bar`, `GkMac_Command`, `GkMac_Exposed`, `GkMac_Gestalt`, `GkMac_Has`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
 | `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | nobody yet: it goes unless Deep Ping or Battle Clans take it with this version |
 
 What a game still has of its own though GameKit has the same, and why:

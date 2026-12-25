@@ -56,21 +56,11 @@ static pascal void Played(SndChannelPtr channel, SndCommand *c)
     else sRunning = 0;
 }
 
-static void Now(unsigned short what, long param)
-{
-    SndCommand c;
-
-    c.cmd = what;
-    c.param1 = 0;               /* leave-out: the system does not look at it */
-    c.param2 = param;
-    (void)SndDoImmediate(sChannel, &c);
-}
-
 static void Halt(void)
 {
     sRunning = 0;
-    Now(flushCmd, 0);
-    Now(quietCmd, 0);
+    GkMac_Command(sChannel, flushCmd, 0);
+    GkMac_Command(sChannel, quietCmd, 0);
 }
 
 static void Close(void)
@@ -124,7 +114,7 @@ static void Volume(short percent)
 {
     const long side = 256L * percent / 100;
 
-    Now(volumeCmd, side << 16 | side);
+    GkMac_Command(sChannel, volumeCmd, side << 16 | side);
 }
 
 const GkMusicOut kGkChannel = { Open, Close, Go, Halt, Running, Volume };

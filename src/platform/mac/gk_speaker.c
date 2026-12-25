@@ -64,7 +64,7 @@ static int Writing(void)
     return *(volatile short *)&sWrite.ioParam.ioResult > 0;
 }
 
-static void Command(SndChannelPtr channel, unsigned short what, long at)
+void GkMac_Command(SndChannelPtr channel, unsigned short what, long at)
 {
     SndCommand c;
 
@@ -77,8 +77,8 @@ static void Command(SndChannelPtr channel, unsigned short what, long at)
 void GkSpeaker_Stop(short voice)
 {
     if (!sDriver) {
-        Command(sChannel[voice], quietCmd, 0);
-        Command(sChannel[voice], flushCmd, 0);
+        GkMac_Command(sChannel[voice], quietCmd, 0);
+        GkMac_Command(sChannel[voice], flushCmd, 0);
     } else if (sSe) {
         GkSe_Effect(NULL);
     } else if (Writing()) {
@@ -109,7 +109,7 @@ void GkSpeaker_Start(short voice, const GkSnd *s)
         return;
     }
     GkSpeaker_Stop(voice);
-    if (!sDriver) Command(sChannel[voice], bufferCmd, (long)(s->at - GK_SND_HEAD));
+    if (!sDriver) GkMac_Command(sChannel[voice], bufferCmd, (long)(s->at - GK_SND_HEAD));
     else if (!Writing()) Write_Out(s);
 }
 
@@ -121,7 +121,7 @@ void GkSpeaker_Hum(const unsigned char *loop)
     if (sSe) GkSe_Hum(loop);
     if (sDriver) return;
     if (loop == NULL) {
-        if (sHums) Command(sHum, quietCmd, 0);
+        if (sHums) GkMac_Command(sHum, quietCmd, 0);
         sHums = 0;
         return;
     }
@@ -132,8 +132,8 @@ void GkSpeaker_Hum(const unsigned char *loop)
     sHumHead.length = sHumHead.loopEnd = sizeof(sLoop);
     sHumHead.sampleRate = rate11khz;
     sHumHead.baseFrequency = kMiddleC;
-    Command(sHum, soundCmd, (long)&sHumHead);
-    Command(sHum, freqCmd, kMiddleC);
+    GkMac_Command(sHum, soundCmd, (long)&sHumHead);
+    GkMac_Command(sHum, freqCmd, kMiddleC);
     sHums = 1;
 }
 
