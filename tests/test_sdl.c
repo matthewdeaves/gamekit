@@ -834,9 +834,10 @@ static void No_Room(void)
     SDL_realloc_func r;
     SDL_free_func f;
 
+    SDL_ClearError();
     GkScreen_Close();
     GkScreen_Close();                           /* it was closed already */
-    SDL_ClearError();
+    CHECK(!SDL_GetError()[0]);
     SDL_GetMemoryFunctions(&m, &c, &r, &f);
     SDL_SetMemoryFunctions(m, Nothing, r, f);
     CHECK(!Open(0, &sPic) && strstr(GkScreen_Why(), "memory"));

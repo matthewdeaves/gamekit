@@ -122,9 +122,7 @@ static int Left_Alone(const char *at)
     for (p = from; p + sizeof(kSign) - 1 <= end; p++) {
         if (memcmp(p, kSign, sizeof(kSign) - 1)) continue;
         /* on the line before only if nothing else stands there */
-        if (Line_End(p) == end) return 1;
-        while (p > from && p[-1] != '\n') p--;
-        return Skip(p) > Line_End(p);
+        if (Line_End(p) == end || Skip(from) > p) return 1;
     }
     return 0;
 }

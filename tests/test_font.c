@@ -62,7 +62,7 @@ static void Everywhere(void)
 
     for (deep = 0; deep < 2; deep++)
         for (x = -17; x <= ALL; x++)
-            for (y = -1; y <= HIGH - 7; y += FEWER > 1 ? 7 : 1)
+            for (y = -1; y <= HIGH - 7; y += FEWER > 1 && y != 3 ? 4 : 1)    /* 3 and 4: large ones too */
                 for (way = 0; way < 4; way++)
                     for (size = 1; size <= 2; size++)
                         One("W@g~", deep, x, y, kPaper[way][0], kPaper[way][1],
