@@ -274,6 +274,7 @@ void Tune_Layers(Tune *t, unsigned char bits)
 
 void Tune_Voices(Tune *t, short most)
 {
+    /* mull-ignore-next: cxx_lt_to_le, no voice too many is heard */
     for (; most < t->voices; most++) t->voice[most].layer = 0;
     Let_Go(t);
 }

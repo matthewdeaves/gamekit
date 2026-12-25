@@ -92,6 +92,9 @@ static void Has_No_Time(int kind)
     CHECK(Second_Round(0) == FIRST);
     GkTune_Spare(243);                          /* 4039 of 4050 */
     CHECK(Second_Round(0) < FIRST);
+    GkTune_Spare(1);
+    GkTune_Close();
+    CHECK(GkTune_Open() == kind && Second_Round(0) == 64);      /* from three to one */
     GkTune_Close();
 }
 

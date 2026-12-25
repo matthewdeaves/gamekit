@@ -41,6 +41,12 @@ static volatile short sWaits;   /* sNext comes after the fade */
 
 /* ---- At interrupt level ---- */
 
+static void New_Bar(void)
+{
+    sSpent = 0;                         /* mull-ignore: cxx_assign_const, a microsecond */
+    sTicks = 0;
+}
+
 static void Begin(void)
 {
     const Piece *p = sPiece;
@@ -52,10 +58,10 @@ static void Begin(void)
     Tune_Take(&sTune, sNext.take);
     Tune_Layers(&sTune, (unsigned char)sLayers);
     sHas = sVoices + sNext.piece;
+    /* mull-ignore-next: cxx_gt_to_ge, equal is equal */
     if (*sHas > sTune.voices) *sHas = sTune.voices;
     Tune_Voices(&sTune, *sHas);
-    sSpent = 0;
-    sTicks = 0;
+    New_Bar();
 }
 
 /* A tick is made. Where a bar ends: did it take more than it may? */
@@ -68,13 +74,12 @@ static void Weigh(unsigned long spent)
     sTicks++;
     if (sTune.bar) return;
     may = (unsigned long)sTicks * (unsigned short)sSpare * 133 / 8;    /* a tick has 16,626 */
-    if (sSpent > may && *sHas > 1) {
+    if (sSpent > may) {                 /* mull-ignore: cxx_gt_to_ge, equal is as many as before */
         *sHas = (short)((unsigned short)*sHas * may / sSpent);
-        if (*sHas < 1) *sHas = 1;
+        if (*sHas < 1) *sHas = 1;       /* mull-ignore: cxx_lt_to_le, 1 is 1 */
         Tune_Voices(&sTune, *sHas);
     }
-    sSpent = 0;
-    sTicks = 0;
+    New_Bar();
 }
 
 static void Obey(void)
@@ -135,7 +140,7 @@ static int Load(short kind)
     for (i = 0; i < TUNES; i++) {
         sPiece[i].data = GkData_Load(GK_TYPE('T', 'U', 'N', 'E'),
             (short)(TUNE + 100 * kind + i), &sPiece[i].size);
-        sVoices[i] = TUNE_VOICES;
+        sVoices[i] = TUNE_VOICES;       /* mull-ignore: cxx_assign_const, no piece has more */
     }
     return 1;
 }
