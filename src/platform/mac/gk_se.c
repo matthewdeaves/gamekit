@@ -1,7 +1,9 @@
 /*
  * gk_se.c -- see gk_se.h. Tried on an emulated Mac SE that writes down every
  * word its hardware plays: 37,818 of 37,852 ticks of music came as made, two
- * began a few words late, while the disk was busy too.
+ * began a few words late, while the disk was busy too. With MacTCP open it is one
+ * tick in nine: some task in the system's heap holds interrupts back for 1.6 ms, and
+ * the first 10 samples are then those of the tick before.
  *
  * A Write of a free-form record starts the driver. While it plays, a task of the
  * driver's steps through the record and fills the hardware's 370 words in every
