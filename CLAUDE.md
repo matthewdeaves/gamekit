@@ -1,7 +1,7 @@
 # GameKit: working notes
 
-[README.md](README.md) says what it is, [MIGRATION.md](MIGRATION.md) how the
-games come to it.
+[README.md](README.md) says what it is, [MIGRATION.md](MIGRATION.md) how a game
+takes it, what goes wrong and what changed.
 
 ## Constitution
 
@@ -25,22 +25,22 @@ games come to it.
 9. **One header a part, one screen each.**
 10. **A limit for each part**, so that no game creeps in (the coordinator's
     decision of 24 December 2026; no part grows past its figure without asking,
-    and what only one game uses goes back to it):
-    - the plain part and the Mac, without the font's table: under 3,450
-      (now 3,437). The loops for a 68000, `*_68000.S`, are not in it and have
-      1,200 lines of their own together (now 1,155), and no more: what comes
-      later takes the place of something. The condition: every routine there has
-      its twin in C, the same tests run over both, and it stands in
-      `tests/cycles.txt` beside what the C costs.
+    and what only one game uses goes back to it). `tools/parts.sh` counts them, in
+    `health`:
+    - the plain part and the Mac, without the font's table: under 3,450.
+      The loops for a 68000, `*_68000.S`, are not in it and have 1,200 lines of
+      their own together, and no more: what comes later takes the place of
+      something. The condition: every routine there has its twin in C, the same
+      tests run over both, and it stands in `tests/cycles.txt` beside what the C
+      costs.
       It was 3,400 until 25 December 2026: faults were cured that every game had
       (the port, the box of `GkApp_Say`, the Apple menu, the menu bar in colour).
-      That was the last time: what comes next takes something out first, and
-      `GkStack_*` goes back to Deep Ping if no second game uses it by then;
+      That was the last time: what comes next takes something out first;
     - scrolling, `src/scroll`: under 700;
-    - the music with `src/studio`: under 2,200 (now 2,147). Five games order
+    - the music with `src/studio`: under 2,200. Five games order
       music, the same score is played in three ways, and one of them needs
       interrupts, which no game should have to get right twice;
-    - SDL2: under 1,000 (now 905).
+    - SDL2: under 1,000.
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.

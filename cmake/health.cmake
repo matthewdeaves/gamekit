@@ -1,6 +1,6 @@
 # cmake --build <dir> --target health: limits that fail, over the hand-written
 # source. Complexity 15, 80 lines a function, 7 parameters (as many as a copy
-# between two pictures has); no function that nothing calls, tests included; no
+# between two pictures has); no part past its lines; no function that nothing calls, tests included; no
 # finding of cppcheck (what only the 68000 assembler calls is left out), clang-tidy or shellcheck; no clone,
 # a .c against a .h too. The composer's program calls Studio_Sum and
 # Studio_DrumSamples as well.
@@ -33,6 +33,7 @@ foreach(file ${plain} ${sdl})
     list(APPEND tidied ${done})
 endforeach()
 add_custom_target(health DEPENDS ${tidied}
+    COMMAND tools/parts.sh
     COMMAND lizard -C 15 -L 80 -a 7 --warnings_only src tests demo tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction -U__mc68000__ -itests/twins.c
         --check-level=exhaustive --suppress=unusedFunction:tests/cycles.c
