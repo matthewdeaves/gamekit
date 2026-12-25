@@ -78,6 +78,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down, no more than there are voices |
 | All sounds are in memory, 11 KB a second | a program that needs the memory opens them only while they are on |
 | A program that is measured at night must be silent | `GkData_Load` each `'snd '` before `GkSound_Open` and set its bytes from 42 on to 128: it is the same memory |
+| `GetGWorldPixMap` gives a wrong handle up to 32-Bit QuickDraw 1.2 | `world->portPixMap`, which is right wherever there is a `GWorld` |
 | With MacTCP open, a Mac SE plays the first 1 ms of one sound tick in nine wrong, and all of a tick while AppleTalk sends | neither the game nor GameKit holds interrupts back there: open no network where none is wanted |
 | The stack that `GkApp_Start` takes is all of it, not what is added | an SE gives 8 KB, and interrupts and MacTCP use the same |
 | `GkWire_GetText` writes one byte more than the field | the 0 at its end: a field of 15 wants 16 |
@@ -130,6 +131,8 @@ After 1841b8d (25 December 2026); a game that takes it looks for these names:
 - New for tests: `tests/help/gk_odds.h`, one player with a habit in every seat, and as many
   rounds as it takes to be sure (Deep Ping's `test_balance.c`, Battle Clans'
   `tools/habits.c`, Tiny Thunder's habits).
+- A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour. A game that
+  calls `GetGWorldPixMap` itself takes `portPixMap` of the world instead.
 - A first save that was cut off is no save: before, a Mac read the part of it.
 
 Before that:
