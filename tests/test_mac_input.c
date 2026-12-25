@@ -266,6 +266,21 @@ static void Released(void)
     CHECK(!One(&e, GK_BUSY | GK_MOUSE));
 }
 
+/* Down and up again before anybody looked: one release. None where only the press is
+ * wanted, not later either. */
+static void Quick(void)
+{
+    GkEvent e;
+
+    Post(mouseDown, 0, 0);
+    CHECK(Take_One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_PRESS);
+    CHECK(One(&e, GK_BUSY | GK_MOUSE) && e.what == GK_RELEASE);
+    CHECK(!One(&e, GK_BUSY | GK_MOUSE));
+    Post(mouseDown, 0, 0);
+    CHECK(One(&e, GK_BUSY) && e.what == GK_PRESS);
+    CHECK(!One(&e, GK_BUSY | GK_MOUSE));
+}
+
 static void Clicks_Elsewhere(void)
 {
     GkEvent e;
@@ -312,6 +327,7 @@ static void Windows_And_Programs(void)
     CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3);
     Post(osEvt, 1UL << 24, 0);
     CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
+    memset(keys, 0xFF, sizeof(keys));
     GkInput_Keys(keys);
     CHECK(!GK_IS_DOWN(keys, GK_CODE_LEFT));     /* that one is another program's */
     Post(osEvt, 1UL << 24 | resumeFlag, 0);
@@ -367,6 +383,7 @@ TESTS(Mac_Input)
     Mouse();
     Dragged();
     Released();
+    Quick();
     Clicks_Elsewhere();
     No_Picture();
     Windows_And_Programs();

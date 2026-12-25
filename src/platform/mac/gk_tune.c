@@ -160,7 +160,6 @@ static void Unload(void)
     if (sWaves) DisposePtr(sWaves);
     GkData_Free(sBankData);
     sWaves = NULL;
-    sBankData = NULL;
 }
 
 /* cppcheck-suppress-begin knownConditionTrueFalse ; kind, only on a PowerPC */
@@ -209,7 +208,7 @@ void GkTune_Play(short piece, short fade)
     /* mull-ignore-next: cxx_assign_const, all below 0 are silence */
     if (piece >= GK_TUNE_MOST || piece < 0 || sPiece[piece] == NULL) piece = GK_SILENCE;
     if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
-    sGiven = 0;                         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
+    sGiven = 0;                         /* mull-ignore: cxx_assign_const, leave-out: only an interrupt here could tell */
     sOrder.piece = piece;
     sOrder.fade = fade;
     sOrder.take = sTake;

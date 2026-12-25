@@ -23,6 +23,7 @@ static const unsigned char kPlus[4][2] = {
     { 0x46, GK_CODE_LEFT }, { 0x42, GK_CODE_RIGHT }, { 0x48, GK_CODE_DOWN }, { 0x4D, GK_CODE_UP }
 };
 static short sAway;             /* another program is in front */
+static short sPressed;          /* a press was told, and is owed its release */
 
 /* ---- What the system says ---- */
 
@@ -145,19 +146,17 @@ static int Take(GkEvent *out, const EventRecord *e)
 
 /* Read directly: no time is given away for it. Whether something covers the
  * picture takes a Mac SE longer than all the rest, so that comes last. */
-static int Take_Pointer(GkEvent *out, int pressed)
+static int Take_Pointer(GkEvent *out)
 {
     static Point last;
-    static short down;
     GkKeys keys;
     Point p;
     int moved;
 
-    if (pressed) down = 1;
     if (GkMac_Window() == NULL) return 0;       /* gk_screen is closed */
     GkMac_Mouse(&p);
     moved = p.h != last.h || p.v != last.v;
-    if ((!moved && (!down || Button())) || GkScreen_Covered()) return 0;
+    if ((!moved && (!sPressed || Button())) || GkScreen_Covered()) return 0;
     GkInput_Keys(keys);
     Begin(out, GK_IS_DOWN(keys, CODE_SHIFT),
           GK_IS_DOWN(keys, CODE_OPTION) | GK_IS_DOWN(keys, CODE_CONTROL),
@@ -165,7 +164,7 @@ static int Take_Pointer(GkEvent *out, int pressed)
     out->what = (short)(moved ? GK_MOVE : GK_RELEASE);
     out->x = p.h;
     out->y = p.v;
-    if (!moved) down = 0;
+    if (!moved) sPressed = 0;
     last = p;
     return 1;
 }
@@ -175,7 +174,7 @@ static int Take_Pointer(GkEvent *out, int pressed)
 int GkInput_Next(GkEvent *out, int flags)
 {
     static unsigned long looked;
-    static short left = A_PASS, pressed;    /* events left in this pass */
+    static short left = A_PASS;             /* events left in this pass */
     unsigned long now = GkTime_Ticks();
     EventRecord e;
 
@@ -193,16 +192,12 @@ int GkInput_Next(GkEvent *out, int flags)
         } else {
             left--;
             if (Take(out, &e)) {
-                if (out->what == GK_PRESS) pressed = 1;
+                if (out->what == GK_PRESS) sPressed = (short)(flags & GK_MOUSE);
                 return 1;
             }
         }
     }
-    if ((flags & GK_MOUSE) && Take_Pointer(out, pressed)) {
-        pressed = 0;
-        return 1;
-    }
-    pressed = 0;
+    if ((flags & GK_MOUSE) && Take_Pointer(out)) return 1;
     left = A_PASS;
     GkMac_Bar(flags & GK_BUSY);
     return 0;

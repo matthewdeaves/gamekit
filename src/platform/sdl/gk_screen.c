@@ -75,7 +75,6 @@ void GkScreen_Close(void)
     if (sRenderer) SDL_DestroyRenderer(sRenderer);      /* and its texture */
     if (sWindow) SDL_DestroyWindow(sWindow);
     SDL_free(sPic.bits);
-    sTexture = NULL;
     sRenderer = NULL;
     sWindow = NULL;
     sPic.bits = NULL;
@@ -107,8 +106,8 @@ static void Convert(const GkArea *a)
 
     r.x = a->x;
     r.y = a->y;
-    r.w = a->w;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
-    r.h = a->h;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
+    r.w = a->w;         /* mull-ignore: cxx_assign_const, leave-out: only a graphics card minds */
+    r.h = a->h;         /* mull-ignore: cxx_assign_const, leave-out: only a graphics card minds */
     if (SDL_LockTexture(sTexture, &r, &pixels, &pitch) != 0) return;
     for (y = 0; y < a->h; y++) {
         const unsigned char *from = sPic.bits + (long)(a->y + y) * sPic.rowBytes;
@@ -117,7 +116,7 @@ static void Convert(const GkArea *a)
         for (x = a->x; x < a->x + a->w; x++)    /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
             *to++ = sColour[sPic.deep ? from[x] : from[x >> 3] >> (7 - (x & 7)) & 1];
     }
-    SDL_UnlockTexture(sTexture);    /* mull-ignore: cxx_remove_void_call, only a graphics card minds */
+    SDL_UnlockTexture(sTexture);    /* mull-ignore: cxx_remove_void_call, leave-out: only a graphics card minds */
 }
 
 void GkSdl_Exposed(void)

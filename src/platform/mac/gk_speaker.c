@@ -69,7 +69,7 @@ static void Command(SndChannelPtr channel, unsigned short what, long at)
     SndCommand c;
 
     c.cmd = what;
-    c.param1 = 0;
+    c.param1 = 0;               /* leave-out: the system does not look at it */
     c.param2 = at;
     (void)SndDoImmediate(channel, &c);
 }
@@ -128,7 +128,6 @@ void GkSpeaker_Hum(const unsigned char *loop)
     memcpy(sLoop, loop, sizeof(sLoop));
     if (sHums) return;
     if (sHum == NULL && SndNewChannel(&sHum, sampledSynth, initMono, NULL) != noErr) return;
-    memset(&sHumHead, 0, sizeof(sHumHead));
     sHumHead.samplePtr = (Ptr)sLoop;
     sHumHead.length = sHumHead.loopEnd = sizeof(sLoop);
     sHumHead.sampleRate = rate11khz;
@@ -152,6 +151,5 @@ void GkSpeaker_Close(void)
     for (; sVoices > 0; sVoices--)
         (void)SndDisposeChannel(sChannel[sVoices - 1], true);
     if (sHum) (void)SndDisposeChannel(sHum, true);
-    sHum = NULL;
-    sHums = 0;
+    sHum = NULL;                /* GkSound_Close has ended what hummed there */
 }

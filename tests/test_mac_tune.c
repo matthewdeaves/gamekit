@@ -94,6 +94,19 @@ static void Has_No_Time(int kind)
     GkTune_Close();
     CHECK(GkTune_Open() == kind && Second_Round(0) == 64);      /* from three to one */
     GkTune_Close();
+    CHECK(GkTune_Open() == kind);
+    GkTune_On(1);                               /* the tune of before is not there */
+    CHECK(Loudest(8) == 0);
+    GkTune_Play(0, 0);
+    (void)Loudest(8);
+    GkTune_Close();
+    CHECK(GkTune_Open() == kind);
+    GkTune_On(1);
+    CHECK(Loudest(8) == 0);
+    GkTune_Close();
+    sNoBank = 1;                                /* the second time it is not there */
+    CHECK(GkTune_Open() == GK_TUNE_NONE && sLoaded == 0 && sRoom == 0);
+    sNoBank = 0;
 }
 
 /* Each bar is weighed by itself: not with the quick ones before it, and not with
@@ -248,10 +261,14 @@ OSErr PBWriteAsync(ParamBlockRec *p)
     ParamBlockRec *last = sQueue;
 
     const short *form = (const short *)p->ioParam.ioBuffer;
+    int i, loud = 0;
 
     CHECK(p->ioParam.ioRefNum == -4 && p->ioParam.qLink == NULL && p != sQueue);
-    if (form && form[2] == 0)                   /* music: at the hardware's speed */
-        CHECK(form[0] == 0 && form[1] == 1 && p->ioParam.ioReqCount == 6 + 4 * 370);
+    if (p->ioParam.ioReqCount) {                /* ours, not a beep: silence at the hardware's speed */
+        CHECK(form && form[0] == 0 && form[1] == 1 && form[2] == 0 && p->ioParam.ioReqCount == 6 + 4 * 370);
+        for (i = 6; form && i < 6 + 4 * 370; i++) loud |= p->ioParam.ioBuffer[i] != (char)128;
+        CHECK(!loud);
+    }
     sWrites++;
     if (sRefuses) { p->ioParam.ioResult = -1; return -1; }
     p->ioParam.ioResult = 1;
@@ -550,6 +567,7 @@ static void Hums(void)
 
 static void Hum_And_Tune(void)
 {
+    unsigned long now;
     int i;
 
     GkTune_On(1);
@@ -557,6 +575,8 @@ static void Hum_And_Tune(void)
     (void)Tick();
     for (i = 0; i < 36; i++) CHECK(Tick() != 32);
     CHECK(Tick() == 32 && Written(200) == 0);
+    now = sMicros;
+    CHECK(Tick() == 32 && sMicros == now);      /* the tune that is over costs nothing */
     GkSpeaker_Hum(NULL);
     CHECK(Tick() == 32 && Tick() == 0 && Written(100) == 0 && sQueue != NULL);
     CHECK(Written(30) == 4 && sQueue == NULL);
@@ -567,19 +587,42 @@ static void Hum_And_Tune(void)
 }
 
 /* SysBeep, say: it waits behind us, and gets the driver. */
-static void Somebody_Else(void)
+static void Beep(void)
 {
     static ParamBlockRec beep;
     int i;
 
-    GkTune_Play(0, 0);
-    (void)Tick();
+    memset(&beep, 0, sizeof(beep));
     beep.ioParam.ioRefNum = -4;
     (void)PBWriteAsync(&beep);
     for (i = 0; i < 4; i++) (void)Tick();       /* our record to its end */
     CHECK(sQueue == &beep && sTask == sRom.b + 0x1000 + 0x02D0);
     for (i = 0; i < 4; i++) (void)Tick();
     CHECK(sQueue == NULL && beep.ioParam.ioResult == 0);
+}
+
+/* What the beep ended does not come back with the next sound. */
+static void Somebody_Else(void)
+{
+    static unsigned char data[6 + 400];
+    GkSnd s;
+
+    memset(data, 128 + 90, sizeof(data));
+    s.at = data + 6;
+    s.length = 400;
+    GkTune_Play(0, 0);
+    (void)Tick();
+    Beep();
+    GkSpeaker_Start(0, &s);
+    CHECK(Tick() == 90 && Tick() == 90 && Tick() == 999 && Tick() == 0);
+    Beep();
+    GkSpeaker_Start(0, &s);
+    (void)Tick();
+    Beep();
+    Loop(33);
+    CHECK(Tick() == 33);
+    GkSpeaker_Hum(NULL);
+    Beep();
     GkTune_On(1);                               /* and the tune comes back */
     CHECK(Tick() == FIRST && sTask != sRom.b + 0x1000 + 0x02D0);
 }

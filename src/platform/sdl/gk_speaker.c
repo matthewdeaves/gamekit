@@ -47,9 +47,8 @@ void GkSpeaker_Hum(const unsigned char *loop)
 
 short GkSpeaker_Open(void)
 {
-    SDL_AudioSpec want;
+    static SDL_AudioSpec want;                  /* what is not said is 0 */
 
-    SDL_zero(want);
     want.freq = GK_SND_RATE;
     want.format = AUDIO_S16SYS;
     want.channels = 1;

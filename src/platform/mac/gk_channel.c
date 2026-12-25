@@ -36,7 +36,7 @@ static void Send(short n)
     SndCommand c;
 
     c.cmd = bufferCmd;
-    c.param1 = 0;
+    c.param1 = 0;               /* leave-out: the system does not look at it */
     c.param2 = (long)&sHead[n];
     (void)SndDoCommand(sChannel, &c, true);
     c.cmd = callBackCmd;
@@ -61,7 +61,7 @@ static void Now(unsigned short what, long param)
     SndCommand c;
 
     c.cmd = what;
-    c.param1 = 0;
+    c.param1 = 0;               /* leave-out: the system does not look at it */
     c.param2 = param;
     (void)SndDoImmediate(sChannel, &c);
 }
@@ -79,7 +79,6 @@ static void Close(void)
     (void)SndDisposeChannel(sChannel, true);
     DisposeSndCallBackUPP(sPlayed);
     DisposePtr(sAt);
-    sChannel = NULL;
 }
 
 static int Open(short samples)
@@ -90,7 +89,7 @@ static int Open(short samples)
     sAt = NewPtr(2L * TICKS * samples);
     if (sAt == NULL) return 0;
     sPlayed = NewSndCallBackUPP(Played);
-    sChannel = NULL;
+    sChannel = NULL;            /* else it takes this for memory to use */
     if (SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) != noErr) {
         DisposePtr(sAt);
         DisposeSndCallBackUPP(sPlayed);
@@ -98,7 +97,6 @@ static int Open(short samples)
     }
     sSamples = samples;
     for (i = 0; i < 2; i++) {
-        memset(&sHead[i], 0, sizeof(sHead[i]));
         sHead[i].samplePtr = sAt + i * TICKS * samples;
         sHead[i].length = (unsigned long)(TICKS * samples);
         sHead[i].sampleRate = samples == MOST ? rate22khz : rate11khz;

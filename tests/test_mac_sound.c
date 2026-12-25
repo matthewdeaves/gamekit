@@ -173,6 +173,7 @@ static void Open(int voices)
 
     for (i = 0; i < 4; i++) {
         memset(sSound[i].b, 0, 42);
+        memset(sSound[i].b + 36, 1, 4); /* where the loop ends: the driver's record begins there */
         sSound[i].b[26] = SAMPLES >> 8;
         sSound[i].b[27] = SAMPLES & 0xFF;
     }
@@ -242,7 +243,7 @@ static void Play(void)
     GkSound_Hum(sHigh, 0);              /* this Mac cannot */
     GkSound_Play(1);
     CHECK(sWrites == 1 && sKills == 0);
-    CHECK(sRequest->ioParam.ioBuffer == at);
+    CHECK(sRequest->ioParam.ioBuffer == at && !memcmp(at, "\0\0\0\0", 4));      /* free form, half speed */
     CHECK(form[0] == 0 && form[1] == 0 && form[2] == (short)0x8000);
     CHECK(sRequest->ioParam.ioReqCount == SAMPLES + 6);
     GkSound_Play(0);                    /* matters less */
@@ -307,6 +308,9 @@ static void Hums(void)
     CHECK(at[184] == 128 + 9 && at[1] == 128 + 9);
     GkSound_Hum(sHigh, 1);
     CHECK(Right(at, sHigh, 1));
+    sHigh[1] = 80;
+    GkSound_Hum(sHigh, 1);              /* as loud as before: the same */
+    CHECK(at[1] == 128 + 4);
     Make_Hums();
     GkSound_Hum(NULL, 0);
     CHECK(c->quiet == 1 && c->notes == 0);

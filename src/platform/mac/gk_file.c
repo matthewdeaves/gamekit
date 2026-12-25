@@ -115,8 +115,7 @@ int GkFile_Write(const char *name, const void *bytes, long size)
         if (Becomes(n.fresh, n.itself) == noErr) {
             HDelete(sVolume, sFolder, n.old);
             return FlushVol(NULL, sVolume) == noErr;
-        }
-        (void)Becomes(n.old, n.itself);
+        }                                   /* else it is read, and put back, from .old */
     }
     HDelete(sVolume, sFolder, n.fresh);
     return 0;

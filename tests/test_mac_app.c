@@ -239,6 +239,7 @@ static void Owner(void)
 {
     char name[12];
 
+    name[0] = 'x';
     CHECK(GkApp_Owner(name, 12, 126) == 0 && name[0] == 0);
     sMachine = "\006Attic ";
     CHECK(GkApp_Owner(name, 12, 126) == 5 && !strcmp(name, "Attic"));

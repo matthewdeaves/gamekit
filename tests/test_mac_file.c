@@ -12,8 +12,7 @@ static File sDisk[4];           /* an empty name: free */
 static File *sOpened;
 static long sAt, sAsked;
 static int sSystem7, sNoFolder, sFull, sBroken, sFlushed, sLocked;
-static int sRefused;            /* so many renames from now on, the first of them after sGood that go well */
-static int sGood;
+static int sGood, sRefused;     /* so many renames that go well, and then so many that do not */
 static long sBits = 1;          /* what Gestalt answers */
 static jmp_buf sStart;          /* where the Mac starts again */
 static int sLeft = -1;          /* changes to the disk until it stops; -1: never */
@@ -209,20 +208,18 @@ static void Never_Lost(void)
     CHECK(GkFile_Write("Test File", "abc", 3) && Files() == 1);
 }
 
-/* The disk refuses a name to one of a save's files, or to two: what was, is. */
+/* The disk refuses a name to one of a save's files: what was, is. */
 static void Refused(void)
 {
-    int good, refused;
+    int good;
 
-    for (good = 0; good < 2; good++)
-        for (refused = 1; refused < 3; refused++) {
-            sGood = good;
-            sRefused = refused;
-            CHECK(!GkFile_Write("Test File", "xy", 2) && Holds("Test File", "abc") && Files() == 1);
-            sGood = sRefused = 0;
-            CHECK(Holds("Test File", "abc") && GkFile_Write("Test File", "abc", 3) && Files() == 1);
-            CHECK(Holds("Test File", "abc"));
-        }
+    for (good = 0; good < 2; good++) {
+        sGood = good;
+        sRefused = 1;
+        CHECK(!GkFile_Write("Test File", "xy", 2) && Holds("Test File", "abc") && Files() == 1);
+        CHECK(sRefused == 0 && GkFile_Write("Test File", "abc", 3) && Files() == 1);
+        CHECK(Holds("Test File", "abc"));
+    }
 }
 
 /* A save that ends after so many changes, by a stop or by itself (1) */

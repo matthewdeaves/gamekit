@@ -122,7 +122,7 @@ static int Seen(void)
             Uint32 want = !sPic.deep ? (c ? 0 : 0xFFFFFF)
                 : (Uint32)(sColours[c][0] << 16 | sColours[c][1] << 8 | sColours[c][2]);
 
-            bad += (got[y][x] & 0xFFFFFF) != want;
+            bad += got[y][x] != (want | 0xFF000000U);           /* nothing shines through */
         }
     return bad == 0;
 }
@@ -215,6 +215,7 @@ static void No_Colours(void)
 {
     GkScreenAsk ask;
 
+    GkScreen_Touched(0, 0, sPic.w, sPic.h);     /* of the large one: more than the small one has */
     GkScreen_Close();
     ask.title = "Test";
     ask.colours = NULL;
@@ -806,7 +807,7 @@ static void No_Window(void)
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     setenv("SDL_VIDEODRIVER", "none of them", 1);
     for (i = 0; i < 3; i++) {
-        CHECK(!Open(0, &sPic));
+        CHECK(!Open(0, &sPic) && strstr(GkScreen_Why(), "none of them"));
         SDL_LogSetOutputFunction(Log, &sLogged);
         GkApp_Say(GkScreen_Why());
         SDL_LogSetOutputFunction(NULL, NULL);
@@ -831,6 +832,7 @@ static void No_Room(void)
     SDL_free_func f;
 
     GkScreen_Close();
+    GkScreen_Close();                           /* it was closed already */
     SDL_ClearError();
     SDL_GetMemoryFunctions(&m, &c, &r, &f);
     SDL_SetMemoryFunctions(m, Nothing, r, f);

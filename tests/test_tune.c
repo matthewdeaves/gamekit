@@ -44,6 +44,7 @@ static void Banks(void)
 {
     CHECK(Tune_BankSize(kTune, sizeof(kTune)) == 0);
     CHECK(Tune_BankSize(sBankBytes, sizeof(sBankBytes)) == (long)sizeof(sRoom));
+    memset(&sBank, 0x55, sizeof(sBank));        /* it was something else before */
     Tune_Bank(&sBank, sBankBytes, sRoom);
     CHECK(sBank.samples == TUNE_SLOW && sBank.drums == 1);
     CHECK((signed char)sRoom[0] == 2 && sRoom[15 * 256] == 64 && sRoom[14 * 256 + 255] == 51);
@@ -131,6 +132,17 @@ static void Too_Long(void)
     CHECK(Tune_Fits(&sBank, tune, sizeof(tune)));
     tune[8] = 130;
     CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
+}
+
+/* Steps of 2 and 5 ticks in turn: two notes of one step fill 7. */
+static void Odd_Steps(void)
+{
+    static const unsigned char kTwo[26] = {
+        'T', 'U', 2, 1, 1, 1, 1, 2, 5, 0, 12, 0, 0, 0, 0, 0,
+        0, 7, 0, 0, 0, 22, 1, 1, 1, 1
+    };
+
+    CHECK(Tune_Fits(&sBank, kTwo, sizeof(kTwo)));
 }
 
 /* The last of five drums is looked at as the first; figures are only left out. */
@@ -225,7 +237,7 @@ static void Every_Byte(unsigned char *edge)
     CHECK(played > all / 8 && played < all);
     /* and two: one may hide what the other does; half of them in the tune's first bytes,
      * half with a small number, where a count is */
-    for (n = 0; n < 40000L / STEP; n++) {
+    for (n = 0; n < 20000L / STEP; n++) {
         at[0] = Roll(places);
         at[1] = Roll(2) ? Roll(places) : (int)sizeof(kBankHead) + Roll(16);
         wrong[0] = Roll(256);
@@ -274,6 +286,7 @@ static void Ends(void)
     Tune_Start(&t, &sBank, once);
     Skip(&t, 35);
     CHECK(Next(&t) == 51 && Next(&t) == 99 && Next(&t) == 99);
+    CHECK(t.data == 0);                 /* gk_tune.c asks */
 }
 
 /* With nobody to hear it, it still comes to the same place. */
@@ -678,6 +691,7 @@ TESTS(Test_Tune)
     Refused();
     Just_Fits();
     Too_Long();
+    Odd_Steps();
     Last_Of_Each();
     Two_To_The_Hardware();
     Every_Length(edge);

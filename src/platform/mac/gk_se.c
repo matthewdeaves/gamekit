@@ -62,6 +62,7 @@ static Ptr sFill;               /* the driver's own task */
 static Ptr sJump;               /* to ours: see GkSe_Open */
 static short sOpens;
 static ParamBlockRec sWrite;    /* the request without an end */
+/* Mode 0, free form, at the hardware's own speed: silence, see GkSe_Open */
 static struct { short mode, step[2]; unsigned char at[SILENT]; } sRecord;  /* cppcheck-suppress unusedStructMember ; the driver's */
 static volatile short sRunning;
 
@@ -125,11 +126,10 @@ static void Make(void)
     if (n > 0 || made) {
         if (n > 0) Make_Effect(n);
         sSame = OTHER;
-        sQuiet = 0;
         return;
     }
     sNext = NULL;
-    sQuiet = (short)(hum < 0 ? sQuiet + 1 : 0);
+    if (hum < 0) sQuiet++;      /* 0 since the last thing asked for */
     if (hum == sSame && !sFresh) {
         sFrom = NULL;
         return;
@@ -199,9 +199,6 @@ static void Go(void)
     if (sRunning) return;
     Halt();                                     /* the last ticks of silence */
     Make();
-    memset(&sRecord, 0, sizeof(sRecord));       /* mode 0: free form */
-    sRecord.step[0] = 1;                        /* the hardware's own speed */
-    memset(sRecord.at, 128, sizeof(sRecord.at));
     memset(&sWrite, 0, sizeof(sWrite));
     sWrite.ioParam.ioRefNum = DRIVER;
     sWrite.ioParam.ioBuffer = (Ptr)&sRecord;
@@ -227,6 +224,8 @@ int GkSe_Open(void)
         sFill = Find();
         sJump = sFill ? NewPtrSys((long)(sizeof(jump) + sizeof(task))) : NULL;
         if (sJump == NULL) return 0;
+        sRecord.step[0] = 1;
+        memset(sRecord.at, 128, sizeof(sRecord.at));
         memcpy(sJump, &jump, sizeof(jump));
         memcpy(sJump + sizeof(jump), &task, sizeof(task));
     }
@@ -238,7 +237,6 @@ void GkSe_Close(void)
     if (--sOpens > 0) return;
     Halt();
     DisposePtr(sJump);
-    sJump = NULL;
 }
 
 void GkSe_Effect(const GkSnd *s)
@@ -277,7 +275,7 @@ static void Quiet(void) { sNext = NULL; }
 
 static void Close(void)
 {
-    Quiet();                    /* mull-ignore: cxx_remove_void_call, without its data it ends too */
+    Quiet();                    /* mull-ignore: cxx_remove_void_call, leave-out: without its data it ends too */
     GkSe_Close();
 }
 

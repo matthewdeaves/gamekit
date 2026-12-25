@@ -474,11 +474,13 @@ OSErr DMGetDisplayMode(GDHandle d, VDSwitchInfoPtr mode)
     return noErr;
 }
 
+static int sSets;               /* the monitor goes black for a moment each time */
 OSErr DMSetDisplayMode(GDHandle d, unsigned long data, unsigned long *depth,
                        unsigned long mode, Handle state)
 {
     CHECK(d == &sDeviceAt && mode && !state && *depth == (data == 2 ? 0x83UL : 0x82UL));
     if (sSetFails) return -1;
+    sSets++;
     Set_Mode((short)data);
     return noErr;
 }
@@ -1162,7 +1164,7 @@ static void Strip_Comes(void)
 static void Full(void)
 {
     static struct Region vis, cont, *visAt = &vis, *contAt = &cont;
-    int i, drawn;
+    int i, drawn, sets;
 
     sOurs.visRgn = &visAt;              /* a window over all of the screen */
     sOurs.contRgn = &contAt;
@@ -1186,8 +1188,9 @@ static void Full(void)
         (void)GkFull_Enter();
         ExitToShell();                  /* without a word */
         CHECK(As_It_Was() && sExits == i - 1);
-        GkFull_Leave();                 /* once more does no harm */
-        CHECK(As_It_Was());
+        sets = sSets;
+        GkFull_Leave();                 /* once more does nothing */
+        CHECK(As_It_Was() && sSets == sets);
     }
     Switch_On(&kMachine[7]);
     sSetFails = 1;

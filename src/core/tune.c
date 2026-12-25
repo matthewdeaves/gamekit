@@ -386,7 +386,7 @@ static int Sum(Tune *t, unsigned char *out, short hits)
         Take_Up(&t->pair, who, wave, n);
         return TUNE_WORDS;
     }
-    p.eights = out + (samples & ~7);    /* mull-ignore: cxx_and_to_or, only the 68000 asks: sim_tune */
+    p.eights = out + (samples & ~7);    /* mull-ignore: cxx_and_to_or, leave-out: only the 68000 asks: sim_tune */
     p.end = out + samples;
     for (left = n; left > 0; left = (short)(left - many), who += many, wave += many) {
         many = (short)(left & 1 ? 1 : 2);
@@ -406,7 +406,7 @@ static void Straight(Tune *t, unsigned char *words, short samples)
     TunePair *p = &t->pair;
 
     p->out = words;
-    p->eights = words + ((samples - 1) & ~7) * 4;       /* mull-ignore: cxx_and_to_or,cxx_sub_to_add,cxx_mul_to_div, only the 68000 asks */
+    p->eights = words + ((samples - 1) & ~7) * 4;       /* mull-ignore: cxx_and_to_or,cxx_sub_to_add,cxx_mul_to_div, leave-out: only the 68000 asks */
     p->end = words + samples * 4;
     if (t->many == 1) Tune_One_Words(p);
     else Tune_Pair_Words(p);

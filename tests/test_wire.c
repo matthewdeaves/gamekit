@@ -10,6 +10,7 @@ static void Order(void)
     GkWire w;
 
     memset(b, '#', sizeof(b));
+    memset(&w, 0x55, sizeof(w));        /* it was something else before */
     GkWire_Open(&w, b, 7);
     GkWire_Put8(&w, 0x3FE);
     GkWire_Put16(&w, 0x71234);
