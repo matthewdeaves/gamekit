@@ -361,7 +361,7 @@ static void Copy_Glass(const GkArea *a, short n)
     origin.h = sLeft;
     origin.v = sTop;
     LocalToGlobal(&origin);
-    for (; n > 0; n--, a++) Copy_One(a, origin);    /* mull-ignore: cxx_gt_to_ge, an old one again */
+    for (; n > 0; n--, a++) Copy_One(a, origin);
 }
 
 static void Show(const GkArea *a, short n)

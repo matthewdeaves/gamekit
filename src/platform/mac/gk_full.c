@@ -158,7 +158,6 @@ static pascal void Consider(void *userData, DMListIndexType index,
         || mode->displayModeResolutionInfo == NULL
         || mode->displayModeResolutionInfo->csHorizontalPixels != GK_BIG_W
         || mode->displayModeResolutionInfo->csVerticalLines != GK_BIG_H) return;
-    /* mull-ignore-next: cxx_lt_to_le, the sanitizer stops */
     for (i = 0; i < depths->depthBlockCount && !s->found; i++) {
         const DMDepthInfoRec *d = &depths->depthVPBlock[i];
 

@@ -243,7 +243,7 @@ void GkSe_Close(void)
 
 void GkSe_Effect(const GkSnd *s)
 {
-    sEffect.length = 0;         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
+    sEffect.length = 0;
     if (s == NULL) {
         /* its samples may be given back now: the tick before is heard once more,
          * then what is next */

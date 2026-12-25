@@ -154,7 +154,7 @@ static void Unload(void)
 {
     short i;
 
-    for (i = 0; i < GK_TUNE_MOST; i++) {       /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+    for (i = 0; i < GK_TUNE_MOST; i++) {
         GkData_Free(sPiece[i]);
         sPiece[i] = NULL;
     }
@@ -207,7 +207,7 @@ void GkTune_Close(void)
 void GkTune_Play(short piece, short fade)
 {
     if (sOut == NULL) return;
-    /* mull-ignore-next: cxx_assign_const,cxx_ge_to_gt, all below 0 are silence; the sanitizer stops */
+    /* mull-ignore-next: cxx_assign_const, all below 0 are silence */
     if (piece >= GK_TUNE_MOST || piece < 0 || sPiece[piece] == NULL) piece = GK_SILENCE;
     if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
     sGiven = 0;                         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */

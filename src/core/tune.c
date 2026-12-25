@@ -169,7 +169,7 @@ static void Enter(Tune *t, short number)
     t->bar = 0;
     t->chord = chord ? t->data + chord - 2 : 0;
     t->chordLeft = 0;
-    for (i = 0; i < t->voices; i++) {   /* mull-ignore: cxx_lt_to_le, no voice too many is heard */
+    for (i = 0; i < t->voices; i++) {
         const unsigned short at = Get16(s + 4 + 2 * i);
 
         t->voice[i].at = at ? t->data + at : 0;
@@ -495,7 +495,7 @@ void Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune)
     t->figure.at = 0;
     t->figure.on = 0;
     t->figure.phase = 0;                /* mull-ignore: cxx_assign_const, 1 is a 65,536th of a sample */
-    t->layers = t->heard = 255;         /* mull-ignore: cxx_assign_const, the first tick sees to it */
+    t->layers = t->heard = 255;         /* mull-ignore: cxx_assign_const, heard: the first tick sees to it */
     t->rest = 0;                        /* mull-ignore: cxx_assign_const, 1 is over before the first note */
     Enter(t, 0);
 }
