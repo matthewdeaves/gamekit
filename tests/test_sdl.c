@@ -213,8 +213,11 @@ static int Touched_Is_Shown(void)
 /* A game without colours has the small picture, whatever the screen. */
 static void No_Colours(void)
 {
+    static unsigned char red[256][3];
     GkScreenAsk ask;
 
+    red[GK_WHITE][0] = red[GK_BLACK][0] = 255;  /* they stay with the large one */
+    GkScreen_Colours((const unsigned char (*)[3])red);
     GkScreen_Touched(0, 0, sPic.w, sPic.h);     /* of the large one: more than the small one has */
     GkScreen_Close();
     ask.title = "Test";
