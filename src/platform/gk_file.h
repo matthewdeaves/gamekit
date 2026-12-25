@@ -21,7 +21,7 @@ int  GkFile_Write(const char *name, const void *bytes, long size);
 /* A text to be read by people, beside the program (elsewhere in the current
  * folder). make 0: only if there is such a file. */
 int  GkFile_Text(const char *name, const char *text, long size, int make);
-#if defined(__MACH__) || defined(__linux__) || defined(_WIN32)
+#if defined(__MACH__) || defined(__linux__)
 #define GK_LINE_END '\n'
 #else
 #define GK_LINE_END '\r'

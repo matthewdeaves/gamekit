@@ -71,7 +71,6 @@ static void Line(const GkPic *to, short x, short y, const char *text, short byte
 static void Bits(const GkPic *to, short x, short y, const char *text, short n,
                  short size, const Pen *pen)
 {
-    if (n == 0) return;
     if (size == 2) {
         Line(to, x, y, text, (short)(2 * n), 0, pen);
         Line(to, x, (short)(y + 8), text, (short)(2 * n), 4, pen);
@@ -190,6 +189,7 @@ void GkFont_Text(const GkPic *to, short x, short y, const char *text,
     for (; x < 0 && *text; text++) x = (short)(x + side);
     room = (short)(to->w - x);          /* and not x + side, which may not fit in a short */
     for (n = 0; text[n] && room >= side; n++) room = (short)(room - side);
+    if (n == 0) return;
     if (to->deep) {
         Deep(to->bits + (long)to->rowBytes * y + x, text, n, size, to->rowBytes, ink, paper);
         return;

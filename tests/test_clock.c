@@ -38,6 +38,8 @@ static void Held_Up(void)
     CHECK(n == 10);                             /* so much is caught up */
     for (n = 0; GkClock_Due(&c, 2001); n++) { }
     CHECK(n == 1 && c.begun == 2001);           /* and more is let go */
+    GkClock_Open(&c, 200, 1000);
+    CHECK(GkClock_Part(&c, 1000 + 0x1000000UL) == 256);         /* 4.7 hours in a dialog */
 }
 
 /* One tells his steps every two seconds, and it takes 40 ms to get here. */

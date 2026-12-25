@@ -105,7 +105,8 @@ void SetRectRgn(RgnHandle r, short left, short top, short right, short bottom)
     EACH(y, x) (**r).at[y][x] = 2 * x >= left && 2 * x < right && 2 * y >= top && 2 * y < bottom;
 }
 
-void RectRgn(RgnHandle r, const Rect *b) { SetRectRgn(r, b->left, b->top, b->right, b->bottom); }
+/* It may move memory, and a device does not stay in its place. */
+void RectRgn(RgnHandle r, const Rect *b) { CHECK(b != &sDevice.gdRect); SetRectRgn(r, b->left, b->top, b->right, b->bottom); }
 
 static void Combine(RgnHandle a, RgnHandle b, RgnHandle to, int way)
 {
@@ -840,15 +841,52 @@ static void Long_Title(void)
     sTitle = "Test";
 }
 
+/* Other colours, and the screen has the number that it had */
+static void Same_Seed(void)
+{
+    GkPic pic;
+    long seed;
+
+    Switch_On(&kMachine[4]);
+    CHECK(Open(0, &pic));
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    seed = sTubeColours.ctSeed;
+    GkMac_Suspend(1);
+    GkScreen_Colours(Evening());                /* the screen's stay as they are */
+    sSlow = 0;
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(sTubeColours.ctSeed == seed && sSlow == 1);
+    GkMac_Suspend(0);
+    GkScreen_Close();
+}
+
+/* What a game gives as yes need not be 1. */
+static void Any_Yes(void)
+{
+    GkPic pic;
+
+    Switch_On(&kMachine[4]);
+    CHECK(Open(0, &pic));
+    CHECK(GkScreen_Pointer(2) == 1 && GkScreen_Pointer(4) == 1 && GkScreen_Pointer(0) == 1);
+    CHECK(sPointer == -1);
+    GkScreen_Close();
+    CHECK(sPointer == 0);
+}
+
 /* No room for the picture, or none that stays in its place */
 static void No_Room(void)
 {
+    static const Machine narrow = { "a narrow one", 320, 400, 1, 0, 0, 0, 0, 0, 320, 0 };
     GkPic pic;
 
     Switch_On(&kMachine[4]);
     sUnlockable = 1;
     CHECK(!Open(0, &pic) && As_It_Was() && strstr(GkScreen_Why(), "memory"));
     sUnlockable = 0;
+    Switch_On(&narrow);
+    CHECK(!Open(1, &pic) && sLive == 0);
     Switch_On(&kMachine[0]);
     sBar = 23;                          /* a system with a higher menu bar */
     CHECK(!Open(1, &pic) && sLive == 0 && !GkScreen_Direct());
@@ -1076,6 +1114,8 @@ TESTS(Mac_Screen)
     Other_List();
     No_Colours();
     No_Room();
+    Same_Seed();
+    Any_Yes();
     Long_Title();
     Black_Twice();
     Other_Colours();

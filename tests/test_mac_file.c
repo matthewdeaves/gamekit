@@ -11,7 +11,7 @@ typedef struct { char name[32]; long folder, length; OSType creator, type; char 
 static File sDisk[4];           /* an empty name: free */
 static File *sOpened;
 static long sAt, sAsked;
-static int sSystem7, sNoFolder, sFull, sBroken, sFlushed;
+static int sSystem7, sNoFolder, sFull, sBroken, sFlushed, sLocked;
 static long sBits = 1;          /* what Gestalt answers */
 static jmp_buf sStart;          /* where the Mac starts again */
 static int sLeft = -1;          /* changes to the disk until it stops; -1: never */
@@ -105,6 +105,7 @@ OSErr HDelete(short volume, long dir, ConstStr255Param name)
     CHECK(!sOpened);
     Step();
     if (!f) return fnfErr;
+    if (sLocked && !strchr(f->name, '.')) return -45;   /* fLckdErr */
     f->name[0] = 0;
     return noErr;
 }
@@ -330,6 +331,22 @@ static void Text(void)
     CHECK(!GkFile_Text("out", "bye", 3, 0));
 }
 
+/* The old one is locked: it stays, and nothing is left beside it. */
+static void Locked(void)
+{
+    char b[8];
+    int before;
+
+    memset(sDisk, 0, sizeof(sDisk));
+    sFull = 0;
+    CHECK(GkFile_Write("Locked", "old", 3));
+    before = Files();
+    sLocked = 1;
+    CHECK(!GkFile_Write("Locked", "other", 5) && Files() == before);
+    sLocked = 0;
+    CHECK(GkFile_Read("Locked", b, 8) == 3);
+}
+
 TESTS(Mac_File)
 {
     Beside_The_Program();
@@ -340,4 +357,5 @@ TESTS(Mac_File)
     Preferences();
     Long_Names();
     Text();
+    Locked();
 }

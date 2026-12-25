@@ -15,7 +15,7 @@ static unsigned char sGot[ROW * HIGH], sWant[ROW * HIGH];
 static char sFile[2][GK_REPORT_MOST + 1];       /* the named one, and "out" */
 static int sIsOut, sLocked, sShown;
 static long sTouched;
-static short sEvent[4], sAt, sBefore;    /* events; keys from before */
+static short sEvent[4], sAt, sBefore, sDrained;  /* events; keys from before */
 static unsigned long sNow = (unsigned long)-3;
 
 unsigned long GkTime_Ticks(void) { return sNow++; }
@@ -27,6 +27,7 @@ int GkInput_Next(GkEvent *e, int flags)
     if (sBefore) return e->what = GK_KEY, sBefore--, 1;
     e->what = flags & GK_BUSY ? 0 : sEvent[sAt];
     if (e->what) sAt++;
+    sDrained = !e->what;
     return e->what;
 }
 
@@ -104,7 +105,7 @@ static void What_Ends_It(void)
         sEvent[2] = kEnd[i];
         sAt = sShown = 0;
         CHECK(GkReport_Show(&got, 1000) == kEnd[i]);
-        CHECK(sShown == 2 && sAt == 3);
+        CHECK(sShown == 2 && sAt == 3 && sDrained);        /* until it says 0 */
     }
 }
 

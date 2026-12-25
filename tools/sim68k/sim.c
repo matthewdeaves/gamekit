@@ -449,9 +449,9 @@ static void Divide(int dn, u32 v, int with_sign)
     if (with_sign) {
         s32 a = (s32)R[dn], b = (int16_t)v;
 
-        q = (u32)(a / b);
-        rest = (u32)(a % b);
-        fits = a / b <= 32767 && a / b >= -32768;
+        q = (u32)((int64_t)a / b);      /* the lowest number by -1 needs a bit more */
+        rest = (u32)((int64_t)a % b);
+        fits = (int64_t)a / b <= 32767 && (int64_t)a / b >= -32768;
         cycles += 152;
     } else {
         q = R[dn] / v;

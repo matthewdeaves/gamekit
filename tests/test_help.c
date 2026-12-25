@@ -125,6 +125,10 @@ static void Too_Much(void)
     CHECK(!sNet.overflow);
     Send(0, 1, i, 0);
     CHECK(sNet.overflow && sNet.waiting == GK_NET_MOST);
+    GkNet_Open(&sNet, 1, 0, 0);
+    GkNet_Link(&sNet, 0, 1, 1);
+    GkNet_Send(&sNet, 0, 1, 1, "", -1, 0);
+    CHECK(sNet.overflow);
 }
 
 /* ---- Pictures ---- */

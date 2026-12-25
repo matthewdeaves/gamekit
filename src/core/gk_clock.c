@@ -42,7 +42,7 @@ int GkClock_Due(GkClock *c, unsigned long ms)
 
 short GkClock_Part(const GkClock *c, unsigned long ms)
 {
-    const unsigned long part = (ms - c->begun) * 256 / (unsigned long)c->now;
+    const unsigned long gone = ms - c->begun, all = (unsigned long)c->now;
 
-    return (short)(part > 256 ? 256 : part);    /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    return (short)(gone < all ? gone * 256 / all : 256);        /* mull-ignore: cxx_lt_to_le, equal is equal */
 }

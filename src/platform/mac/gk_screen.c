@@ -49,11 +49,14 @@ typedef const unsigned char (*Colours)[3];
  * white, but for the first and the last: with one such colour more in a game's
  * list all of CopyBits was translated, 20 times slower. One 65,536th of red
  * beside it nobody sees, and the system takes it. */
+static long sSeen;              /* the screen's colours that ours were compared with */
+
 static void Set_Colours(Colours rgb)
 {
     ColorTable *t = *sColours;
     short i;
 
+    sSeen = 0;
     for (i = 0; i < 256; i++) {                 /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         ColorSpec *c = &t->ctTable[i];
         const short all = (short)(rgb[i][0] + rgb[i][1] + rgb[i][2]);
@@ -194,7 +197,7 @@ static int Open_All(const GkScreenAsk *ask, GkPic *out)
     Choose(&all, ask->colours != NULL);
     rgb = sPic.deep ? ask->colours : NULL;
     sWhy = "The game needs a screen of 512 x 340.";
-    if (all.bottom - all.top < sPic.h) return 0;
+    if (all.right - all.left < sPic.w || all.bottom - all.top < sPic.h) return 0;
     sWhy = "There is not enough memory.";
     Place(&all);
     if (!sColourQD) Find_Glass(&all);
@@ -257,7 +260,6 @@ void GkScreen_Close(void)
  * Set_Colours gives a second black, and all was translated, ten times as slow. */
 static long Same_Colours(void)
 {
-    static long seen;
     static short same;
     PixMapHandle screen = (**GetMainDevice()).gdPMap;
     CTabHandle dev;
@@ -265,8 +267,8 @@ static long Same_Colours(void)
 
     if ((**screen).pixelSize != 8) return 0;
     dev = (**screen).pmTable;
-    if ((**dev).ctSeed != seen) {
-        seen = (**dev).ctSeed;
+    if ((**dev).ctSeed != sSeen) {
+        sSeen = (**dev).ctSeed;
         same = 1;
         for (i = 0; same && i < 256; i++) {     /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
             const RGBColor *a = &(**dev).ctTable[i].rgb;
@@ -275,7 +277,7 @@ static long Same_Colours(void)
             same = ((a->red ^ b->red) | (a->green ^ b->green) | (a->blue ^ b->blue)) < 256;
         }
     }
-    return same ? seen : 0;
+    return same ? sSeen : 0;
 }
 
 static void Copy_Bits(const BitMap *from, const GkArea *a, short n)
@@ -422,7 +424,7 @@ int GkScreen_Pointer(int show)
 {
     const int was = !sHidden;
 
-    if (show == was) return was;
+    if (!show == !was) return was;
     if (show) ShowCursor();
     else HideCursor();
     sHidden = (short)!show;

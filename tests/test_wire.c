@@ -68,6 +68,10 @@ static void Past_The_End(void)
     GkWire_Open(&w, b, 7);
     GkWire_PutText(&w, "A", 8);
     CHECK(w.bad && b[0] == 0x55 && b[1] == 0x55);
+    GkWire_Read(&w, b, 8);              /* a length from the network, below 0 */
+    (void)GkWire_Get32(&w);
+    GkWire_GetText(&w, name, -4);
+    CHECK(w.bad && w.at == 4 && name[0] == 0);
 }
 
 /* What came over the network is shown to people. */

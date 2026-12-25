@@ -210,13 +210,15 @@ int GkInput_Next(GkEvent *out, int flags)
 
 void GkInput_Keys(GkKeys keys)
 {
+    KeyMap now;                 /* longs: `keys` may lie at an odd address */
     short i;
 
     if (sAway) {
         memset(keys, 0, sizeof(GkKeys));
         return;
     }
-    GetKeys(*(KeyMap *)keys);
+    GetKeys(now);
+    memcpy(keys, now, sizeof(GkKeys));
     if ((keys[8] | keys[9]) == 0) return;       /* where those four are: 0.1 ms */
     /* mull-ignore-next: cxx_lt_to_le,cxx_assign_const, the sanitizer stops */
     for (i = 0; i < 4; i++) {

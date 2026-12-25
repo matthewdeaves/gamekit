@@ -279,6 +279,7 @@ int GkFull_Enter(void)
 {
     RgnHandle old, strip;
     int size = SetResolution();
+    Rect all = (**GetMainDevice()).gdRect;
 
     GkLeave_Do(GkFull_Leave);
     old = NewRgn();
@@ -289,7 +290,7 @@ int GkFull_Enter(void)
         return size;
     }
     CopyRgn(LMGetGrayRgn(), old);
-    RectRgn(strip, &(**GetMainDevice()).gdRect);
+    RectRgn(strip, &all);
     DiffRgn(strip, old, strip);
     sBarHeight = LMGetMBarHeight();
     sOldGrey = old;

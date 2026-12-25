@@ -7,7 +7,7 @@ unsigned char *GkData_Load(unsigned long type, short id, long *size)
 {
     Handle h = GetResource((ResType)type, id);
 
-    if (h == NULL) return NULL;
+    if (h == NULL || *h == NULL) return NULL;   /* there, but no room to load it */
     HNoPurge(h);
     MoveHHi(h);
     HLock(h);

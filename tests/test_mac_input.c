@@ -77,6 +77,7 @@ void GetKeys(KeyMap map)
     unsigned char *k = (unsigned char *)map;
     int i;
 
+    CHECK(((unsigned long)map & 3) == 0);       /* a 68000 stops at an odd address */
     memset(map, 0, 16);
     k[GK_CODE_LEFT >> 3] |= 1 << (GK_CODE_LEFT & 7);
     for (i = 0; i < 2; i++) if (sDown[i]) k[sDown[i] >> 3] |= 1 << (sDown[i] & 7);
@@ -299,6 +300,7 @@ static void No_Picture(void)
 
 static void Windows_And_Programs(void)
 {
+    union { long even; struct { char pad; GkKeys odd; } at; } u;
     GkEvent e;
     GkKeys keys;
 
@@ -315,8 +317,8 @@ static void Windows_And_Programs(void)
     CHECK(!GK_IS_DOWN(keys, GK_CODE_LEFT));     /* that one is another program's */
     Post(osEvt, 1UL << 24 | resumeFlag, 0);
     CHECK(One(&e, 0) && e.what == GK_BACK && !sAway);
-    GkInput_Keys(keys);
-    CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT));
+    GkInput_Keys(u.at.odd);
+    CHECK(GK_IS_DOWN(u.at.odd, GK_CODE_LEFT));
     Post(osEvt, 0xFAUL << 24, 0);
     CHECK(!One(&e, 0));
 }

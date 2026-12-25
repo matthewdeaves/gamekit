@@ -15,7 +15,8 @@
  * loaded here: 11 KB for each second. How many can be heard at once; 0: this machine
  * cannot play, or has the memory for none, and the other calls do nothing. */
 short GkSound_Open(short first, const unsigned char *rank, short count);
-/* After it: so many are silent, for want of memory or of their data. */
+/* After it: so many are silent, for want of memory or of their data; also where
+ * Open said 0 because it was all of them. 0: this machine cannot play at all. */
 short GkSound_Missing(void);
 void GkSound_Close(void);
 

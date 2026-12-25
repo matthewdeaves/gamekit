@@ -75,7 +75,7 @@ static void Put(GkNet *net, const GkPacket *head, const void *bytes)
 {
     GkPacket *p;
 
-    if (head->len > GK_NET_BYTES || net->waiting == GK_NET_MOST) {
+    if (head->len < 0 || head->len > GK_NET_BYTES || net->waiting == GK_NET_MOST) {
         net->overflow = 1;
         return;
     }

@@ -475,7 +475,8 @@ int main(int argc, char **argv)
     Make_Ball();
     Start_Cells();
     sQuit = !Open();
-    if (GkSound_Open(1000, kRank, 1) && GkSound_Missing()) strcpy(sEvent[0], "a sound is missing");
+    (void)GkSound_Open(1000, kRank, 1);
+    if (GkSound_Missing()) strcpy(sEvent[0], "a sound is missing");
     sTunes = GkTune_Open();
     GkTune_Spare(ON_A_PAGE);
     while (!sQuit) {

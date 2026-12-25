@@ -210,7 +210,7 @@ static void Cannot(void)
 {
     static const unsigned char kRank[1] = { 1 };
 
-    CHECK(GkSound_Open(1002, kRank, 1) == 0 && sRuns == 0 && !GkSound_Missing());   /* no data */
+    CHECK(GkSound_Open(1002, kRank, 1) == 0 && sRuns == 0 && GkSound_Missing() == 1);   /* no data */
     CHECK(GkSound_Open(1000, kRank, 0) == 3);   /* none asked for: a hum still can be */
     GkSound_Close();
     sNoDevice = 1;

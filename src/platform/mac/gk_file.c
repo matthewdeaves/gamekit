@@ -86,7 +86,11 @@ int GkFile_Write(const char *name, const void *bytes, long size)
         HDelete(sVolume, sFolder, fresh);
         return 0;
     }
-    HDelete(sVolume, sFolder, file);
+    err = HDelete(sVolume, sFolder, file);
+    if (err != noErr && err != fnfErr) {        /* locked, say: the old one stays */
+        HDelete(sVolume, sFolder, fresh);
+        return 0;
+    }
     return HRename(sVolume, sFolder, fresh, file) == noErr
         && FlushVol(NULL, sVolume) == noErr;
 }

@@ -131,6 +131,13 @@ After 1841b8d (25 December 2026); a game that takes it looks for these names:
 - New for tests: `tests/help/gk_odds.h`, one player with a habit in every seat, and as many
   rounds as it takes to be sure (Deep Ping's `test_balance.c`, Battle Clans'
   `tools/habits.c`, Tiny Thunder's habits).
+- `GkSound_Missing()` also counts where `GkSound_Open` gave 0 because every sound was
+  missing: ask it without looking at what Open gave. 0 and 0: this Mac cannot play.
+- A tick of music lost at `GkSound_On(0)`, a hum two seconds after the last sound, a
+  figure's low note and `GkClock_Part` after hours: faults cured. Nothing to do.
+- A PC build of type Debug stops at a volume outside 0 to 100 or a break below 0.
+- `GkFile_Write` leaves a locked file and no copy beside it, and gives 0.
+- Windows was never built or tried, so nothing pretends to know it any more.
 - On the same Mac a list with black several times in it was translated dot by dot, until
   the first `GkScreen_Colours`: a frame of the demo 848 ms, now 44. Nothing to do.
 - A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour. A game that

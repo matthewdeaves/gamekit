@@ -61,9 +61,12 @@ void GkSe_Hum(const unsigned char *loop)
 
 /* ---- Resources 1000 to 1003; 1002 is cut short ---- */
 
+static Ptr sEmpty;
+
 Handle GetResource(ResType type, short id)
 {
     CHECK(type == 'snd ');
+    if (id == 1005) return &sEmpty;     /* there, but no room to load it */
     CHECK(id >= 1000 && id < 1005);     /* none that was not asked for */
     if (id < 1000 || id > 1003) return NULL;
     sLoaded++;
@@ -391,8 +394,16 @@ static void Play(void)
 }
 #endif
 
+static void No_Room_For_It(void)
+{
+    static const unsigned char rank[1] = { 1 };
+
+    CHECK(GkSound_Open(1005, rank, 1) == 0 && GkSound_Missing() == 1);
+}
+
 TESTS(Mac_Sound)
 {
+    No_Room_For_It();
     Make_Hums();
 #ifdef OLD_MAC
     On_An_Se();

@@ -1,9 +1,7 @@
 /* gk_file.c -- see gk_file.h. */
 #include <SDL.h>
 #include <stdio.h>
-#ifndef _WIN32
 #include <unistd.h>
-#endif
 #include "gk_file.h"
 
 #define PATH 1024
@@ -45,9 +43,7 @@ static int Fill(const char *path, const void *bytes, long size)
     if (!f) return 0;
     ok = fwrite(bytes, 1, (size_t)size, f) == (size_t)size;
     if (fflush(f) != 0) ok = 0;
-#ifndef _WIN32
     if (ok && fsync(fileno(f)) != 0) ok = 0;
-#endif
     return fclose(f) == 0 && ok;
 }
 

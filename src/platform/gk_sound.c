@@ -18,7 +18,7 @@ typedef struct {
 
 static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
-static short sSamples, sVoices, sOff;
+static short sSamples, sMissing, sVoices, sOff;
 static const signed char *sHum;  /* only to be compared: the speaker has a copy */
 static short sHalves;
 static unsigned char sLoop[GK_SND_TICK];
@@ -41,6 +41,7 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
 {
     short i;
 
+    sMissing = 0;
     sVoices = GkSpeaker_Open();
     if (sVoices == 0) return 0;
     for (i = 0; i < sVoices; i++)               /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
@@ -49,18 +50,13 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
     for (i = 0; i < sSamples; i++) {
         Load(&sSample[i], (short)(first + i));
         sSample[i].rank = rank[i];
+        sMissing = (short)(sMissing + (sSample[i].data == 0));
     }
-    if (count > 0 && GkSound_Missing() == sSamples) GkSound_Close();
+    if (count > 0 && sMissing == sSamples) GkSound_Close();
     return sVoices;
 }
 
-short GkSound_Missing(void)
-{
-    short i, n = 0;
-
-    for (i = 0; i < sSamples; i++) n = (short)(n + (sSample[i].data == 0));
-    return n;
-}
+short GkSound_Missing(void) { return sMissing; }
 
 void GkSound_Play(short sound)
 {
