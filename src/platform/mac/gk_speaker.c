@@ -117,7 +117,8 @@ void GkSpeaker_Start(short voice, const GkSnd *s)
 }
 
 /* The Sound Manager repeats what lies between the loop's points while a note
- * plays, and reads it anew each time: so new samples need no new command. */
+ * plays. New samples are put where it reads, with no new command. Nobody has
+ * heard this yet: the emulated Mac OS 9 has no loudspeaker. */
 void GkSpeaker_Hum(const unsigned char *loop)
 {
     if (sSe) GkSe_Hum(loop);
