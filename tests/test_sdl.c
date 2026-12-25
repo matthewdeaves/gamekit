@@ -57,10 +57,14 @@ int SDL_ShowSimpleMessageBox(Uint32 kind, const char *title, const char *line, S
 
 /* A save is on the disk itself before it takes the old one's place. */
 static int sSynced, sNoSync;
+static off_t sOnDisk;
 
 int fsync(int f)
 {
-    CHECK(f > 2);
+    struct stat s;
+
+    CHECK(fstat(f, &s) == 0);
+    sOnDisk = s.st_size;
     sSynced = !sNoSync;
     return sSynced - 1;
 }
@@ -68,9 +72,10 @@ int fsync(int f)
 int rename(const char *from, const char *to)
 {
     int (*real)(const char *, const char *);
+    struct stat s;
 
     *(void **)&real = dlsym(RTLD_NEXT, "rename");
-    CHECK(sSynced);
+    CHECK(sSynced && stat(from, &s) == 0 && s.st_size == sOnDisk);      /* all of it */
     sSynced = 0;
     return real(from, to);
 }

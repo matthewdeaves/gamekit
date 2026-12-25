@@ -145,6 +145,7 @@ static int Run(float *out, int n)
     long samples = 0;       /* mull-ignore: cxx_init_const, what is ready has a layer, and that sets it */
     int i, did;
 
+    /* mull-ignore-next: cxx_replace_scalar_call, seen while a piece is being made, and that has no fixed time */
     if (piece < 0 || !Shelf_Ready(&sShelf, piece)) return n;
     for (i = 0; i < STUDIO_LAYERS; i++)
         layer[i] = Shelf_Take(&sShelf, piece, i, &samples);
@@ -243,7 +244,7 @@ void GkTune_Play(short piece, short fade)
     const long n = Samples_Of(fade);
 
     if (!sDevice) return;
-    /* mull-ignore-next: cxx_assign_const, all below 0 are silence */
+    /* mull-ignore-next: cxx_assign_const,cxx_ge_to_gt, all below 0 are silence; the sanitizer stops */
     if (piece < 0 || piece >= kGkTunes.pieces) piece = GK_SILENCE;
     /* mull-ignore-next: cxx_ge_to_gt,cxx_ge_to_lt,cxx_remove_void_call, made a little later, but made */
     if (piece >= 0) Shelf_Want(&sShelf, piece, 2);      /* before the others */

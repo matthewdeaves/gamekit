@@ -218,7 +218,8 @@ void GkInput_Keys(GkKeys keys)
     }
     GetKeys(*(KeyMap *)keys);
     if ((keys[8] | keys[9]) == 0) return;       /* where those four are: 0.1 ms */
-    for (i = 0; i < 4; i++) {           /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+    /* mull-ignore-next: cxx_lt_to_le,cxx_assign_const, the sanitizer stops */
+    for (i = 0; i < 4; i++) {
         const short code = kPlus[i][1];
 
         if (GK_IS_DOWN(keys, kPlus[i][0])) keys[code >> 3] |= (unsigned char)(1 << (code & 7));

@@ -184,14 +184,14 @@ void GkTune_Close(void)
     sOut->close();
     sOut = NULL;
     sTune.data = NULL;
-    sGiven = sWaits = 0;
+    sGiven = 0;
     Unload();
 }
 
 void GkTune_Play(short piece, short fade)
 {
     if (sOut == NULL) return;
-    /* mull-ignore-next: cxx_assign_const, all below 0 are silence */
+    /* mull-ignore-next: cxx_assign_const,cxx_ge_to_gt, all below 0 are silence; the sanitizer stops */
     if (piece >= GK_TUNE_MOST || piece < 0 || sPiece[piece].data == NULL) piece = GK_SILENCE;
     if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
     sGiven = 0;                         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
@@ -217,11 +217,10 @@ void GkTune_Spare(short thousandths)
     sSpare = thousandths;
 }
 
-/* One sounds, or will after the fade */
+/* One sounds, or will */
 static int Playing(void)
 {
     if (sGiven) return sOrder.piece >= 0;
-    if (sWaits) return sNext.piece >= 0;
     return sTune.data != NULL;
 }
 

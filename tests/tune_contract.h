@@ -54,6 +54,12 @@ static void Said_Before(void)
     CHECK(Open_Tunes() && Start_Of(LOOPS) == one);
     GkTune_Layers(-1);
     CHECK(Start_Of(LOOPS) == all);
+    GkTune_On(0);
+    GkTune_Play(LOOPS, 0);
+    GkTune_Close();                             /* what was asked for goes with it */
+    CHECK(Open_Tunes());
+    GkTune_On(1);
+    CHECK(Silence_Comes());
 }
 
 /* A break is for what sounds, not for the piece after it. */

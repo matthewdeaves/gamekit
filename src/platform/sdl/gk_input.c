@@ -62,6 +62,7 @@ static unsigned char Code_Of(int scan)
     /* mull-ignore-next: cxx_le_to_lt, the last is the Command key, which no game sees */
     if (scan >= SDL_SCANCODE_RCTRL && scan <= SDL_SCANCODE_RGUI)
         scan -= SDL_SCANCODE_RCTRL - SDL_SCANCODE_LCTRL;
+    /* mull-ignore-next: cxx_lt_to_le, the sanitizer stops */
     for (i = 0; scan && i < CODES; i++) if (kCode[i] == scan) return (unsigned char)i;
     return GK_CODE_NONE;
 }
@@ -193,6 +194,7 @@ void GkInput_Keys(GkKeys keys)
     int scan;
 
     SDL_memset(keys, 0, sizeof(GkKeys));
+    /* mull-ignore-next: cxx_assign_const,cxx_le_to_lt, 0 is no key; the last no game sees */
     for (scan = 0; scan <= SDL_SCANCODE_RGUI; scan++) {
         const int code = down[scan] ? Code_Of(scan) : GK_CODE_NONE;
 

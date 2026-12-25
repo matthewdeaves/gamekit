@@ -880,7 +880,7 @@ static void Black_Twice(void)
     ask.title = "Test";
     ask.colours = (const unsigned char (*)[3])sColours;
     ask.direct = 0;
-    CHECK(GkScreen_Open(&ask, &pic));
+    CHECK(GkScreen_Open(&ask, &pic) && !GkScreen_Why()[0]);
     for (i = 1; i < 255; i++) zeros += sTubeColours.ctTable[i].rgb.red == 0 && sPalette.ctTable[i].rgb.red == 1;
     CHECK(zeros == 9);
     sSlow = 0;
