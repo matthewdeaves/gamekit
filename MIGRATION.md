@@ -58,7 +58,7 @@ calls from them, all in `gk_mac.h`: `GkMac_Exposed` between `BeginUpdate` and
 | The Menu Manager holds the program while a menu is open | the game's menu hook stays its own. In it: no `GkInput`, no `GkScreen` |
 | `Alert` and dialogs | `GkFull_MenuBar(1)`, the dialog, `GkFull_MenuBar(0)`, `SetPort(GkMac_Window())`, draw all |
 | Sounds must have their header at byte 20 and 11127 Hz (`gk_snd.h`) | true of `tools/sounds.c` in three games, not of FuseBots' |
-| Music on a Mac SE takes a quarter of its time (`GK_TUNE_DEAR`) | on the title and the cards; in a lobby a switch that starts off; never in play |
+| Music on a Mac SE takes a quarter of its time (`GK_TUNE_DEAR`) | on the title and the cards; in a lobby a switch that starts off; in play only pieces made for that, with `GkTune_Spare` |
 | `GkTune_On(0)` at `GK_AWAY`, `GkTune_On(1)` at `GK_BACK` | other programs need the driver of an old Mac |
 | `GkTune_Open` after `GkSound_Open`, closed before it; 35 KB more | FuseBots' SE has to find them |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down |
@@ -289,6 +289,8 @@ These need no step before them, and no bench after them but a look at the report
 | Crown and Tusk | in `tests/test_net.c` `Packet`, `Put_Packet`, `Deliver`, the dice; in `tools/render.c` `Shot`; in `tests/test_view.c` `Differing` | `gk_help`: `GkNet`, `GkLook_Save`, `GkLook_Differ` with the field as area |
 | Deep Ping | `tests/pretend_net.h` but for what it checks of each message; `Pixel` and `Differ` in `tests/test_view.c`; `Save` in `tools/render.c` | the same |
 | Crown and Tusk, PeerChess, railway | `tools/sim68k/sim.c`, `ask.h`, `link.ld`, and what compiles and links for them | `cmake/sim68k.cmake`: `gk_simulated`, `gk_simulated_test` |
+| PeerChess | `Mac_Micros` (`mac/main.c`), `Mac_Ms`; in `mac/bench.c` `Write` and the lines it writes, `sLine`, `sLines`, `Add` | `GkTime_Micros`, `GkTime_Ms`; `GkReport_Line`, `GkReport_Save`. Its page stays, but reads its own few lines |
+| Battle Clans (Crown and Tusk) | `Clock` in `mac/bench.c`, `Now` in `mac/main.c`; `Report`, `Write_To`, `Show_Report` | `GkTime_Micros`, `GkTime_Ms`; `GkReport_Line`, `GkReport_Save`, `GkReport_Show`. `Now` is wrong today: ticks times 50 pass 32 bits after 16 days, and the time jumps back |
 | all four | the lines, the files and the page of their `bench.c`: `Write_To`, `Show_Report`, `Wait_Key`; `WriteReport` to `WaitForKey` in FuseBots; `Write`, `Show` in PeerChess | `GkReport_Line`, `GkReport_Save`, `GkReport_Show` |
 
 - `GkNet` gives messages out one by one: the loop that calls the session stays in
@@ -345,3 +347,17 @@ call here says so in this list.
   `Pace`; Tiny Thunder's race is the second user). `GkNet_Clock` gives a test
   each machine's own clock, wrong by up to a fifth: whoever keeps common time
   hands that to his session, and not `net.now`.
+- **`-fno-fold-mem-offsets` for all C of a 68000 program.** GCC 16.1 has that pass
+  on from `-O2`, and it writes to wrong addresses. GameKit's own targets and
+  `gk_simulated` have it. A game says it before the first `add_subdirectory`, so
+  that PeerTalk and clog get it too:
+  `if(CMAKE_SYSTEM_NAME STREQUAL "Retro68")`
+  `add_compile_options($<$<COMPILE_LANGUAGE:C>:-fno-fold-mem-offsets>)` `endif()`
+- A `gk_simulated_test` ends after 15 minutes. Give the game's own tests a
+  `TIMEOUT` too, but not in the mutants' build (`gk_limit` in CMakeLists.txt).
+- New: `GkTune_Spare(thousandths)`. **Music is measured while it plays, and loses
+  voices until it takes no more than 125 thousandths**, also in a game that says
+  nothing. On titles, cards and in lobbies say `GkTune_Spare(400)`, before a race
+  or a battle what it can spare. The composer's `player/speed.c` is not needed,
+  nor is music in play forbidden on a Mac SE any more, if the piece is made for
+  it: `macse/` must hold it, and its first voices must carry it alone.

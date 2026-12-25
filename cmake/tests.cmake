@@ -27,6 +27,7 @@ function(gk_test name)
         -Wno-multichar)
     target_link_libraries(test_${name} gk_core ${A_ON})
     add_test(NAME ${name} COMMAND test_${name})
+    gk_limit(${name})
 endfunction()
 
 foreach(name bits1 pic font wire name dirty voice clock snd tune)

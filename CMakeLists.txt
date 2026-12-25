@@ -14,6 +14,13 @@ else()
     set(GK_PLATFORM sdl)
 endif()
 
+# GCC 16.1 for the 68000, from -O2 on, moves an offset out of an address into the
+# accesses and forgets it where memory is copied to memory: they write elsewhere.
+# Every C file for a 68000 needs this; a game says it for its own.
+if(CMAKE_SYSTEM_NAME STREQUAL "Retro68")
+    set(GK_68K_C $<$<COMPILE_LANGUAGE:C>:-fno-fold-mem-offsets>)
+endif()
+
 # ---- The layers ----
 # Each is a library that finds only the headers of those it stands on, so that
 # a file which reaches further does not compile.
@@ -32,7 +39,8 @@ function(gk_layer name)
     endif()
     if(GK_PLATFORM STREQUAL "mac")
         # what a game does not call is not in it
-        target_compile_options(${name} PRIVATE -O2 -ffunction-sections -fdata-sections)
+        target_compile_options(${name} PRIVATE -O2 -ffunction-sections -fdata-sections
+            ${GK_68K_C})
     endif()
 endfunction()
 
@@ -85,6 +93,13 @@ endif()
 
 if(GK_OWN)
     enable_testing()
+    # One that hangs is found in 15 minutes: bits1 on the simulated 68000 takes 4
+    # on a busy machine. Mull runs a test for each mutant, with limits of its own.
+    function(gk_limit test)
+        if(NOT CMAKE_TEST_LAUNCHER)
+            set_tests_properties(${test} PROPERTIES TIMEOUT 900)
+        endif()
+    endfunction()
     include(cmake/demo.cmake)
     if(GK_PLATFORM STREQUAL "mac")
         include(cmake/simulated.cmake)

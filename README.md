@@ -75,6 +75,9 @@ The program above is `ball.c`. Beside it goes `CMakeLists.txt`:
 cmake_minimum_required(VERSION 3.15)
 project(Ball C)
 set(GAMEKIT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/gamekit CACHE PATH "GameKit's folder")
+if(CMAKE_SYSTEM_NAME STREQUAL "Retro68")    # GCC 16.1 for the 68000 has a fault
+    add_compile_options($<$<COMPILE_LANGUAGE:C>:-fno-fold-mem-offsets>)
+endif()
 add_subdirectory(${GAMEKIT_DIR} ${CMAKE_BINARY_DIR}/gamekit)
 if(COMMAND add_application)             # Retro68: a Mac program
     add_application(Ball ball.c ball.r CREATOR Ball)
@@ -186,7 +189,8 @@ Music: `gk_music(MUSIC folder)` takes what the composer's program wrote, makes
 `music.h` with the numbers of the pieces, and `${MUSIC}` goes into the program
 with its sources (`cmake/music.cmake`, `cmake/demo.cmake`). A Mac plays the notes
 with short waves; a PC makes the same piece with room and more voices when the
-game starts, so no recording is shipped.
+game starts, so no recording is shipped. A slow Mac plays fewer voices, by what
+it measures and what the game can spare: `GkTune_Spare`.
 
 ## Building and testing
 

@@ -17,6 +17,7 @@ target_include_directories(sim_cycles PRIVATE ${GK_DEMO_MUSIC_DIR})
 add_test(NAME cycles COMMAND ${CMAKE_COMMAND} -DSIM=${GK_SIM} -DELF=cycles.elf
     -DWANT=${CMAKE_CURRENT_SOURCE_DIR}/tests/cycles.txt -DGOT=cycles.txt
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/same_output.cmake)
+gk_limit(cycles)
 
 #   WHERE=GkDirty_Add cmake --build <dir> --target profile
 add_custom_target(profile COMMAND ${CMAKE_COMMAND} -E env PROFILE=1 ${GK_SIM} cycles.elf

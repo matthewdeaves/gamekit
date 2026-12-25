@@ -12,7 +12,7 @@ elseif(TARGET gk_platform)
 endif()
 if(TARGET GameKitDemo)
     target_include_directories(GameKitDemo PRIVATE ${GK_DEMO_MUSIC_DIR})
-    target_compile_options(GameKitDemo PRIVATE -std=c89 -O2 -Wall -Wextra -Werror)
+    target_compile_options(GameKitDemo PRIVATE -std=c89 -O2 -Wall -Wextra -Werror ${GK_68K_C})
     target_link_libraries(GameKitDemo gk_platform)
 endif()
 
@@ -43,3 +43,4 @@ add_test(NAME readme COMMAND ${CMAKE_CTEST_COMMAND}
     --build-generator ${CMAKE_GENERATOR} --build-project Ball --build-options
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DGAMEKIT_DIR=${CMAKE_CURRENT_SOURCE_DIR}
     "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror")
+gk_limit(readme)
