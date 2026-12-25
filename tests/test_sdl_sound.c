@@ -145,6 +145,44 @@ static void Off(void)
     CHECK(Heard(10) == 300);            /* three voices, at the loudest */
 }
 
+/* The hum is there between the sounds, and under them, from end to end. */
+static void Hums(void)
+{
+    static signed char high[GK_SND_TICK], step[GK_SND_TICK];
+    static Sint16 out[400];
+    GkHum one = { high, 0 }, other = { high, 1 }, none = { NULL, 0 };
+    int i, bad = 0;
+
+    sNow += 100;
+    GkSound_On(0);
+    GkSound_On(1);
+    memset(high, 40, sizeof(high));
+    for (i = 0; i < GK_SND_TICK; i++) step[i] = (signed char)(i % 90);
+    GkSound_Hum(one, other);
+    CHECK(Heard(1000) == 60);
+    GkSound_Play(3);
+    CHECK(Heard(185) == 80);
+    GkSound_Hum(one, none);
+    CHECK(Heard(10) == 60);
+    GkSound_On(0);
+    CHECK(Heard(175) == 0);
+    GkSound_On(1);
+    one.at = step;
+    GkSound_Hum(one, none);
+    sSpec.callback(NULL, (Uint8 *)out, sizeof(out));
+    for (i = 0; i + 185 < 400; i++) bad += out[i] != out[i + 185];
+    for (i = 1; i < 185; i++) bad += out[i] - out[i - 1] != ONE && out[i] != 0;
+    CHECK(!bad);
+    memset(high, 127, sizeof(high));    /* too loud: no crackle */
+    one.at = high;
+    GkSound_Hum(one, none);
+    for (sLocks = 0; sLocks < 3;) GkSound_Play(0);
+    CHECK(Heard(10) == 32767 / ONE);
+    GkSound_Hum(none, none);
+    CHECK(Heard(10) == 300);
+    sNow += 100;
+}
+
 static void Closed(void)
 {
     static const unsigned char kRank[1] = { 1 };
@@ -187,6 +225,7 @@ TESTS(Sdl_Sound)
     One();
     Voices();
     Off();
+    Hums();
     Closed();
     Cannot();
 }

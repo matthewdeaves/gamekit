@@ -30,6 +30,11 @@ put 16: 322
 put 32: 392
 get 32: 342
 tidy a name: 936
-music, a tick of 2 voices and a drum: 23322
-music, a tick unheard: 2038
-music, a tick to the hardware: 6460
+music, a tick of 2 voices and a drum: 22704
+music, a tick of 1 voice: 13332
+music, a tick unheard: 1644
+a tick of two loops, halved once: 9418
+music, a tick to the hardware: 6468
+music, the demo's, a tick on average: 24170
+music, the demo's, the dearest tick: 37724
+an effect, a tick: 6444

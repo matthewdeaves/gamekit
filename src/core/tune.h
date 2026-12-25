@@ -83,8 +83,4 @@ void Tune_Fade(Tune *t, short ticks);   /* silent after so many, then over */
  * 0 its time goes on unheard, for a tenth of the work. */
 int Tune_Tick(Tune *t, unsigned char *out);
 
-/* n samples of a slow tick into twice as many of the 370 words that a Mac SE's
- * hardware plays, high bytes only: the low ones are the disk drive's. */
-void Tune_Words(unsigned char *words, const unsigned char *in, short n);
-
 #endif

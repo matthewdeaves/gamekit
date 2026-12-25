@@ -1,4 +1,4 @@
-/* gk_se_fill.h -- The words of the driver's task: only gk_se_music.c and its
+/* gk_se_fill.h -- The words of the driver's task: only gk_se.c and its
  * test include this, within a table. */
     0x2278, 0x027A, 0x2029, 0x0008, 0x660A, 0x6100, 0xFD7A, 0x6100, 0xFD88,
     0x4E75, 0x2040, 0x2028, 0x0028, 0xB0A8, 0x0024, 0x6D06, 0x6100, 0xFEA0,

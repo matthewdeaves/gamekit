@@ -23,3 +23,56 @@ int GkSnd_Read(GkSnd *s, unsigned char *data, long size)
     GkWire_Put32(&w, (unsigned long)s->length);
     return 1;
 }
+
+#if defined(__GNUC__) && defined(__mc68000__)
+/* Each sample into two words, 32 cycles. */
+void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
+{
+#define PUT(a, b) \
+    "move.b (%1)+,%%d0\n\tmove.b %%d0," a "(%0)\n\tmove.b %%d0," b "(%0)\n\t"
+    short eights = (short)(n >> 3), rest = (short)(n & 7);
+
+    __asm__ volatile (
+        "bra 2f\n"
+        "1:\t" PUT("0", "2") PUT("4", "6") PUT("8", "10") PUT("12", "14")
+               PUT("16", "18") PUT("20", "22") PUT("24", "26") PUT("28", "30")
+        "lea 32(%0),%0\n"
+        "2:\tdbra %2,1b\n\tbra 4f\n"
+        "3:\t" PUT("0", "2") "addq.l #4,%0\n"
+        "4:\tdbra %3,3b"
+        : "+a"(words), "+a"(in), "+d"(eights), "+d"(rest)
+        : : "d0", "cc", "memory");
+}
+
+/* About 50 cycles a sample. */
+void GkSnd_Add(unsigned char *out, const signed char *a, short soft_a,
+               const signed char *b, short soft_b)
+{
+#define BOTH \
+    "move.b (%1)+,%%d0\n\tasr.b %4,%%d0\n\tmove.b (%2)+,%%d1\n\tasr.b %5,%%d1\n\t" \
+    "add.b %%d1,%%d0\n\tadd.b %6,%%d0\n\tmove.b %%d0,(%0)+\n\t"
+    short eights = GK_SND_TICK / 8 - 1;         /* and one */
+
+    __asm__ volatile (
+        "1:\t" BOTH BOTH BOTH BOTH BOTH BOTH BOTH BOTH "dbra %3,1b\n\t" BOTH
+        : "+a"(out), "+a"(a), "+a"(b), "+d"(eights)
+        : "d"(soft_a), "d"(soft_b), "d"((short)128)
+        : "d0", "d1", "cc", "memory");
+}
+#else
+void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
+{
+    for (; n > 0; n--, words += 4) words[0] = words[2] = *in++;
+}
+
+void GkSnd_Add(unsigned char *out, const signed char *a, short soft_a,
+               const signed char *b, short soft_b)
+{
+    /* no number below 0 is shifted, which C leaves open */
+    const int zero = 128 - (128 >> soft_a) - (128 >> soft_b);
+    short i;
+
+    for (i = 0; i < GK_SND_TICK; i++)
+        out[i] = (unsigned char)(((a[i] + 128) >> soft_a) + ((b[i] + 128) >> soft_b) + zero);
+}
+#endif

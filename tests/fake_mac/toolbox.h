@@ -298,8 +298,9 @@ typedef struct DCtl {
     Ptr dCtlDriver;
     struct { QElemPtr qHead; } dCtlQHdr;
 } *DCtlPtr, **DCtlHandle;
-void Call_Fill(Ptr fill);       /* in gk_se_music.c on a Mac */
-enum { quietCmd = 3, flushCmd = 4, callBackCmd = 13, volumeCmd = 46, bufferCmd = 81 };
+void Call_Fill(Ptr fill);       /* in gk_se.c on a Mac */
+enum { quietCmd = 3, flushCmd = 4, callBackCmd = 13, freqCmd = 42, volumeCmd = 46,
+       soundCmd = 80, bufferCmd = 81 };
 enum { sampledSynth = 5, initMono = 0x80 };
 #ifdef __powerpc__              /* it returns a struct: see gk_speaker.c */
 NumVersion SndSoundManagerVersion(void);

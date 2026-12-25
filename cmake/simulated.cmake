@@ -13,6 +13,7 @@ target_include_directories(sim_tune PRIVATE ${GK_DEMO_MUSIC_DIR})
 # What they cost, against tests/cycles.txt. A new table is written to
 # out/68k/cycles.txt: look at the difference, then copy it over the old one.
 gk_simulated(cycles FROM tests/cycles.c ON gk_core)
+target_include_directories(sim_cycles PRIVATE ${GK_DEMO_MUSIC_DIR})
 add_test(NAME cycles COMMAND ${CMAKE_COMMAND} -DSIM=${GK_SIM} -DELF=cycles.elf
     -DWANT=${CMAKE_CURRENT_SOURCE_DIR}/tests/cycles.txt -DGOT=cycles.txt
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/same_output.cmake)

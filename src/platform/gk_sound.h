@@ -7,7 +7,9 @@
 #ifndef GK_SOUND_H
 #define GK_SOUND_H
 
-#define GK_SOUND_MOST 32
+#include "gk_snd.h"
+
+#define GK_SOUND_MOST 96
 
 /* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks. How
  * many can be heard at once; 0: this machine cannot play, or lacks the memory,
@@ -17,6 +19,16 @@ void GkSound_Close(void);
 
 /* Of several at once play those that matter most first. */
 void GkSound_Play(short sound);
+/* One of `takes` sounds from `first` on, never the same twice running: for what
+ * is heard often. */
+void GkSound_Take(short first, short takes);
+/* What goes on and on, a motor: two loops added, of GK_SND_TICK signed samples at
+ * GK_SND_RATE, each halved so often; NULL: none. They stay until the next call,
+ * which may come in every picture: only a change costs time. On a Mac SE a sound
+ * takes their place while it lasts, and so does music. A pitch that goes evenly
+ * into a tick, 60.15 Hz times 1, 2, 3 ..., has no seam. */
+typedef struct { const signed char *at; short soft; } GkHum;
+void GkSound_Hum(GkHum one, GkHum other);
 void GkSound_On(int on);                /* off: silent at once */
 
 #endif

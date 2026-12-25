@@ -19,4 +19,12 @@ typedef struct {
  * short, is put right in the data too, for the Mac's Sound Manager reads it. */
 int GkSnd_Read(GkSnd *s, unsigned char *data, long size);
 
+/* n samples into twice as many of the 370 words that a Mac SE's hardware plays
+ * in a tick, high bytes only: the low ones are the disk drive's. */
+void GkSnd_Words(unsigned char *words, const unsigned char *in, short n);
+
+/* A tick of two loops of signed samples, each halved so often, as samples. */
+void GkSnd_Add(unsigned char *out, const signed char *a, short soft_a,
+               const signed char *b, short soft_b);
+
 #endif

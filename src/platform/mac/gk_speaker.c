@@ -2,9 +2,8 @@
  * gk_speaker.c -- see gk_speaker.h. From Deep Ping mac/sound.c eb48e4a, after
  * FuseBots. With Sound Manager 3: three channels, bufferCmd. Before it, a Mac
  * SE with System 6 above all: straight to the Sound Driver, one voice, an
- * asynchronous Write of a free-form record and KillIO to stop it. There is no
- * interrupt code here; while music plays on such a Mac, gk_se_music.c has the
- * driver and is lent the effects.
+ * asynchronous Write of a free-form record and KillIO to stop it. Where gk_se.c
+ * knows the driver, as on an SE, that plays them for a quarter of the work.
  */
 #include <Devices.h>
 #include <Files.h>
@@ -12,20 +11,21 @@
 #include <Sound.h>
 #include <Traps.h>
 #include <string.h>
+#include "gk_leave.h"
 #include "gk_mac.h"
+#include "gk_se.h"
 #include "gk_speaker.h"
-#include "gk_time.h"
 #include "gk_voice.h"
 
 #define DRIVER (-4)             /* .Sound */
 
 static SndChannelPtr sChannel[GK_VOICES];
-static short sVoices, sDriver;
+static short sVoices, sDriver, sSe;
+static SndChannelPtr sHum;      /* one more, once there is something for it */
+static SoundHeader sHumHead;
+static unsigned char sLoop[GK_SND_TICK];
+static short sHums;
 static ParamBlockRec sWrite;    /* the driver's one request */
-static GkSnd sWritten;          /* what it plays, from tick sBegan on */
-static unsigned long sBegan;
-static volatile GkSnd sLent;
-static volatile short sLending;
 
 /* Not SndSoundManagerVersion() on a 68k Mac. It returns a 4-byte struct, which
  * the trap leaves on the stack as Pascal does, but which the compiler expects
@@ -47,8 +47,12 @@ int GkMac_Manager(void)
 
 short GkSpeaker_Open(void)
 {
+    GkLeave_Do(GkSpeaker_Close);
     sDriver = (short)!GkMac_Manager();
-    if (sDriver) return 1;
+    if (sDriver) {
+        sSe = (short)GkSe_Open();
+        return 1;
+    }
     for (sVoices = 0; sVoices < GK_VOICES; sVoices++) {
         sChannel[sVoices] = NULL;
         if (SndNewChannel(&sChannel[sVoices], sampledSynth, initMono, NULL)
@@ -63,23 +67,23 @@ static int Writing(void)
     return *(volatile short *)&sWrite.ioParam.ioResult > 0;
 }
 
-static void Command(short voice, unsigned short what, long at)
+static void Command(SndChannelPtr channel, unsigned short what, long at)
 {
     SndCommand c;
 
     c.cmd = what;
     c.param1 = 0;
     c.param2 = at;
-    (void)SndDoImmediate(sChannel[voice], &c);
+    (void)SndDoImmediate(channel, &c);
 }
 
 void GkSpeaker_Stop(short voice)
 {
     if (!sDriver) {
-        Command(voice, quietCmd, 0);
-        Command(voice, flushCmd, 0);
-    } else if (sLending) {
-        sLent.length = 0;
+        Command(sChannel[voice], quietCmd, 0);
+        Command(sChannel[voice], flushCmd, 0);
+    } else if (sSe) {
+        GkSe_Effect(NULL);
     } else if (Writing()) {
         (void)KillIO(DRIVER);
     }
@@ -99,45 +103,57 @@ static void Write_Out(const GkSnd *s)
     sWrite.ioParam.ioBuffer = (Ptr)form;
     sWrite.ioParam.ioReqCount = (s->length + 6) & ~1L;
     (void)PBWriteAsync(&sWrite);
-    sWritten = *s;
-    sBegan = GkTime_Ticks();
 }
-
-/* The interrupt may look between any two of these. */
-static void Lend(unsigned char *at, long length)
-{
-    sLent.length = 0;                   /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
-    sLent.at = at;
-    sLent.length = length;
-}
-
-/* An effect that plays goes on where it is. */
-void GkMac_Lend(int on)
-{
-    const long gone = (long)(GkTime_Ticks() - sBegan) * GK_SND_TICK;
-
-    sLending = (short)on;
-    sLent.length = 0;
-    if (!on || !Writing()) return;
-    (void)KillIO(DRIVER);
-    /* mull-ignore-next: cxx_lt_to_le, 0 samples are none */
-    if (gone < sWritten.length) Lend(sWritten.at + gone, sWritten.length - gone);
-}
-
-volatile GkSnd *GkMac_Lent(void) { return &sLent; }
 
 void GkSpeaker_Start(short voice, const GkSnd *s)
 {
+    if (sSe) {
+        GkSe_Effect(s);
+        return;
+    }
     GkSpeaker_Stop(voice);
-    if (!sDriver) Command(voice, bufferCmd, (long)(s->at - GK_SND_HEAD));
-    else if (sLending) Lend(s->at, s->length);
+    if (!sDriver) Command(sChannel[voice], bufferCmd, (long)(s->at - GK_SND_HEAD));
     else if (!Writing()) Write_Out(s);
+}
+
+/* The Sound Manager repeats what lies between the loop's points while a note
+ * plays, and reads it anew each time: so new samples need no new command. */
+void GkSpeaker_Hum(const unsigned char *loop)
+{
+    if (sSe) GkSe_Hum(loop);
+    if (sDriver) return;
+    if (loop == NULL) {
+        if (sHums) Command(sHum, quietCmd, 0);
+        sHums = 0;
+        return;
+    }
+    memcpy(sLoop, loop, sizeof(sLoop));
+    if (sHums) return;
+    if (sHum == NULL && SndNewChannel(&sHum, sampledSynth, initMono, NULL) != noErr) return;
+    memset(&sHumHead, 0, sizeof(sHumHead));
+    sHumHead.samplePtr = (Ptr)sLoop;
+    sHumHead.length = sHumHead.loopEnd = sizeof(sLoop);
+    sHumHead.sampleRate = rate11khz;
+    sHumHead.baseFrequency = kMiddleC;
+    Command(sHum, soundCmd, (long)&sHumHead);
+    Command(sHum, freqCmd, kMiddleC);
+    sHums = 1;
 }
 
 void GkSpeaker_Close(void)
 {
+    GkLeave_Forget(GkSpeaker_Close);
+    if (sSe) {
+        GkSe_Effect(NULL);
+        GkSe_Hum(NULL);
+        GkSe_Close();
+        sSe = 0;
+    }
     /* the request and the samples go away with the program: it must end first */
     while (sDriver && Writing()) (void)KillIO(DRIVER);
     for (; sVoices > 0; sVoices--)
         (void)SndDisposeChannel(sChannel[sVoices - 1], true);
+    if (sHum) (void)SndDisposeChannel(sHum, true);
+    sHum = NULL;
+    sHums = 0;
 }

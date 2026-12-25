@@ -8,7 +8,9 @@
 #include "gk_font.h"
 #include "gk_name.h"
 #include "gk_wire.h"
+#include "gk_snd.h"
 #include "tune.h"
+#include "demo_tunes.h"
 #include "tune_data.h"
 
 #define ROW  64                 /* the SE's screen */
@@ -110,13 +112,61 @@ static void Music(void)
     static unsigned char room[2 * 16 * 256], out[TUNE_SLOW], words[740];
     TuneBank bank;
     Tune t;
+    int i;
 
     Make_Bank();
     Tune_Bank(&bank, sBankBytes, room);
     (void)Tune_Start(&t, &bank, kTune, sizeof(kTune));
     COST("music, a tick of 2 voices and a drum", (void)Tune_Tick(&t, out));
+    for (i = 0; i < 23; i++) (void)Tune_Tick(&t, 0);
+    COST("music, a tick of 1 voice", (void)Tune_Tick(&t, out));
     COST("music, a tick unheard", (void)Tune_Tick(&t, 0));
-    COST("music, a tick to the hardware", Tune_Words(words, out, TUNE_SLOW));
+    COST("a tick of two loops, halved once", GkSnd_Add(out, (signed char *)words, 1, (signed char *)words + 9, 1));
+    COST("music, a tick to the hardware", GkSnd_Words(words, out, TUNE_SLOW));
+}
+
+/* The budget: so many hundredths of an SE's time, which has 130,240 cycles in a
+ * tick. The build fails when it is not kept. */
+static void Within(const char *name, unsigned took, unsigned percent)
+{
+    Say(name);
+    Say(": ");
+    Number(took);
+    Say(took > percent * 1302 ? " OVER BUDGET\n" : "\n");
+}
+
+/* The demo's ball, three voices and drums, from end to end and to the hardware */
+static void Whole_Tune(void)
+{
+    static unsigned char room[7 * 16 * 256], out[TUNE_SLOW], words[740];
+    TuneBank bank;
+    Tune t;
+    unsigned sum = 0, most = 0, n;
+
+    Tune_Bank(&bank, kBandSe, room);
+    (void)Tune_Start(&t, &bank, kBallSe, sizeof(kBallSe));
+    for (n = 0; n < 1000; n++) {
+        const unsigned from = (unsigned)Ask(3, 0);
+        unsigned took;
+
+        (void)Tune_Tick(&t, out);
+        GkSnd_Words(words, out, TUNE_SLOW);
+        took = (unsigned)Ask(3, 0) - from - sEmpty;
+        sum += took;
+        if (took > most) most = took;
+    }
+    Within("music, the demo's, a tick on average", sum / n, 20);
+    Within("music, the demo's, the dearest tick", most, 30);
+}
+
+/* What gk_se.c does in a tick of an effect */
+static void Effect(void)
+{
+    static unsigned char in[TUNE_SLOW], words[740];
+    unsigned from = (unsigned)Ask(3, 0);
+
+    GkSnd_Words(words, in, TUNE_SLOW);
+    Within("an effect, a tick", (unsigned)Ask(3, 0) - from - sEmpty, 5);
 }
 
 void Sim_Main(int a, int b)
@@ -130,5 +180,7 @@ void Sim_Main(int a, int b)
     Text();
     Rest();
     Music();
+    Whole_Tune();
+    Effect();
     Ask(0, 0);
 }

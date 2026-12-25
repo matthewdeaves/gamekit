@@ -11,6 +11,8 @@ static void A(void) { strcat(sDone, "a"); }
 static void B(void) { strcat(sDone, "b"); GkLeave_Forget(B); }      /* as a Close does */
 static void C(void) { strcat(sDone, "c"); }
 static void Fails(void) { strcat(sDone, "!"); ExitToShell(); }      /* the system's way out */
+static void D(void) { strcat(sDone, "d"); }
+static void F(void) { strcat(sDone, "f"); }
 static void E(void) { strcat(sDone, "e"); }
 
 static int Ends(const char *done)
@@ -41,8 +43,10 @@ TESTS(Mac_Leave)
     GkLeave_Do(B);
     GkLeave_Do(Fails);
     GkLeave_Do(C);
+    GkLeave_Do(D);
+    GkLeave_Do(F);
     GkLeave_Do(E);                      /* there is no room */
-    CHECK(Ends("c!ba"));
+    CHECK(Ends("fdc!ba"));
     GkLeave_Do(A);
     GkLeave_Forget(A);
     CHECK(sTrap == &sExit && Ends(""));

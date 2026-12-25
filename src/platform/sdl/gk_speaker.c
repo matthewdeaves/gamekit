@@ -5,6 +5,8 @@
 
 /* What a voice has yet to play; the audio thread's, so changed under a lock. */
 static GkSnd sPlaying[GK_VOICES];
+static unsigned char sLoop[GK_SND_TICK];        /* 128 all along: nothing */
+static int sLoopAt;
 static SDL_AudioDeviceID sDevice;
 
 static void SDLCALL Mix(void *unused, Uint8 *stream, int bytes)
@@ -14,14 +16,16 @@ static void SDLCALL Mix(void *unused, Uint8 *stream, int bytes)
 
     (void)unused;
     for (i = 0; i < n; i++) {
-        int sum = 0;
+        int sum = sLoop[sLoopAt] - 128;
 
+        sLoopAt = (sLoopAt + 1) % GK_SND_TICK;
         for (v = 0; v < GK_VOICES; v++) {
             if (sPlaying[v].length <= 0) continue;
             sPlaying[v].length--;
             sum += *sPlaying[v].at++ - 128;
         }
-        out[i] = (Sint16)(sum * (32767 / (128 * GK_VOICES)));
+        sum *= 32767 / (128 * GK_VOICES);
+        out[i] = (Sint16)SDL_clamp(sum, -32767, 32767);
     }
 }
 
@@ -30,6 +34,14 @@ static void Set(short voice, unsigned char *at, long length)
     SDL_LockAudioDevice(sDevice);
     sPlaying[voice].at = at;
     sPlaying[voice].length = length;
+    SDL_UnlockAudioDevice(sDevice);
+}
+
+void GkSpeaker_Hum(const unsigned char *loop)
+{
+    SDL_LockAudioDevice(sDevice);
+    if (loop) SDL_memcpy(sLoop, loop, sizeof(sLoop));
+    else SDL_memset(sLoop, 128, sizeof(sLoop));
     SDL_UnlockAudioDevice(sDevice);
 }
 
@@ -50,6 +62,7 @@ short GkSpeaker_Open(void)
         return 0;
     }
     SDL_zeroa(sPlaying);                        /* what an earlier one left */
+    SDL_memset(sLoop, 128, sizeof(sLoop));
     SDL_PauseAudioDevice(sDevice, 0);
     return GK_VOICES;
 }

@@ -320,35 +320,32 @@ static void Drums(Tune *t, unsigned char *out)
     }
 }
 
-/* All that sound, two at a time; then the drums. */
+/* All that sound, two at a time, an odd one first; then the drums. */
 static void Sum(Tune *t, unsigned char *out)
 {
-    static const signed char kQuiet[TUNE_WAVE];
     const short samples = t->bank->samples;
     TuneVoice *who[TUNE_VOICES];
-    const signed char *wave[TUNE_VOICES + 1];
+    const signed char *wave[TUNE_VOICES];
     const short n = Gather(t, who, wave);
     Pair p;
-    short i, j;
+    short i = 0, j, many;
 
-    wave[n] = kQuiet;
-    for (i = 0; i < n; i += 2) {
-        p.out = out;
-        p.eights = (short)(samples >> 3);
-        p.rest = (short)(samples & 7);
-        for (j = 0; j < 2; j++) {
-            const int real = i + j < n;
-
-            p.wave[j] = wave[i + j];
-            p.phase[j] = real ? who[i + j]->phase : 0;
-            p.step[j] = real ? Sway(who[i + j]) : 0;
-        }
-        if (i == 0) Tune_First(&p);
-        else Tune_More(&p);
-        who[i]->phase = p.phase[0];
-        if (i + 1 < n) who[i + 1]->phase = p.phase[1];
-    }
     if (n == 0) Silence(out, samples);
+    p.eights = out + (samples & ~7);
+    p.end = out + samples;
+    for (; i < n; i = (short)(i + many)) {
+        many = (short)((n - i) & 1 ? 1 : 2);
+        p.out = out;
+        for (j = 0; j < many; j++) {
+            p.wave[j] = wave[i + j];
+            p.phase[j] = who[i + j]->phase;
+            p.step[j] = Sway(who[i + j]);
+        }
+        if (many == 1) Tune_One_First(&p);
+        else if (i == 0) Tune_Pair_First(&p);
+        else Tune_Pair_More(&p);
+        for (j = 0; j < many; j++) who[i + j]->phase = p.phase[j];
+    }
     Drums(t, out);
 }
 
@@ -436,9 +433,4 @@ int Tune_Tick(Tune *t, unsigned char *out)
     /* mull-ignore-next: cxx_lt_to_le, no voice too many is heard */
     else for (v = t->voice; v < end; v++) v->hits = 0;
     return 1;
-}
-
-void Tune_Words(unsigned char *words, const unsigned char *in, short n)
-{
-    Twice(words, in, n);
 }

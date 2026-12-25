@@ -140,7 +140,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_dirty` | what changed, as a few rectangles |
 | `gk_voice` | which voice plays the next sound |
 | `gk_wire` | numbers and names to and from a message, with a limit |
-| `gk_snd` | the samples in a sound's data |
+| `gk_snd` | the samples in a sound's data, and a tick of them for an SE |
 | `gk_name` | players' names, made fit to show |
 | `tune` | the notes of a piece made into samples, a tick at a time |
 
@@ -149,7 +149,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_app` | start and end, menus, how fast the machine is, whose it is |
 | `gk_screen` | the picture on the screen; the monitor and menu bar given back |
 | `gk_input` | what the player and the system did; which keys are down |
-| `gk_sound` | short sounds, the more important one wins |
+| `gk_sound` | short sounds, the more important one wins; a hum for a motor |
 | `gk_tune` | music: pieces with layers, figures in their harmony, fades |
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |

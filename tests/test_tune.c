@@ -467,26 +467,6 @@ static void Demo(void)
     CHECK(Play_Demo(kBand22, sizeof(kBand22), kEnd22, sizeof(kEnd22)) == 1291872433UL);
 }
 
-static void Words(void)
-{
-    unsigned char words[4 * 20 + 1], in[20];
-    int i, n, wrong = 0;
-
-    for (i = 0; i < 20; i++) in[i] = (unsigned char)(i + 1);
-    for (n = 0; n <= 20; n++) {
-        memset(words, 99, sizeof(words));
-        Tune_Words(words, in, (short)n);
-        for (i = 0; i < 20; i++) {
-            const int want = i < n ? in[i] : 99;
-
-            if (words[4 * i] != want || words[4 * i + 2] != want) wrong++;
-            if (words[4 * i + 1] != 99 || words[4 * i + 3] != 99) wrong++;
-        }
-        if (words[80] != 99) wrong++;
-    }
-    CHECK(wrong == 0);                  /* the low bytes are the disk drive's */
-}
-
 TESTS(Test_Tune)
 {
     Make_Bank();
@@ -513,5 +493,4 @@ TESTS(Test_Tune)
     Eight();
     Drum_Of_A_Faded_Tune();
     Demo();
-    Words();
 }

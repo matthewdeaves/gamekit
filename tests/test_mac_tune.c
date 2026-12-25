@@ -231,6 +231,8 @@ static void Known_Driver_Only(void)
     CHECK(!GkTune_Playing() && !GkTune_Figure(0) && sWrites == 0);
 }
 
+static int sSpread;             /* how often the words were written */
+
 static void Plays(void)
 {
     int i;
@@ -240,8 +242,7 @@ static void Plays(void)
     GkTune_Volume(50);                          /* the user's own is not ours */
     GkTune_Play(0, 0);
     CHECK(GkTune_Playing() && sWrites == 1);
-    CHECK(Tick() == 0);                         /* made in one tick, heard in the next */
-    CHECK(Tick() == FIRST && sLast == 128 + FIRST - 0);
+    CHECK(Tick() == FIRST && sLast == 128 + FIRST);
     CHECK(Tick() == FIRST);
     for (i = 2; i < 24; i++) (void)Tick();
     CHECK(Tick() == SECOND && sFills == 0 && sWrites == 1);
@@ -266,80 +267,114 @@ static void Effects_First(void)
     (void)Tick();
     CHECK(Tick() == 90);
     GkSpeaker_Stop(0);
+    memset(data, 1, sizeof(data));              /* it is not looked at any more */
     CHECK(Tick() == 90 && Tick() == SECOND && sKills == 0);
 }
 
-/* It ends: the driver has its task back and the request is done. */
-static void Over(void)
+/* The words are written where they change, and nowhere else. */
+static int Written(int ticks)
 {
     int i;
 
+    sSpread = 0;
+    for (i = 0; i < ticks; i++) {
+        const unsigned char was = sWords[100];
+
+        sWords[100] = 7;
+        (void)Tick();
+        sSpread += sWords[100] != 7;
+        if (sWords[100] == 7) sWords[100] = was;
+    }
+    return sSpread;
+}
+
+/* It ends: silence, for which nothing is written, and the driver is kept for the
+ * next sound; after two seconds it has its task back and the request is done. */
+static void Over(void)
+{
     GkTune_Play(GK_SILENCE, 3);
     CHECK(!GkTune_Playing());
-    for (i = 0; i < 8; i++) (void)Tick();
+    CHECK(Written(8) == 5 && Tick() == 0);
+    CHECK(sQueue != NULL && sFills == 0);
+    CHECK(Written(110) == 0 && sQueue != NULL && sFills == 0);
+    CHECK(Written(20) == 1);                    /* by the driver */
     CHECK(sQueue == NULL && sTask == sRom.b + 0x1000 + 0x02D0 && sFills == 1);
-    CHECK(Tick() == 0);
     GkTune_Play(GK_SILENCE, 3);
     CHECK(sWrites == 1);
     GkTune_Play(2, 0);                          /* once, 36 ticks */
-    for (i = 0; i < 37; i++) CHECK(Tick() == 0 || i > 0);
-    CHECK(!GkTune_Playing());
-    (void)Tick();
-    CHECK(sQueue == NULL && sWrites == 2);
+    CHECK(Written(36) == 36 && sWrites == 2);
+    CHECK(!GkTune_Playing() && Tick() == 0);
 }
 
-/* The driver still has our last silence when the next tune comes, and then an
- * effect, for which the driver is free again. */
+/* Each sound and each tune finds the driver running, and none waits long. */
 static void At_Once(void)
 {
-    static unsigned char data[6 + 100];
-    const int writes = sWrites;
+    static unsigned char data[6 + 185];
     GkSnd s;
     int i;
 
     GkTune_Play(2, 0);
-    for (i = 0; i < 37; i++) (void)Tick();
-    CHECK(!GkTune_Playing() && sQueue != NULL);
-    GkTune_Play(2, 0);
-    CHECK(sWrites == writes + 2 && sQueue && Tick() == 0 && Tick() == FIRST);
-    for (i = 0; i < 40; i++) (void)Tick();
-    CHECK(sQueue == NULL);
-    s.at = data + 6;
-    s.length = 100;
-    GkSpeaker_Start(0, &s);
-    CHECK(sWrites == writes + 3 && sQueue);
+    CHECK(sWrites == 2);
     (void)Tick();
-    sWrites = writes;                           /* for those that follow */
-    sKills = 0;
+    CHECK(Tick() == FIRST);
+    for (i = 0; i < 40; i++) (void)Tick();
+    memset(data, 128 + 50, sizeof(data));
+    s.at = data + 6;
+    s.length = 185;
+    GkSpeaker_Start(0, &s);
+    CHECK(Tick() == 0 && Tick() == 50 && Tick() == 0);
+    CHECK(Written(117) == 0 && sQueue != NULL); /* counted from its end */
+    CHECK(Written(5) == 1 && sQueue == NULL && sWrites == 2);
+    GkSpeaker_Start(0, &s);
+    CHECK(sWrites == 3 && Tick() == 50 && Tick() == 0);
+    GkTune_On(0);
+    CHECK(sKills == 0);
 }
 
-/* An effect that plays goes on in the tune's hands from where it is. */
-static void Takes_Over(void)
+static void Loop(int height)
 {
-    static unsigned char data[6 + 1000];
+    unsigned char loop[185];
+
+    memset(loop, 128 + height, sizeof(loop));
+    GkSpeaker_Hum(loop);
+}
+
+/* A hum is written once, and stays; after an effect or a tune once more. */
+static void Hums(void)
+{
+    static unsigned char data[6 + 370];
     GkSnd s;
+
+    memset(data, 128 + 50, sizeof(data));
+    s.at = data + 6;
+    s.length = 370;
+    Loop(20);
+    (void)Tick();
+    CHECK(Tick() == 20 && Written(300) == 0 && Tick() == 20);
+    Loop(30);
+    CHECK(Tick() == 20 && Tick() == 30 && Written(9) == 0);
+    Loop(31);
+    Loop(32);                                   /* two between two ticks */
+    CHECK(Tick() == 30 && Tick() == 32 && Written(9) == 0);
+    GkSpeaker_Start(0, &s);
+    CHECK(Tick() == 32 && Tick() == 50 && Tick() == 50 && Tick() == 32 && Written(9) == 0);
+}
+
+static void Hum_And_Tune(void)
+{
     int i;
 
-    for (i = 0; i < 1000; i++) data[6 + i] = (unsigned char)(i < 370 ? 140 : 150);
-    s.at = data + 6;
-    s.length = 1000;
-    GkSpeaker_Start(0, &s);
-    CHECK(sWrites == 3);
-    sNow += 2;
-    GkTune_Play(0, 0);
-    CHECK(sWrites == 4 && sKills == 1);
-    (void)Tick();
-    CHECK(Tick() == 22 && Tick() == 22 && Tick() == 22);
-    (void)Tick();
-    CHECK(Tick() == 105);
-    GkTune_On(0);
-    CHECK(sKills == 2 && sQueue == NULL && sTask == sRom.b + 0x1000 + 0x02D0);
-    GkSpeaker_Start(0, &s);
-    CHECK(sWrites == 5 && sQueue);              /* without the tune, to the driver */
-    sNow += 6;                                  /* over, the driver has not said so */
     GkTune_On(1);
+    GkTune_Play(2, 0);
     (void)Tick();
-    CHECK(GkTune_Playing() && Tick() == 105);
+    for (i = 0; i < 36; i++) CHECK(Tick() != 32);
+    CHECK(Tick() == 32 && Written(200) == 0);
+    GkSpeaker_Hum(NULL);
+    CHECK(Tick() == 32 && Tick() == 0 && Written(100) == 0 && sQueue != NULL);
+    CHECK(Written(30) == 1 && sQueue == NULL);
+    Loop(33);
+    CHECK(Tick() == 33 && sWrites == 4);
+    GkSpeaker_Hum(NULL);
 }
 
 /* SysBeep, say: it waits behind us, and gets the driver. */
@@ -347,6 +382,8 @@ static void Somebody_Else(void)
 {
     static ParamBlockRec beep;
 
+    GkTune_Play(0, 0);
+    (void)Tick();
     beep.ioParam.ioRefNum = -4;
     (void)PBWriteAsync(&beep);
     (void)Tick();
@@ -354,13 +391,13 @@ static void Somebody_Else(void)
     (void)Tick();
     CHECK(sQueue == NULL && beep.ioParam.ioResult == 0);
     GkTune_On(1);                               /* and the tune comes back */
-    (void)Tick();
-    CHECK(sTask != sRom.b + 0x1000 + 0x02D0 && GkTune_Playing());
+    CHECK(Tick() == FIRST && sTask != sRom.b + 0x1000 + 0x02D0 && GkTune_Playing());
 }
 
 static void Will_Not(void)
 {
     GkTune_On(0);
+    CHECK(Written(130) > 0 && sQueue == NULL);
     sRefuses = 1;
     GkTune_On(1);
     CHECK(sQueue == NULL);
@@ -370,7 +407,6 @@ static void Will_Not(void)
     CHECK(sQueue == NULL && sTask == NULL);
     sOtherDriver = 0;
     GkTune_Play(0, 0);
-    (void)Tick();
     CHECK(Tick() == FIRST);
 }
 
@@ -392,13 +428,14 @@ TESTS(Mac_Tune)
 {
     Make_Bank();
     Make_Rom();
-    CHECK(GkSpeaker_Open() == 1);
     Known_Driver_Only();
+    CHECK(GkSpeaker_Open() == 1);
     Plays();
     Effects_First();
     Over();
     At_Once();
-    Takes_Over();
+    Hums();
+    Hum_And_Tune();
     Somebody_Else();
     Will_Not();
     Ways_Out();

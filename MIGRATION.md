@@ -330,3 +330,11 @@ call here says so in this list.
   can go. `check.h` is in `tests/help`.
 - `GkNet` has 16 machines, a link may lose more than others, one way alone
   (`GkNet_Loss`), and a machine may stand still (`GkNet_Still`).
+- `GkSound_Open` takes 96 sounds. `GkSound_Take(first, takes)` plays one of
+  several, never the same twice running: the composer's `player/takes.c` is not
+  needed. `GkSound_Hum` keeps a motor going, two loops of a tick each: choose
+  them with the composer's `player/engine.c`, leave out its `Engine_Tick`.
+- On a Mac SE a sound takes 5 % of the time while it lasts, not 20, and begins in
+  0.3 ms, not 2.3. The driver is kept for two seconds after the last one, which
+  costs nothing to speak of; music that ends does not wait for that. FuseBots'
+  `Fill` and all around it can go. The sounds, too, end on every way out.

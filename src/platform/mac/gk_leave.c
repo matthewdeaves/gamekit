@@ -12,7 +12,7 @@
 #include "gk_leave.h"
 
 #define EXIT 0xA9F4             /* the trap */
-#define MOST 4
+#define MOST 6
 
 static UniversalProcPtr sWas, sOurs;    /* sWas NULL: it is as it was */
 static void (*sUndo[MOST])(void);

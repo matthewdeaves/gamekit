@@ -24,7 +24,7 @@
 #define LETTERS 64              /* in a line */
 #define FIELD  112              /* the first row of pixels below the text */
 #define EVENTS 4                /* the last ones shown */
-#define BENCHES 8               /* things measured besides the cells */
+#define BENCHES 12              /* things measured besides the cells */
 #define SETTINGS "GameKit Demo Settings"
 #define REPORT "GameKit Demo Report"
 
@@ -41,6 +41,7 @@ static Mover sMover[CELLS];
 static short sBall[SIDE][4];    /* 4 bytes of mask, 4 of ink; as short: even */
 static char sEvent[EVENTS][LETTERS + 1];
 static int sQuit, sDirect = 1, sSound = 1, sRedraw, sMusic, sLayer = 1;
+static short sGear;
 static int sTunes;              /* what music costs here */
 static unsigned char sLaunches;
 
@@ -126,7 +127,7 @@ static void Draw_Page(void)
     Add_Number(line, "", GkApp_Speed(), ", owner ");
     Add(line, GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
     Write_Line(LINE_WHO, line);
-    Write_Line(LINE_KEYS, "Space: bell  S: sound  B: bench  D: buffer  Esc: quit");
+    Write_Line(LINE_KEYS, "Space: bell  H: hum  S: sound  B: bench  D: buffer  Esc: quit");
     Write_Line(LINE_MUSIC, kMusic[sTunes]);
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
     sRedraw = 0;
@@ -205,6 +206,41 @@ static void Show_One(void) { GkScreen_Touched(100, 200, SIDE, SIDE); GkScreen_Sh
 static void Bell(void) { GkSound_Play(0); }     /* each cuts off the one before */
 static void Show_All(void) { GkScreen_Touched(0, 0, sPic.w, sPic.h); GkScreen_Show(); }
 
+/* The bell sounds for 54 of them on a Mac SE. */
+static void Frame_And_Bell(void)
+{
+    static short n;
+
+    if ((n++ & 31) == 0) Bell();
+    Frame();
+}
+
+/* A motor in three gears, 120 to 240 turns a second; 0: it stands. */
+static void Motor(short gear)
+{
+    static signed char turns[3][GK_SND_TICK];
+    GkHum hum = { NULL, 1 }, none = { NULL, 0 };
+    short i;
+
+    if (gear > 0) {
+        signed char *at = turns[gear - 1];
+
+        /* made once; begun anew at each turn, so that every one is alike */
+        for (i = (short)(at[0] ? GK_SND_TICK : 0); i < GK_SND_TICK; i++)
+            at[i] = (signed char)(60 - 120L * (i * (gear + 1) % GK_SND_TICK) / GK_SND_TICK);
+        hum.at = at;
+    }
+    GkSound_Hum(hum, none);
+}
+
+static void Shift_Gear(void)
+{
+    static short gear;
+
+    gear ^= 1;
+    Motor((short)(gear + 1));
+}
+
 /* How often in a second and a half */
 static long Count(void (*what)(void), unsigned long *ticks)
 {
@@ -227,7 +263,9 @@ static void Bench(void)
         { "input, keys", Pass_Keys }, { "input, mouse too", Pass_Mouse },
         { "input, not busy", Pass_Idle }, { "keys held", Held_Keys },
         { "covered?", Is_Covered }, { "show 24 x 24", Show_One },
-        { "show all", Show_All }, { "a sound begun", Bell }
+        { "show all", Show_All }, { "a sound begun", Bell },
+        { "a frame", Frame }, { "a frame, a sound playing", Frame_And_Bell },
+        { "another hum", Shift_Gear }, { "a frame, a hum", Frame }
     };
     char line[LETTERS + 1] = "";
     unsigned long ticks;
@@ -245,6 +283,7 @@ static void Bench(void)
     }
     GkReport_Line(GkReport_Save(REPORT) & GK_REPORT_SAVED
                   ? "Saved as " REPORT ". A key goes on." : "It cannot be saved.");
+    Motor(0);
     GkSound_Play(0);
     if (GkReport_Show(&sPic, 36000L) == GK_QUIT) sQuit = 1;
     sRedraw = 1;
@@ -340,6 +379,10 @@ static void Do(int c)
     case 'b': Bench(); break;
     case GK_ESC: sQuit = 1; break;
     case 'm': case 'l': case 'f': case 'e': Do_Music(c); break;
+    case 'h':
+        sGear = (short)((sGear + 1) & 3);
+        Motor(sGear);
+        break;
     case 's':
         sSound = !sSound;
         GkSound_On(sSound);

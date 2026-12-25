@@ -6,7 +6,6 @@
 #define GK_MAC_H
 
 #include <Windows.h>
-#include "gk_snd.h"
 
 WindowPtr GkMac_Window(void);
 
@@ -30,9 +29,5 @@ static __inline__ Ptr LowMem(long address)
 
 /* From gk_speaker.c to the music */
 int GkMac_Manager(void);                /* Sound Manager 3 is here */
-/* The music has the driver of an old Mac: effects are lent to it, one at a
- * time, and it plays them itself. What is `length` 0 is over. */
-void GkMac_Lend(int on);
-volatile GkSnd *GkMac_Lent(void);
 
 #endif
