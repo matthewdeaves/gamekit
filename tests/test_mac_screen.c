@@ -102,6 +102,7 @@ void SetRectRgn(RgnHandle r, short left, short top, short right, short bottom)
 {
     int x, y;
 
+    (**r).rgnSize = (long)sizeof(**r);
     EACH(y, x) (**r).at[y][x] = 2 * x >= left && 2 * x < right && 2 * y >= top && 2 * y < bottom;
 }
 
@@ -112,6 +113,7 @@ static void Combine(RgnHandle a, RgnHandle b, RgnHandle to, int way)
 {
     int x, y;
 
+    (**to).rgnSize = (long)sizeof(**to);
     EACH(y, x) {
         int p = (**a).at[y][x], q = (**b).at[y][x];
 
@@ -122,7 +124,6 @@ static void Combine(RgnHandle a, RgnHandle b, RgnHandle to, int way)
 void SectRgn(RgnHandle a, RgnHandle b, RgnHandle to) { Combine(a, b, to, '&'); }
 void UnionRgn(RgnHandle a, RgnHandle b, RgnHandle to) { Combine(a, b, to, '+'); }
 void DiffRgn(RgnHandle a, RgnHandle b, RgnHandle to) { Combine(a, b, to, '-'); }
-Boolean EqualRgn(RgnHandle a, RgnHandle b) { return !memcmp(*a, *b, sizeof(**a)); }
 
 void OffsetRgn(RgnHandle r, short h, short v)
 {
@@ -658,6 +659,10 @@ static void In_Front(const GkPic *p)
     GkMac_Exposed();
     if (!GkScreen_Direct()) CHECK(!Same(p, 0, 0, p->w, p->h));  /* not over it */
     sOurs.visRgn[0]->at[40][40] = 1;
+    CHECK(!GkScreen_Covered());
+    sOurs.visRgn[0]->rgnSize -= 2;              /* the same as far as it goes */
+    CHECK(GkScreen_Covered());
+    sOurs.visRgn[0]->rgnSize += 2;
 }
 
 static void One(const Machine *m, int direct)

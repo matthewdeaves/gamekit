@@ -3,6 +3,7 @@
  * own and two buffers of four ticks. Behind each in the queue stands a
  * callBackCmd, at which the buffer that was played is filled again.
  */
+#include <Memory.h>
 #include <Sound.h>
 #include <string.h>
 #include "gk_mac.h"
@@ -15,18 +16,18 @@ static SndChannelPtr sChannel;
 static SndCallBackUPP sPlayed;
 static GkNextTick sNext;
 static SoundHeader sHead[2];
-static unsigned char sAt[2][TICKS * MOST];
+static Ptr sAt;                 /* both; a Mac SE does without them */
 static short sSamples;
 static volatile short sRunning;
 
 /* 0: nothing is left to be heard. */
 static int Make(short n)
 {
-    unsigned char *at = sAt[n];
+    unsigned char *at = (unsigned char *)sHead[n].samplePtr;
     int some = 0, i;
 
     for (i = 0; i < TICKS; i++, at += sSamples)
-        if ((*sNext)(at)) some = 1;
+        if ((*sNext)(at, 0)) some = 1;
     return some;
 }
 
@@ -76,6 +77,7 @@ static void Close(void)
     Halt();
     (void)SndDisposeChannel(sChannel, true);
     DisposeSndCallBackUPP(sPlayed);
+    DisposePtr(sAt);
     sChannel = NULL;
 }
 
@@ -84,16 +86,19 @@ static int Open(short samples)
     short i;
 
     if (!GkMac_Manager()) return 0;
+    sAt = NewPtr(2L * TICKS * samples);
+    if (sAt == NULL) return 0;
     sPlayed = NewSndCallBackUPP(Played);
     sChannel = NULL;
     if (SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) != noErr) {
+        DisposePtr(sAt);
         DisposeSndCallBackUPP(sPlayed);
         return 0;
     }
     sSamples = samples;
     for (i = 0; i < 2; i++) {           /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         memset(&sHead[i], 0, sizeof(sHead[i]));
-        sHead[i].samplePtr = (Ptr)sAt[i];
+        sHead[i].samplePtr = sAt + i * TICKS * samples;
         sHead[i].length = (unsigned long)(TICKS * samples);
         sHead[i].sampleRate = samples == MOST ? rate22khz : rate11khz;
         sHead[i].baseFrequency = kMiddleC;

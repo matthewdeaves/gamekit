@@ -35,6 +35,7 @@ static const unsigned char *Letter(char c)
 void GkFont_Bytes(unsigned char *to, short row, const char *text, short n, short white, short behind);
 void GkFont_Letters(unsigned short *room, const char *text, short n, short white);
 void GkFont_Doubled(unsigned short *room, const char *text, short n, short half, short white);
+void GkFont_Large(unsigned char *to, short row, const char *text, short n, short white);
 void GkFont_Columns(unsigned char *to, short row, short shift, const unsigned short *room,
                     short bytes, short white, short behind);
 
@@ -71,7 +72,10 @@ static void Line(const GkPic *to, short x, short y, const char *text, short byte
 static void Bits(const GkPic *to, short x, short y, const char *text, short n,
                  short size, const Pen *pen)
 {
-    if (size == 2) {
+    if (size == 2 && !(x & 15) && !pen->behind) {
+        GkFont_Large(to->bits + (long)to->rowBytes * y + (x >> 3), to->rowBytes, text, n,
+                     (short)(pen->white ? -1 : 0));
+    } else if (size == 2) {
         Line(to, x, y, text, (short)(2 * n), 0, pen);
         Line(to, x, (short)(y + 8), text, (short)(2 * n), 4, pen);
     } else if (x & 7) {

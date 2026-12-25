@@ -413,11 +413,20 @@ void GkScreen_Show(void)
 
 /* ---- Other windows and programs ---- */
 
+/* Asked in every picture: EqualRgn, a trap, took 0.3 ms. Two regions with the same
+ * points are the same bytes. */
+static int Is_Whole(void)
+{
+    const MacRegion *seen = *sWindow->visRgn, *all = *sWhole;
+
+    return seen->rgnSize == all->rgnSize && !memcmp(seen, all, (size_t)all->rgnSize);
+}
+
 int GkScreen_Covered(void)
 {
     if (sAway || FrontWindow() != sWindow) return 1;
     /* CopyBits minds what lies over the window, as help does; we must look */
-    return sGlass != NULL && !EqualRgn(sWindow->visRgn, sWhole);
+    return sGlass != NULL && !Is_Whole();
 }
 
 int GkScreen_Pointer(int show)

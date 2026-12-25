@@ -86,7 +86,7 @@ OSErr FlushVol(void *name, short volume);
 typedef struct { short v, h; } Point;
 typedef struct { short top, left, bottom, right; } Rect;
 typedef struct { Ptr baseAddr; short rowBytes; Rect bounds; } BitMap;
-typedef struct Region { unsigned char at[312][416]; } **RgnHandle;     /* of 2 x 2 pixels */
+typedef struct Region { long rgnSize; unsigned char at[312][416]; } MacRegion, **RgnHandle;     /* of 2 x 2 pixels */
 typedef struct Window {
     BitMap portBits;
     Rect portRect;
@@ -167,7 +167,6 @@ void OffsetRgn(RgnHandle r, short h, short v);
 void SectRgn(RgnHandle a, RgnHandle b, RgnHandle to);
 void UnionRgn(RgnHandle a, RgnHandle b, RgnHandle to);
 void DiffRgn(RgnHandle a, RgnHandle b, RgnHandle to);
-Boolean EqualRgn(RgnHandle a, RgnHandle b);
 void PaintRgn(RgnHandle r);
 RgnHandle LMGetGrayRgn(void);
 short LMGetMBarHeight(void);

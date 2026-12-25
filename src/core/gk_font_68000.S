@@ -131,6 +131,38 @@ GkFont_Doubled:
     movem.l (%sp)+,%d3/%a2-%a4
     rts
 
+/* void GkFont_Large(to, short row, const char *text, short n, short white)
+ * Whole large letters on whole words, with their paper: 640 each */
+    .section .text.GkFont_Large,"ax",@progbits
+    .globl  GkFont_Large
+GkFont_Large:
+    movea.l 10(%sp),%a1
+    movem.l %d3/%a2-%a5,-(%sp)
+    movea.l 24(%sp),%a5
+    move.w  28(%sp),%d1
+    movem.w 34(%sp),%d2-%d3
+    lea     kGkFont,%a2
+    lea     kDoubled,%a4
+    jra     2f
+1:  next_letter
+    lea     (%a2,%d0.w),%a3
+    movea.l %a5,%a0
+    addq.l  #2,%a5
+    .rept   8
+    moveq   #0,%d0
+    move.b  (%a3)+,%d0
+    add.w   %d0,%d0
+    move.w  (%a4,%d0.w),%d0
+    eor.w   %d3,%d0
+    move.w  %d0,(%a0)
+    adda.w  %d1,%a0
+    move.w  %d0,(%a0)
+    adda.w  %d1,%a0
+    .endr
+2:  dbra    %d2,1b
+    movem.l (%sp)+,%d3/%a2-%a5
+    rts
+
 /* void GkFont_Columns(to, short row, short shift, room, short bytes, short white,
  *                     short behind)
  * A word of the picture comes from two columns. a1 the top of its rows a0; a2 the
