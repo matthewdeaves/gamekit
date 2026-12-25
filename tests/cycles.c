@@ -4,10 +4,13 @@
  */
 #include <string.h>
 #include "ask.h"
+#include "cycles_mac.h"
 #include "gk_bits1.h"
 #include "gk_dirty.h"
 #include "gk_font.h"
+#include "gk_input.h"
 #include "gk_name.h"
+#include "gk_screen.h"
 #include "gk_wire.h"
 #include "gk_data.h"
 #include "gk_snd.h"
@@ -234,6 +237,39 @@ static void Whole_Tune(void)
     Within("music, the demo's, the dearest tick", most, 30);
 }
 
+#define SHARE(name, call, percent) \
+    do { \
+        sFrom = (unsigned)Ask(3, 0); \
+        call; \
+        Within(name, (unsigned)Ask(3, 0) - sFrom - sEmpty, percent); \
+    } while (0)
+
+/* What a game asks for in every pass. The Mac's own calls in it cost nothing here, and
+ * more than all of this on a Mac: demo/bench-se.txt. */
+static void Passes(void)
+{
+    GkEvent e;
+    GkKeys keys;
+    short i;
+
+    Mac_Is_Open(sBuffer, sScreen);
+    Mac_Mouse(100, 100);
+    (void)GkInput_Next(&e, GK_BUSY | GK_MOUSE);
+    (void)GkInput_Next(&e, GK_BUSY | GK_MOUSE);
+    SHARE("GkInput_Next, nothing new", (void)GkInput_Next(&e, GK_BUSY), 1);
+    SHARE("GkInput_Next, the mouse too, at rest", (void)GkInput_Next(&e, GK_BUSY | GK_MOUSE), 1);
+    Mac_Mouse(101, 100);
+    SHARE("GkInput_Next, the mouse moved", (void)GkInput_Next(&e, GK_BUSY | GK_MOUSE), 2);
+    SHARE("GkInput_Keys", GkInput_Keys(keys), 1);
+    SHARE("GkScreen_Covered", (void)GkScreen_Covered(), 1);
+    GkScreen_Touched(96, 96, 32, 24);
+    SHARE("GkScreen_Show, 32 x 24 out of the buffer", GkScreen_Show(), 3);
+    for (i = 0; i < 6; i++) GkScreen_Touched((short)(16 + 80 * i), (short)(40 * i), 32, 24);
+    SHARE("GkScreen_Show, six of them", GkScreen_Show(), 14);
+    Mac_Is_Open(sScreen, sScreen);
+    SHARE("GkScreen_Touched and _Show without a buffer", (GkScreen_Touched(96, 96, 32, 24), GkScreen_Show()), 1);
+}
+
 /* What gk_se.c does in a tick of an effect */
 static void Effect(void)
 {
@@ -258,5 +294,6 @@ void Sim_Main(int a, int b)
     Hums();
     Whole_Tune();
     Effect();
+    Passes();
     Ask(0, 0);
 }

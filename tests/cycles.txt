@@ -38,17 +38,25 @@ put 16: 322
 put 32: 392
 get 32: 342
 tidy a name: 936
-music, a tick of 2 voices and a drum: 22054
-music, a tick of 1 voice: 12584
-music, unheard, 3 notes begin: 4768
-music, the same in format 3: 4918
-music, a tick of 1 voice, to the hardware: 13866
-music, a tick unheard: 1370
+music, a tick of 2 voices and a drum: 21924
+music, a tick of 1 voice: 12508
+music, unheard, 3 notes begin: 4638
+music, the same in format 3: 4824
+music, a tick of 1 voice, to the hardware: 13822
+music, a tick unheard: 1326
 another hum, halved once: 5582
 music, a tick to the hardware: 6460
 GkSound_Hum, a motor's next loop: 6522
 GkSound_Hum, the same again: 816
-music, the demo's, looked over when it is loaded: 40528
-music, the demo's, a tick on average: 21608
-music, the demo's, the dearest tick: 37278
+music, the demo's, looked over when it is loaded: 25610
+music, the demo's, a tick on average: 21561
+music, the demo's, the dearest tick: 37134
 an effect, a tick: 6444
+GkInput_Next, nothing new: 726
+GkInput_Next, the mouse too, at rest: 1058
+GkInput_Next, the mouse moved: 2182
+GkInput_Keys: 364
+GkScreen_Covered: 114
+GkScreen_Show, 32 x 24 out of the buffer: 2414
+GkScreen_Show, six of them: 11852
+GkScreen_Touched and _Show without a buffer: 292

@@ -8,6 +8,8 @@
 # third for a program that ends with "all within the budget", or it fails: budget_NAME.
 # DATA file... : what the program's own assembler takes in (.incbin), which no compiler
 # tells CMake; AFTER target... makes them.
+# LACKS: names that nothing defines are 0, for a Mac's file whose Toolbox calls the
+# program never reaches; one that it does reach stops the simulator.
 # ${GK_SIM} is the simulator, for a test that looks at the cycles. Where they go:
 #   PROFILE=1 [WHERE=Function] ./sim68k NAME.elf
 include_guard()
@@ -26,7 +28,7 @@ endforeach()
 
 # There is no Mac about it, so it is linked by hand.
 function(gk_simulated name)
-    cmake_parse_arguments(A "" "" "FROM;ON;DATA;AFTER" ${ARGN})
+    cmake_parse_arguments(A "LACKS" "" "FROM;ON;DATA;AFTER" ${ARGN})
     add_library(sim_${name} OBJECT ${A_FROM})
     if(A_DATA)
         set_source_files_properties(${A_FROM} PROPERTIES OBJECT_DEPENDS "${A_DATA}")
@@ -47,6 +49,7 @@ function(gk_simulated name)
     add_custom_command(OUTPUT ${elf} COMMAND_EXPAND_LISTS
         DEPENDS sim_${name} $<TARGET_OBJECTS:sim_${name}> ${A_ON} ${GK_SIM_DIR}/link.ld
         COMMAND ${GK_LD} --gc-sections -e Begin -T ${GK_SIM_DIR}/link.ld -o ${elf}
+            $<$<BOOL:${A_LACKS}>:--unresolved-symbols=ignore-all>
             $<TARGET_OBJECTS:sim_${name}> ${libs} ${GK_LIB_c} ${GK_LIB_gcc})
     add_custom_target(${name}_elf ALL DEPENDS ${elf})
 endfunction()
