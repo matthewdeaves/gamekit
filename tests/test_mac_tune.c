@@ -29,8 +29,10 @@ static int sLoaded, sRoom, sNoRoom;
 static int sNoBank, sWrong;     /* not there; of another kind */
 #ifdef OLD_MAC
 static long sCpu = 1;
+#define LATER 1350              /* reckoned for what goes into the words after it */
 #else
 static long sCpu = 5;
+#define LATER 0
 #endif
 
 static unsigned long sMicros, sCost = 1;        /* what a tick of music takes */
@@ -72,9 +74,9 @@ static int Second_Round(short piece)
 static void Has_No_Time(int kind)
 {
     CHECK(GkTune_Open() == kind);
-    sCost = 2078;
+    sCost = 2078 - LATER;
     CHECK(Second_Round(0) == FIRST);
-    sCost = 2700;
+    sCost = 2700 - LATER;
     GkTune_Play(GK_SILENCE, 0);
     (void)Loudest(16);
     GkTune_Play(0, 0);
@@ -110,7 +112,7 @@ static void Bar_By_Bar(int kind)
     GkTune_Spare(125);
     sCost = 1;
     CHECK(Second_Round(0) == FIRST);
-    sCost = 2700;
+    sCost = 2700 - LATER;
     (void)Loudest(24);
     sCost = 1;
     CHECK(Second_Round(0) < FIRST);
@@ -162,7 +164,11 @@ static Ptr Room(long size)
     return (Ptr)calloc(1, (size_t)size);
 }
 
-Ptr NewPtr(long size) { CHECK(size == 2 * 16 * 256); return Room(size); }
+Ptr NewPtr(long size)               /* the waves; what Sound Manager 3 plays */
+{
+    CHECK(size == 2 * 16 * 256 || size == 8 * 185 || size == 8 * 370);
+    return Room(size);
+}
 void DisposePtr(Ptr p) { CHECK(p != NULL); sRoom--; free(p); }
 
 /* The other way to be heard */
@@ -350,6 +356,7 @@ static void Effects_First(void)
 {
     static unsigned char data[6 + 400];
     GkSnd s;
+    int i;
 
     memset(data, 128 + 90, sizeof(data));
     s.at = data + 6;
@@ -366,6 +373,12 @@ static void Effects_First(void)
     GkSpeaker_Stop(0);
     memset(data, 1, sizeof(data));              /* it is not looked at any more */
     CHECK(Tick() == 90 && Tick() == SECOND && sKills == 0);
+    GkTune_Play(2, 0);
+    (void)Tick();
+    GkSpeaker_Stop(0);                          /* no effect, and the tune loses nothing */
+    CHECK(Tick() == FIRST);
+    GkTune_Play(0, 0);
+    for (i = 0; i < 26; i++) (void)Tick();
 }
 
 /* The words are written where they change, and nowhere else. */
@@ -429,6 +442,14 @@ static void At_Once(void)
     CHECK(sKills == 0);
 }
 
+static void Loop(int height)
+{
+    unsigned char loop[185];
+
+    memset(loop, 128 + height, sizeof(loop));
+    GkSpeaker_Hum(loop);
+}
+
 /* However long after the last one it comes, also while the driver is on its way
  * out: it is heard. */
 static void At_Any_Time(void)
@@ -448,15 +469,16 @@ static void At_Any_Time(void)
         heard = (first == 50) + (Tick() == 50) + (Tick() == 50);
         CHECK(heard == 1 && Tick() == 0);
     }
+    for (i = 112; i < 126; i++) {
+        GkSpeaker_Start(0, &s);
+        for (k = 0; k < i; k++) (void)Tick();
+        Loop(20);
+        (void)Tick();
+        (void)Tick();
+        CHECK(Tick() == 20 && Tick() == 20);
+        GkSpeaker_Hum(NULL);
+    }
     for (k = 0; k < 130; k++) (void)Tick();
-}
-
-static void Loop(int height)
-{
-    unsigned char loop[185];
-
-    memset(loop, 128 + height, sizeof(loop));
-    GkSpeaker_Hum(loop);
 }
 
 /* A hum is written once, and stays; after an effect or a tune once more. */
@@ -483,7 +505,7 @@ static void Hums(void)
     Loop(33);
     (void)Tick();
     GkSpeaker_Stop(0);                          /* no effect: the hum comes all the same */
-    CHECK(Tick() == 32 && Tick() == 33);
+    CHECK(Tick() == 33);
     Loop(32);
     (void)Tick();
     GkSpeaker_Start(0, &s);
@@ -670,6 +692,8 @@ static void None(void)
     sWrong = 0;
     sNoRoom = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
+    sNoRoom = 2;
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoManager = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoManager = 0;
@@ -740,7 +764,7 @@ static void Orders(void)
     GkTune_Begin_At(0);                         /* for the one after it */
     (void)Buffer();
     (void)Buffer();
-    CHECK(Buffer() == 0 || Heard(0) != SECOND);
+    CHECK(Buffer() != 999 && Heard(0) != SECOND);
     CHECK(Heard(3) == SECOND);      /* the take after the fade */
     GkTune_Layers(1);
     GkTune_Play(0, 0);

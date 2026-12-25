@@ -19,7 +19,7 @@ function(gk_test name)
     add_executable(test_${name} tests/test_${A_SOURCE}.c ${A_FROM})
     target_include_directories(test_${name} PRIVATE tests/help
         ${GK_DEMO_MUSIC_DIR} ${A_SEES})
-    target_compile_definitions(test_${name} PRIVATE ${A_WITH})
+    target_compile_definitions(test_${name} PRIVATE GK_DEBUG ${A_WITH})
     target_compile_options(test_${name} PRIVATE -std=gnu89 -O1 -Wall -Wextra -Werror
         -Wno-multichar)
     target_link_libraries(test_${name} gk_core ${A_ON})

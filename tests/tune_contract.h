@@ -9,6 +9,7 @@
 #define TUNE_CONTRACT_H
 
 #include "check.h"
+#include "given.h"
 #include "gk_tune.h"
 
 /* What a call does is heard within 16 ticks. */
@@ -132,8 +133,16 @@ static void Closed_Is_Silent(void)
     GkTune_Close();
 }
 
+/* No numbers but those that the header names */
+static void Given(void)
+{
+    CHECK(Stops(GkTune_Volume, -1) && Stops(GkTune_Volume, 101) && Stops(GkTune_Break, -1));
+    CHECK(!Stops(GkTune_Volume, 0) && !Stops(GkTune_Break, 0) && !Stops(GkTune_Volume, 100));
+}
+
 static void Contract(void)
 {
+    Given();
     Said_Before();
     Break_Ends_With_It();
     Off_And_On();

@@ -24,6 +24,7 @@ typedef struct {
     const unsigned char *figure;
     short figures;
     short samples;              /* a tick: TUNE_SLOW or TUNE_FAST */
+    short words;                /* set it, and Tune_Tick may give TUNE_WORDS */
 } TuneBank;
 
 typedef struct {
@@ -41,6 +42,15 @@ typedef struct {
     unsigned char layer;        /* its bit */
 } TuneVoice;
 
+/* Two voices for one tick, or one. tune_68000.S knows where these lie. */
+typedef struct {
+    unsigned char *out;             /* 0 */
+    const signed char *wave[2];     /* 4, 8 */
+    unsigned long phase[2];         /* 12, 16: a word whole, a word between */
+    unsigned long step[2];          /* 20, 24 */
+    unsigned char *eights, *end;    /* 28, 32: a whole number of eights; before the end */
+} TunePair;
+
 typedef struct {
     const TuneBank *bank;
     const unsigned char *data;  /* 0: nothing plays */
@@ -55,6 +65,9 @@ typedef struct {
     unsigned char layers, heard;    /* asked for; and until the bar ends */
     short fade, faded;          /* 8.8 a tick, and so far */
     unsigned char mute;         /* one bit a voice: for the tests */
+    TuneVoice *who[TUNE_VOICES];    /* they sound; the first `many` in Tune_Words */
+    TunePair pair;
+    short many;
 } Tune;
 
 /* How much memory Tune_Bank wants for a bank, 0 if this is not one. */
@@ -86,5 +99,10 @@ void Tune_Fade(Tune *t, short ticks);   /* silent after so many, then over */
  * bytes are silence then. A tune that loops is never over by itself. With out
  * 0 its time goes on unheard, for a tenth of the work. */
 int Tune_Tick(Tune *t, unsigned char *out);
+/* It gave this, as no more than two voices sound: nothing is in `out`. Before the
+ * next tick this puts them straight into the two words that a Mac SE's hardware has
+ * for each, a quarter faster: the `last` ones lie first there, but are made last. */
+#define TUNE_WORDS 2
+void Tune_Words(Tune *t, unsigned char *words, short last);
 
 #endif

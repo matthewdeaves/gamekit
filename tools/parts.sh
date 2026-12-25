@@ -13,7 +13,7 @@ part() {
     [ "$lines" -lt "$most" ] || over=1
 }
 
-music=$(ls src/studio/* src/core/tune* src/core/chord.h src/platform/gk_tune.h \
+music=$(ls src/studio/* src/core/tune*.[ch] src/core/chord.h src/platform/gk_tune.h \
     src/platform/mac/gk_tune.c src/platform/mac/gk_channel.c src/platform/mac/gk_music.h \
     src/platform/mac/gk_se*)
 all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*)

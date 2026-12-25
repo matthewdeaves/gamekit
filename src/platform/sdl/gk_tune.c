@@ -7,6 +7,7 @@
 #include <SDL.h>
 #include <stdatomic.h>
 #include <stdlib.h>
+#include "gk_given.h"
 #include "gk_tune.h"
 #include "gk_tunes.h"
 #include "shelf.h"
@@ -298,6 +299,7 @@ int GkTune_Figure(short figure)
 
 void GkTune_Break(short ticks)
 {
+    GK_GIVEN(ticks >= 0);
     SDL_LockAudioDevice(sDevice);
     sNow.rest = Samples_Of(ticks);
     SDL_UnlockAudioDevice(sDevice);
@@ -305,6 +307,7 @@ void GkTune_Break(short ticks)
 
 void GkTune_Volume(short percent)
 {
+    GK_GIVEN(percent >= 0 && percent <= 100);
     SDL_LockAudioDevice(sDevice);
     sSaid.volume = (float)percent / 100;
     SDL_UnlockAudioDevice(sDevice);

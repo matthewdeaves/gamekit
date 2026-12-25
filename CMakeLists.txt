@@ -37,6 +37,9 @@ function(gk_layer name)
     if(GK_OWN)
         target_compile_options(${name} PRIVATE -Werror)
     endif()
+    if(GK_PLATFORM STREQUAL "sdl" AND (GK_OWN OR CMAKE_BUILD_TYPE STREQUAL "Debug"))
+        target_compile_definitions(${name} PRIVATE GK_DEBUG)    # see gk_given.h
+    endif()
     if(GK_PLATFORM STREQUAL "mac")
         # what a game does not call is not in it
         target_compile_options(${name} PRIVATE -O2 -ffunction-sections -fdata-sections

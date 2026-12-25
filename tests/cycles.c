@@ -174,6 +174,19 @@ static void Rest(void)
     COST("tidy a name", (void)GkName_Tidy(name, sizeof(name), "Anna", 4, GK_ASCII));
 }
 
+/* As gk_se.c does it */
+static void To_The_Words(Tune *t, unsigned char *words)
+{
+    static unsigned char out[TUNE_SLOW];
+
+    if (Tune_Tick(t, out) == TUNE_WORDS) {
+        Tune_Words(t, words, 9);
+    } else {
+        GkSnd_Words(words, out, 176);
+        GkSnd_Words(words, out, TUNE_SLOW - 176);
+    }
+}
+
 /* All of this, 60 times a second, is what music takes of a Mac SE. */
 static void Music(void)
 {
@@ -188,6 +201,8 @@ static void Music(void)
     COST("music, a tick of 2 voices and a drum", (void)Tune_Tick(&t, out));
     for (i = 0; i < 23; i++) (void)Tune_Tick(&t, 0);
     COST("music, a tick of 1 voice", (void)Tune_Tick(&t, out));
+    bank.words = 1;
+    COST("music, a tick of 1 voice, to the hardware", To_The_Words(&t, words));
     COST("music, a tick unheard", (void)Tune_Tick(&t, 0));
     COST("another hum, halved once", GkSnd_Soft(out, (signed char *)words, 1));
     COST("music, a tick to the hardware", GkSnd_Words(words, out, TUNE_SLOW));
@@ -206,19 +221,19 @@ static void Within(const char *name, unsigned took, unsigned percent)
 /* The demo's ball, three voices and drums, from end to end and to the hardware */
 static void Whole_Tune(void)
 {
-    static unsigned char room[7 * 16 * 256], out[TUNE_SLOW], words[740];
+    static unsigned char room[7 * 16 * 256], words[740];
     TuneBank bank;
     Tune t;
     unsigned sum = 0, most = 0, n;
 
     Tune_Bank(&bank, kBandSe, room);
+    bank.words = 1;
     (void)Tune_Start(&t, &bank, kBallSe, sizeof(kBallSe));
     for (n = 0; n < 1000; n++) {
         const unsigned from = (unsigned)Ask(3, 0);
         unsigned took;
 
-        (void)Tune_Tick(&t, out);
-        GkSnd_Words(words, out, TUNE_SLOW);
+        To_The_Words(&t, words);
         took = (unsigned)Ask(3, 0) - from - sEmpty;
         sum += took;
         if (took > most) most = took;

@@ -5,9 +5,12 @@
 #ifndef GK_MUSIC_H
 #define GK_MUSIC_H
 
-/* Called at interrupt level for the samples of the next tick; 0: it is over.
- * With 0 for `out` an effect has the speaker, and only time goes on. */
-typedef int (*GkNextTick)(unsigned char *out);
+/* Called at interrupt level, with 0 for `last`: the samples of the next tick; 0: it
+ * is over. With 0 for `out` an effect has the speaker, and only time goes on. A Mac
+ * SE may also get GK_WORDS: nothing is made yet, and before the next tick it calls
+ * with its words in place of `out`, for this one: see Tune_Words. */
+#define GK_WORDS 2
+typedef int (*GkNextTick)(unsigned char *out, short last);
 
 typedef struct {
     int  (*open)(short samples);        /* a tick; 0: not on this Mac */

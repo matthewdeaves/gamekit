@@ -273,11 +273,28 @@ static void Takes_And_Rounds(void)
     GkTune_Play(MUSIC_PIECES, 0);
 }
 
+/* Shorter than the end that fades */
+static void Short_Piece(void)
+{
+    Studio *s = Studio_Open(kGkTunes.band, NULL, NULL);
+    StudioPiece piece = kGkTunes.piece[MUSIC_END];
+    float *x;
+    long n;
+
+    piece.orders = 0;
+    piece.ring = 0.01;
+    n = Studio_Sum(s, &piece, 1, RATE, &x);
+    CHECK(n == RATE / 100);
+    free(x);
+    Studio_Close(s);
+}
+
 TESTS(Sdl_Tune)
 {
     int i, k;
 
     Make_Expected();
+    Short_Piece();
     None();
     Waits();
     Figures();

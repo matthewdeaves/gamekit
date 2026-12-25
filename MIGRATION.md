@@ -135,6 +135,9 @@ After 1841b8d (25 December 2026); a game that takes it looks for these names:
   missing: ask it without looking at what Open gave. 0 and 0: this Mac cannot play.
 - A tick of music lost at `GkSound_On(0)`, a hum two seconds after the last sound, a
   figure's low note and `GkClock_Part` after hours: faults cured. Nothing to do.
+- A game that gave other colours while another program was in front, and drew before it
+  had its own again, had wrong ones or a slow screen. f323945, the pin before this one,
+  still does so: it is known, and not worth a cure there.
 - A PC build of type Debug stops at a volume outside 0 to 100 or a break below 0.
 - `GkFile_Write` leaves a locked file and no copy beside it, and gives 0.
 - Windows was never built or tried, so nothing pretends to know it any more.

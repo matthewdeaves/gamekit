@@ -328,7 +328,7 @@ static int Enter_Room(Room *room, double rate, long n, int round)
  * the end fades within the last 50 ms. */
 static long Leave_Room(Room *room, int fine, int fades, float **out)
 {
-    const int fade = (int)(room->rate / 20);
+    const int most = (int)(room->rate / 20), fade = room->n < most ? room->n : most;
     int i;
 
     free(room->wet);

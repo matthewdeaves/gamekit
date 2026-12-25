@@ -47,6 +47,10 @@ numbers.
 
 ## Code
 
+- What a game gives a call lies within what the header names: that is not checked, and
+  a wrong number is the game's fault. Where nothing would show it, `GK_GIVEN` stops a
+  Debug build on a PC (`gk_given.h`). What comes from a network, a disk or a resource
+  is checked, always, where it comes in.
 - C89, 4 spaces, block comments. `short` and `long` for what is stored; `int`
   has 32 bits on every machine here, `long` 64 on a PC.
 - The layers are CMake libraries: a file that reaches further does not compile.

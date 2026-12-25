@@ -416,6 +416,28 @@ static void Low_Figure(void)
     CHECK(t.figure.step == 6311482UL >> 8);     /* C, an octave under C1 */
     Skip(&t, 3);
     CHECK(Next(&t) == 64 + 41);
+    Skip(&t, 6);                        /* over A minor: lower than C1 all the same */
+    CHECK(Tune_Figure(&t, 1));
+    (void)Next(&t);
+    CHECK(t.figure.step == 10614605UL >> 8);
+}
+
+/* A bank or a tune that nobody made so: refused, not played for ever */
+static void Not_Ours(void)
+{
+    unsigned char tune[sizeof(kTune)];
+    Tune t;
+
+    sBankBytes[3] = 8;                  /* samples a tick: the 68000 counts to an odd end */
+    CHECK(Tune_BankSize(sBankBytes, 8) == 0);
+    sBankBytes[3] = 0;
+    CHECK(Tune_BankSize(sBankBytes, 8) == 0);
+    sBankBytes[3] = 2;
+    CHECK(Tune_BankSize(sBankBytes, 8) > 0);
+    sBankBytes[3] = 1;
+    memcpy(tune, kTune, sizeof(tune));
+    tune[9] = (unsigned char)(tune[6] + 1);
+    CHECK(!Tune_Start(&t, &sBank, tune, (long)sizeof(tune)));
 }
 
 /* As many voices as there can be, and a figure */
@@ -450,16 +472,18 @@ static void Drum_Of_A_Faded_Tune(void)
 /* The demo's music from end to end, with all that a game does to it, against
  * what it was when somebody listened. */
 static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
-                               const unsigned char *tune, long size)
+                               const unsigned char *tune, long size,
+                               int straight)
 {
-    static unsigned char room[7 * 16 * 256], out[TUNE_FAST];
+    static unsigned char room[7 * 16 * 256], out[TUNE_FAST], words[4 * TUNE_SLOW];
     unsigned long sum = 5381;
     TuneBank b;
     Tune t;
-    int i, n;
+    int i, n, made, late = 0;
 
     CHECK(Tune_BankSize(bank, bank_size) > 0 && Tune_BankSize(bank, bank_size) <= (long)sizeof(room));
     Tune_Bank(&b, bank, room);
+    b.words = (short)straight;
     memset(&t, 77, sizeof(t));
     CHECK(Tune_Start(&t, &b, tune, size));
     for (n = 0; n < 1000; n++) {
@@ -469,20 +493,33 @@ static unsigned long Play_Demo(const unsigned char *bank, long bank_size,
         if (n == 420) Tune_Break(&t, 40);
         if (n == 700) Tune_Take(&t, 1);
         if (n == 900) Tune_Fade(&t, 90);
-        if (!Tune_Tick(&t, out)) break;
+        made = Tune_Tick(&t, out);
+        if (!made) break;
+        if (made == TUNE_WORDS) {
+            late++;
+            Tune_Words(&t, words, 9);
+            for (i = 0; i < b.samples; i++) {
+                const unsigned char *at = words + 4 * ((i + 9) % b.samples);
+
+                out[i] = at[0];
+                CHECK(at[2] == out[i] && at[1] == 0 && at[3] == 0);
+            }
+        }
         for (i = 0; i < b.samples; i++) sum = (sum * 33 + out[i]) & 0xFFFFFFFFUL;
     }
+    CHECK(straight ? late > 100 && late < n : late == 0);
     return (sum + (unsigned long)n) & 0xFFFFFFFFUL;
 }
 
 static void Demo(void)
 {
-    const unsigned long slow = Play_Demo(kBandSe, sizeof(kBandSe), kBallSe, sizeof(kBallSe));
-    const unsigned long fast = Play_Demo(kBand22, sizeof(kBand22), kBall22, sizeof(kBall22));
+    const unsigned long slow = Play_Demo(kBandSe, sizeof(kBandSe), kBallSe, sizeof(kBallSe), 0);
+    const unsigned long fast = Play_Demo(kBand22, sizeof(kBand22), kBall22, sizeof(kBall22), 0);
 
     CHECK(slow == 3389192767UL);
+    CHECK(Play_Demo(kBandSe, sizeof(kBandSe), kBallSe, sizeof(kBallSe), 1) == slow);
     CHECK(fast == 2231118545UL);
-    CHECK(Play_Demo(kBand22, sizeof(kBand22), kEnd22, sizeof(kEnd22)) == 1291872433UL);
+    CHECK(Play_Demo(kBand22, sizeof(kBand22), kEnd22, sizeof(kEnd22), 0) == 1291872433UL);
 }
 
 TESTS(Test_Tune)
@@ -509,6 +546,7 @@ TESTS(Test_Tune)
     Over_The_Bar();
     Fewer();
     Low_Figure();
+    Not_Ours();
     Eight();
     Drum_Of_A_Faded_Tune();
     Demo();

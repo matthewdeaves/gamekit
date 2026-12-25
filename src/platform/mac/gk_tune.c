@@ -6,6 +6,7 @@
 #include <Gestalt.h>
 #include <Memory.h>
 #include "gk_data.h"
+#include "gk_given.h"
 #include "gk_leave.h"
 #include "gk_music.h"
 #include "gk_time.h"
@@ -40,12 +41,6 @@ static volatile short sWaits;   /* sNext comes after the fade */
 
 /* ---- At interrupt level ---- */
 
-static void New_Bar(void)
-{
-    sSpent = 0;                         /* mull-ignore: cxx_assign_const, a microsecond */
-    sTicks = 0;
-}
-
 static void Begin(void)
 {
     const Piece *p = sPiece;
@@ -60,7 +55,8 @@ static void Begin(void)
     /* mull-ignore-next: cxx_gt_to_ge, equal is equal */
     if (*sHas > sTune.voices) *sHas = sTune.voices;
     Tune_Voices(&sTune, *sHas);
-    New_Bar();
+    sSpent = 0;                         /* mull-ignore: cxx_assign_const, a microsecond */
+    sTicks = 0;
 }
 
 /* A tick is made. Where a bar ends: did it take more than it may? */
@@ -78,7 +74,8 @@ static void Weigh(unsigned long spent)
         if (*sHas < 1) *sHas = 1;       /* mull-ignore: cxx_lt_to_le, 1 is 1 */
         Tune_Voices(&sTune, *sHas);
     }
-    New_Bar();
+    sSpent = 0;                         /* mull-ignore: cxx_assign_const, a microsecond */
+    sTicks = 0;
 }
 
 static void Obey(void)
@@ -95,14 +92,22 @@ static void Obey(void)
     sBreak = sFigure = 0;
 }
 
-static int Next(unsigned char *out)
+static int Next(unsigned char *out, short last)
 {
-    const unsigned long was = GkTime_Micros();
+    unsigned long was;
+    int made;
 
-    Obey();
-    if (Tune_Tick(&sTune, out)) {
-        Weigh(GkTime_Micros() - was);
+    if (last) {
+        Tune_Words(&sTune, out, last);
         return 1;
+    }
+    was = GkTime_Micros();
+    Obey();
+    made = Tune_Tick(&sTune, out);
+    if (made) {
+        was = GkTime_Micros() - was;
+        Weigh(was && made == GK_WORDS ? was + A_VOICE : was);   /* what it has yet to do */
+        return made;
     }
     if (!sWaits) return 0;
     Begin();
@@ -165,7 +170,10 @@ int GkTune_Open(void)
     if (Load(kind)) {
         if (kGkChannel.open(sBank.samples)) sOut = &kGkChannel;
 #if !defined(__powerpc__) && !defined(__ppc__)
-        else if (kGkSe.open(sBank.samples)) sOut = &kGkSe;
+        else if (kGkSe.open(sBank.samples)) {
+            sOut = &kGkSe;
+            sBank.words = 1;
+        }
 #endif
     }
     if (sOut == NULL) {
@@ -233,11 +241,13 @@ int GkTune_Figure(short figure)
 
 void GkTune_Break(short ticks)
 {
+    GK_GIVEN(ticks >= 0);
     sBreak = ticks;
 }
 
 void GkTune_Volume(short percent)
 {
+    GK_GIVEN(percent >= 0 && percent <= 100);
     sPercent = percent;
     if (sOut) sOut->volume(percent);
 }

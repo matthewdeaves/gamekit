@@ -76,6 +76,7 @@ static volatile short sFresh;           /* it is another, though the number be t
 /* The next tick, made in the last */
 static unsigned char sTick[GK_SND_TICK];
 static const unsigned char *volatile sFrom;      /* it is there; NULL: as the hardware has it */
+static int sLate;               /* not yet: the tune puts it into the words itself */
 static short sSame;             /* what it holds: SILENCE, or 0 and 1 a loop */
 static volatile short sQuiet;   /* ticks of silence so far; 0 keeps the driver */
 enum { OTHER = -2, SILENCE = -1 };
@@ -89,10 +90,13 @@ enum { OTHER = -2, SILENCE = -1 };
 static void Copy(void)
 {
     unsigned char *words = SOUND_WORDS;
+    const GkNextTick next = sNext;
 
-    GkSnd_Words(words + 2 * LEAD, sFrom, FIRST);
-    GkSnd_Words(words, sFrom + FIRST, GK_SND_TICK - FIRST);
-    LAST_BYTE = sFrom[GK_SND_TICK - 1];
+    if (!sLate) {
+        GkSnd_Words(words + 2 * LEAD, sFrom, FIRST);
+        GkSnd_Words(words, sFrom + FIRST, GK_SND_TICK - FIRST);
+    } else if (next) (void)(*next)(words, GK_SND_TICK - FIRST);     /* else it was just ended */
+    LAST_BYTE = words[2 * LEAD - 2];
 }
 
 static void Make_Effect(long n)
@@ -106,16 +110,19 @@ static void Make_Effect(long n)
     }
     sEffect.at += n;
     sEffect.length -= n;
-    if (sNext) (void)(*sNext)(NULL);
+    if (sNext) (void)(*sNext)(NULL, 0);
 }
 
 static void Make(void)
 {
     const long n = sEffect.length;
     const short hum = sHum;
+    int made = 0;
 
     sFrom = sTick;
-    if (n > 0 || (sNext && (*sNext)(sTick))) {
+    if (n <= 0 && sNext) made = (*sNext)(sTick, 0);
+    sLate = made == GK_WORDS;
+    if (n > 0 || made) {
         if (n > 0) Make_Effect(n);
         sSame = OTHER;
         sQuiet = 0;
@@ -238,9 +245,9 @@ void GkSe_Effect(const GkSnd *s)
 {
     sEffect.length = 0;         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
     if (s == NULL) {
-        sFrom = NULL;           /* its samples may be given back now: the tick
-                                   before is heard once more, then what is next */
-        sFresh = 1;
+        /* its samples may be given back now: the tick before is heard once more,
+         * then what is next */
+        if (sSame == OTHER && sFrom != sTick) sFrom = NULL;
         return;
     }
     sQuiet = 0;                 /* mull-ignore: cxx_assign_const, any number below LINGER does */
@@ -253,6 +260,7 @@ void GkSe_Hum(const unsigned char *loop)
 {
     const short other = (short)(sHum == 0);
 
+    sQuiet = 0;                 /* mull-ignore: cxx_assign_const, any number below LINGER does */
     if (loop) memcpy(sLoop[other], loop, sizeof(sLoop[other]));
     sHum = (short)(loop ? other : SILENCE);
     sFresh = 1;

@@ -22,6 +22,7 @@
  *       triads: root (0 is C) + 16 if minor, and length in steps
  *       events: note (0 rest, 1 is C1; bit 7: accent) and length in steps
  */
+#include <string.h>
 #include "chord.h"
 #include "tune.h"
 #include "tune_sum.h"
@@ -52,7 +53,8 @@ static unsigned short Get16(const unsigned char *p)
 
 long Tune_BankSize(const unsigned char *data, long size)
 {
-    if (size < 8 || data[0] != 'T' || data[1] != 'B' || data[2] != 2) return 0;
+    if (size < 8 || data[0] != 'T' || data[1] != 'B' || data[2] != 2
+        || data[3] < 1 || data[3] > 2) return 0;
     return (long)data[5] * TUNE_WAVE * TUNE_LEVELS;
 }
 
@@ -68,17 +70,13 @@ void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory)
     b->scaled = to;
     b->figure = b->drum + data[6] * 4;
     b->figures = data[7];
+    b->words = 0;
     wave = (const signed char *)b->figure + data[7] * FIGURE;
     b->hits = wave + data[5] * TUNE_WAVE;
     for (w = 0; w < data[5]; w++, wave += TUNE_WAVE)
         for (l = 0; l < TUNE_LEVELS; l++)
             for (i = 0; i < TUNE_WAVE; i++)
                 *to++ = (signed char)((short)(wave[i] * kLevel[l] + 128) >> 8);
-}
-
-static void Silence(unsigned char *out, short n)
-{
-    while (n-- > 0) *out++ = 128;
 }
 
 static const unsigned char *Section(const Tune *t, short number)
@@ -113,10 +111,11 @@ static void Enter(Tune *t, short number)
 static void Pitch(const TuneBank *b, TuneVoice *v, short note)
 {
     const unsigned char *in = v->instr;
-    const short octave = (short)(note / 12);
+    const short up = (short)(note + 12);        /* a figure's begin an octave under C1 */
+    const short octave = (short)(up / 12 - 1);
     short wave = (short)(octave - in[OCTAVE]);
 
-    v->step = kStep[note % 12] >> (7 - octave);
+    v->step = kStep[up % 12] >> (7 - octave);
     if (b->samples == TUNE_FAST) v->step >>= 1;
     if (wave < 0) wave = 0;             /* mull-ignore: cxx_lt_to_le, 0 is 0 */
     if (wave >= in[WAVES]) wave = (short)(in[WAVES] - 1);
@@ -321,39 +320,78 @@ static void Drums(Tune *t, unsigned char *out)
         if (hits == 0) continue;
         if (hits > t->bank->samples)            /* mull-ignore: cxx_gt_to_ge, equal is equal */
             hits = t->bank->samples;
-        if (!(t->mute >> i & 1)) Add_Hit(out, v->hit, hits);
+        if (!(t->mute >> i & 1)) Tune_Add_Hit(out, v->hit, hits);
         v->hit += hits;
         v->hits = (short)(v->hits - hits);
     }
 }
 
-/* All that sound, two at a time, an odd one first; then the drums. */
-static void Sum(Tune *t, unsigned char *out)
+/* From where one or two voices are now, and to where they came. Written out: a loop
+ * took a 68000 several hundred cycles more in a tick. */
+static void Take_Up(TunePair *p, TuneVoice *const *who, const signed char *const *wave, short many)
+{
+    p->wave[0] = wave[0];
+    p->phase[0] = who[0]->phase;
+    p->step[0] = Sway(who[0]);
+    if (many == 1) return;
+    p->wave[1] = wave[1];
+    p->phase[1] = who[1]->phase;
+    p->step[1] = Sway(who[1]);
+}
+
+static void Put_Down(const TunePair *p, TuneVoice *const *who, short many)
+{
+    who[0]->phase = p->phase[0];
+    if (many > 1) who[1]->phase = p->phase[1];
+}
+
+/* All that sound, two at a time, an odd one first; then the drums, if any hits. */
+static int Sum(Tune *t, unsigned char *out, short hits)
 {
     const short samples = t->bank->samples;
-    TuneVoice *who[TUNE_VOICES];
+    TuneVoice **who = t->who;
     const signed char *wave[TUNE_VOICES];
     const short n = Gather(t, who, wave);
-    Pair p;
-    short i = 0, j, many;
+    TunePair p;
+    short i, many;
 
-    if (n == 0) Silence(out, samples);
+    if (n == 0) memset(out, 128, (size_t)samples);
+    else if (n <= 2 && t->bank->words && !hits) {
+        t->many = n;
+        Take_Up(&t->pair, who, wave, n);
+        return TUNE_WORDS;
+    }
     p.eights = out + (samples & ~7);    /* mull-ignore: cxx_and_to_or, only the 68000 asks: sim_tune */
     p.end = out + samples;
-    for (; i < n; i = (short)(i + many)) {
+    for (i = 0; i < n; i = (short)(i + many)) {
         many = (short)((n - i) & 1 ? 1 : 2);    /* mull-ignore: cxx_sub_to_add, as odd or even */
         p.out = out;
-        for (j = 0; j < many; j++) {
-            p.wave[j] = wave[i + j];
-            p.phase[j] = who[i + j]->phase;
-            p.step[j] = Sway(who[i + j]);
-        }
+        Take_Up(&p, who + i, wave + i, many);
         if (many == 1) Tune_One_First(&p);
         else if (i == 0) Tune_Pair_First(&p);
         else Tune_Pair_More(&p);
-        for (j = 0; j < many; j++) who[i + j]->phase = p.phase[j];
+        Put_Down(&p, who + i, many);
     }
     Drums(t, out);
+    return 1;
+}
+
+static void Straight(Tune *t, unsigned char *words, short samples)
+{
+    TunePair *p = &t->pair;
+
+    p->out = words;
+    p->eights = words + ((samples - 1) & ~7) * 4;       /* mull-ignore: cxx_and_to_or,cxx_sub_to_add, only the 68000 asks */
+    p->end = words + samples * 4;
+    if (t->many == 1) Tune_One_Words(p);
+    else Tune_Pair_Words(p);
+}
+
+void Tune_Words(Tune *t, unsigned char *words, short last)
+{
+    Straight(t, words + 4 * last, (short)(t->bank->samples - last));
+    Straight(t, words, last);
+    Put_Down(&t->pair, t->who, t->many);
 }
 
 int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
@@ -364,7 +402,8 @@ int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
     t->bank = b;
     /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
     if (size < HEAD || tune[0] != 'T' || tune[1] != 'U' || tune[2] != 2
-        || tune[3] * TUNE_SLOW != b->samples || tune[4] > TUNE_VOICES) return 0;
+        || tune[3] * TUNE_SLOW != b->samples || tune[4] > TUNE_VOICES
+        || tune[9] > tune[6]) return 0;
     t->data = tune;
     t->voices = tune[4];
     t->sections = tune[6];
@@ -421,10 +460,11 @@ static int Goes_On(Tune *t)
 int Tune_Tick(Tune *t, unsigned char *out)
 {
     TuneVoice *v = t->voice, *const end = v + t->voices;
+    short hits = 0;
 
     if (!t->data || !Goes_On(t)) {
         t->data = 0;
-        if (out) Silence(out, t->bank->samples);
+        if (out) memset(out, 128, (size_t)t->bank->samples);
         return 0;
     }
     t->left--;
@@ -433,11 +473,12 @@ int Tune_Tick(Tune *t, unsigned char *out)
         if (v->left == 0 && v->at) Event(t, v);
         if (v->drums || !(v->on | v->held)) v->left--;
         else Shape(v);
+        hits |= v->hits;
     }
     if (t->figure.at && t->figure.left == 0) Next_Of_Figure(t);
     if (t->figure.on) Shape(&t->figure);
-    if (out) Sum(t, out);
+    if (out) return Sum(t, out, hits);
     /* mull-ignore-next: cxx_lt_to_le, no voice too many is heard */
-    else for (v = t->voice; v < end; v++) v->hits = 0;
+    for (v = t->voice; v < end; v++) v->hits = 0;
     return 1;
 }
