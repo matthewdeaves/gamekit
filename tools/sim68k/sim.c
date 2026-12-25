@@ -802,7 +802,7 @@ int main(int argc, char **argv)
     spent = calloc(MEM / 2, sizeof(*spent));
     if (!spent) return 2;
     for (i = 2; i < argc && i < 10; i++) R[i - 2] = (u32)atoi(argv[i]);
-    R[15] = MEM - 16;
+    R[15] = MEM - 4096;                  /* SIM_FREE in ask.h */
     do {
         before = cycles;
         count++;

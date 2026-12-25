@@ -13,12 +13,6 @@ typedef struct {
     unsigned char behind;       /* 0xFF: what is behind the letter stays */
 } Pen;
 
-/* White ink is black ink in a picture turned round. */
-#define INK(old, bits, white, behind) \
-    (((((old) ^ (white)) & (behind)) | (bits)) ^ (white))
-
-#define EIGHT(row) row row row row row row row row  /* asks no row for the end */
-
 static const unsigned char *Letter(char c)
 {
     unsigned n = (unsigned)(unsigned char)c - GK_FONT_FIRST;
@@ -91,51 +85,15 @@ static const unsigned char kDouble[16] = {      /* 4 bits, each twice */
     0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
 };
 
-/* n letters on whole bytes, as nearly all text is: any slower, and a line of
- * news alone makes a Mac SE late. */
-static void Small(unsigned char *top, const char *text, short n, const Pen pen)
+/* What the assembler draws, for every other machine: byte by byte across the text,
+ * a letter's `left` highest bits in the byte at `top`, the others in the next */
+static void Bits(const GkPic *to, short x, short y, const char *text, short n,
+                 short size, const Pen *pen)
 {
-    for (; n > 0; n--, top++) {
-        const unsigned char *g = Letter(*text++);
-        unsigned char *p = top;
-
-        if (!pen.behind) {
-            EIGHT(*p = (unsigned char)(*g++ ^ pen.white); p += pen.row;)
-        } else if (pen.white) {
-            EIGHT(*p &= (unsigned char)~*g++; p += pen.row;)
-        } else {
-            EIGHT(*p |= *g++; p += pen.row;)
-        }
-    }
-}
-
-/* The same twice as large: an alarm must not make it late either. */
-static void Double(unsigned char *top, const char *text, short n, const Pen pen)
-{
-    for (; n > 0; n--, top += 2) {
-        const unsigned char *g = Letter(*text++);
-        unsigned char *p = top;
-        short r;
-
-        for (r = 8; r > 0; r--, g++) {
-            unsigned char left = kDouble[*g >> 4], right = kDouble[*g & 15];
-
-            p[0] = (unsigned char)INK(p[0], left, pen.white, pen.behind);
-            p[1] = (unsigned char)INK(p[1], right, pen.white, pen.behind);
-            p += pen.row;
-            p[0] = (unsigned char)INK(p[0], left, pen.white, pen.behind);
-            p[1] = (unsigned char)INK(p[1], right, pen.white, pen.behind);
-            p += pen.row;
-        }
-    }
-}
-
-/* Between bytes, `left` (1 to 7) of a byte's pixels in the first. */
-static void Across(unsigned char *top, const char *text, short n, short size,
-                   short left, const Pen *pen)
-{
+    const short left = (short)(8 - (x & 7));
     const unsigned white = pen->white ? 0xFFFF : 0;
     const unsigned behind = pen->behind ? 0xFFFF : ~(0xFFU << left);
+    unsigned char *top = to->bits + (long)to->rowBytes * y + (x >> 3);
     short i, r;
 
     for (i = 0; i < n * size; i++, top++) {
@@ -145,23 +103,13 @@ static void Across(unsigned char *top, const char *text, short n, short size,
         for (r = 0; r < 8 * size; r++, p += pen->row) {
             unsigned bits = size == 1 ? g[r]
                 : kDouble[i & 1 ? g[r >> 1] & 15 : g[r >> 1] >> 4];
-            unsigned v = INK((unsigned)p[0] << 8 | p[1], bits << left,
-                             white, behind);
+            unsigned v = (unsigned)p[0] << 8 | (left < 8 ? p[1] : 0);
 
+            v = (((v ^ white) & behind) | bits << left) ^ white;    /* white ink: black in a picture turned round */
             p[0] = (unsigned char)(v >> 8);
-            p[1] = (unsigned char)v;
+            if (left < 8) p[1] = (unsigned char)v;
         }
     }
-}
-
-static void Bits(const GkPic *to, short x, short y, const char *text, short n,
-                 short size, const Pen *pen)
-{
-    unsigned char *top = to->bits + (long)to->rowBytes * y + (x >> 3);
-
-    if (x & 7) Across(top, text, n, size, (short)(8 - (x & 7)), pen);
-    else if (size == 1) Small(top, text, n, *pen);
-    else Double(top, text, n, *pen);
 }
 #endif
 

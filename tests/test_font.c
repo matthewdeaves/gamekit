@@ -5,7 +5,7 @@
 #include "gk_font.h"
 #include "plain.h"
 
-#define ROW  8
+#define ROW  10                /* bytes: the picture is a part of a wider one */
 #define HIGH 20
 #define WIDE 60                 /* pixels: the last of a row are not in it ... */
 #define ALL  64                 /* ... or are */
@@ -30,15 +30,15 @@ static void One(const char *text, int deep, int x, int y, int ink, int paper,
                 int size)
 {
     GkPic got, want;
-    int bytes = HIGH * (deep ? WIDE : ROW), wide = !deep && y % 3 == 0 ? ALL : WIDE, i;
+    int wide = !deep && y % 3 == 0 ? ALL : WIDE, bytes, i;
 
-    for (i = 0; i < bytes; i++)
-        sGot[(int)sizeof(sWant) - bytes + i] = sWant[i] = (unsigned char)Roll(256);
-    got.bits = sGot + sizeof(sWant) - bytes;        /* up to the edge */
     got.rowBytes = (short)(deep ? WIDE : ROW);
     got.w = (short)wide;
     got.h = HIGH;
     got.deep = (short)deep;
+    bytes = All_Of(&got);
+    got.bits = sGot + sizeof(sWant) - bytes;        /* up to the edge */
+    for (i = 0; i < bytes; i++) got.bits[i] = sWant[i] = (unsigned char)Roll(256);
     want = got;
     want.bits = sWant;
     for (i = 0; text[i]; i++) {

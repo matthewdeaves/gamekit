@@ -1,14 +1,9 @@
-/* plain.h -- The slow, plain reference for what draws: one pixel; and memory
- * after whose end nothing may be touched, not even to read. */
+/* plain.h -- The slow, plain reference for what draws: one pixel. */
 #ifndef PLAIN_H
 #define PLAIN_H
 
 #include "gk_pic.h"
-#ifndef SIMULATED
-#include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
-#endif
+#include "edge.h"
 
 static void Dot(const GkPic *p, int x, int y, int colour)
 {
@@ -24,23 +19,11 @@ static void Dot(const GkPic *p, int x, int y, int colour)
     *at = (unsigned char)(colour ? *at | bit : *at & ~bit);
 }
 
-/* `size` bytes with a forbidden page after them; the simulator, which stops
- * at odd addresses instead, has a plain array. */
-static unsigned char *Up_To_The_Edge(size_t size)
+/* From the first byte of a picture to its last: a part of another has no more of its
+ * last row than its own width, in whole words. */
+static int All_Of(const GkPic *p)
 {
-#ifdef SIMULATED
-    static short array[900];
-
-    (void)size;
-    return (unsigned char *)array;
-#else
-    size_t page = (size_t)sysconf(_SC_PAGESIZE), room = (size / page + 1) * page;
-    char *all = (char *)mmap(NULL, room + page, PROT_READ | PROT_WRITE,
-                             MAP_PRIVATE | MAP_ANON, -1, 0);
-
-    if (all == MAP_FAILED || mprotect(all + room, page, PROT_NONE)) abort();
-    return (unsigned char *)all + room - size;
-#endif
+    return (p->h - 1) * p->rowBytes + (p->deep ? (p->w + 1) / 2 : (p->w + 15) / 16) * 2;
 }
 
 #endif

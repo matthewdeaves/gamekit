@@ -33,13 +33,13 @@ static void Compare(int row, int less, int deep, const short *at, int frame)
 
     for (i = 0; i < (int)sizeof(sWant); i++, v += 0x35)
         sGot[i] = sWant[i] = (unsigned char)(v ^ v >> 8);
-    got.bits = sGot + sizeof(sWant) - HIGH * row;
     got.rowBytes = (short)row;
     got.w = (short)((deep ? row : row * 8) - less);
     got.h = (short)(1 + Roll(HIGH));
     got.deep = (short)deep;
+    got.bits = sGot + sizeof(sWant) - All_Of(&got);
     want = got;
-    want.bits = sWant + sizeof(sWant) - HIGH * row;
+    want.bits = sWant + sizeof(sWant) - All_Of(&got);
     Plain(&want, at[0], at[1], at[2] > FAR ? FAR : at[2], at[3] > FAR ? FAR : at[3], colour, frame);
     if (frame) GkPic_Frame(&got, at[0], at[1], at[2], at[3], (short)colour);
     else GkPic_Fill(&got, at[0], at[1], at[2], at[3], (short)colour);

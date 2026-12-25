@@ -15,6 +15,9 @@ static int Ask(int trap, int v)
     if (trap == 3) __asm__ volatile ("trap #3" : "+d"(d0) : : "memory");
     return d0;
 }
+/* After it there is no memory; the last SIM_FREE bytes are the program's own. */
+#define SIM_END  0x800000UL
+#define SIM_FREE 4096
 #define Say(s)    Ask(2, (int)(s))
 #define Number(n) Ask(1, (int)(n))
 

@@ -184,28 +184,27 @@ lower:
     move.w  %d2,%d1
     move.w  6(%a3),%d5
     movea.w %d3,%a3
-    sub.w   %d0,%d5
+    sub.w   %d0,%d5                 /* columns from x to the picture's edge */
     move.w  %d0,%d4
     jlt     left
     cmp.w   %d5,%d6
     jle     1f
     move.w  %d5,%d6
-1:  moveq   #32,%d5
-    sub.w   %d6,%d5
-    cmp.w   #32,%d5
-    jge     gone                    /* w <= 0 */
+1:  tst.w   %d6
+    jle     gone
+    moveq   #32,%d3
+    sub.w   %d6,%d3
     moveq   #-1,%d2
-    lsl.l   %d5,%d2
+    lsl.l   %d3,%d2
     lsr.w   #4,%d4
     add.w   %d4,%d4
     adda.w  %d4,%a2
     and.w   #15,%d0
-    cmp.w   %d0,%d5
+    cmp.w   %d0,%d3
     jlt     spilling                /* shift + w > 32 */
-    sub.w   %d4,%d3
-    subq.w  #4,%d3
-    jlt     last_word
-within:
+    add.w   %d0,%d5
+    cmp.w   #16,%d5
+    jle     last_word               /* of the picture, which may be a part of another */
     move.l  %a1,%d3
     jeq     opaque
     tst.w   %d0
@@ -220,15 +219,13 @@ last_word:
     jne     to_left
     jra     anywhere
 left:
-    cmp.w   #4,%d3
-    jlt     anywhere
+    add.w   %d0,%d5
+    cmp.w   #32,%d5
+    jlt     anywhere                /* a picture that may cut it on the right too */
     move.w  %d6,%d2
     add.w   %d0,%d2
     jle     gone                    /* nothing of it is in */
-    cmp.w   %d5,%d6
-    jle     1f
-    move.w  %d5,%d6
-1:  moveq   #32,%d5
+    moveq   #32,%d5
     sub.w   %d6,%d5
     moveq   #-1,%d2
     lsl.l   %d5,%d2
@@ -257,6 +254,7 @@ above:
     jeq     1f
     suba.l  %d2,%a1
 1:  add.w   %d1,%d7
+    jle     gone                    /* also a sum too far below 0 for a word */
     moveq   #0,%d1
     jra     below
 spilling:

@@ -46,7 +46,8 @@ static void Noise(unsigned char *p, int n)
     }
 }
 
-/* The picture, of which `got` has the size and the rows, ends with the memory. */
+/* The picture, of which `got` has the size and the rows, ends with the memory: where
+ * it is narrower than its rows, it is a part of a larger one. */
 static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
 {
     GkPic want;
@@ -61,9 +62,9 @@ static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
     memset(sArt + (CELL_HIGH - r) * STEP, 0, (size_t)(r * STEP));
     Noise(sGot, (int)sizeof(sWant));
     memcpy(sWant, sGot, sizeof(sWant));
-    got.bits = sGot + sizeof(sWant) - got.h * got.rowBytes;
+    got.bits = sGot + sizeof(sWant) - All_Of(&got);
     want = got;
-    want.bits = sWant + sizeof(sWant) - got.h * got.rowBytes;
+    want.bits = sWant + sizeof(sWant) - All_Of(&got);
     c.mask = masked ? sArt : 0;
     c.bits = sArt + 4;
     c.step = STEP;
@@ -108,12 +109,31 @@ static void Cells_Everywhere(void)
         for (i = 0; i < 4; i++)
             for (masked = 0; masked < 2; masked++) {
                 One_Cell(Shape(x & 1 ? ROW * 8 : 80, HIGH, ROW), x, 3, kWide[i], 5, masked);
-                if (FEWER > 1) continue;        /* no forbidden page there */
                 One_Cell(Shape(ROW * 8, HIGH, ROW), x, HIGH - 3, kWide[i], 5, masked);
                 /* its last row is the memory's, and nothing is cut below */
                 One_Cell(Shape(ROW * 8, HIGH, ROW), x, HIGH - 5, kWide[i], 5, masked);
             }
     for (x = 0; x < 48; x++) One_Cell(Shape(48 * 8, 8, 48), x, 1, 24, 5, 1);    /* a wide one */
+}
+
+/* Every place in a narrow part of a larger picture */
+static void Cells_In_A_Part(void)
+{
+    int part, x, w;
+
+    for (part = 8; part <= 72; part += 8)
+        for (x = -32; x <= part; x++)
+            for (w = 8; w <= 32; w += 8) One_Cell(Shape(part, 8, ROW), x, 5, w, 5, Roll(2));
+}
+
+/* Less than nothing, as far away as a short can say */
+static void Cells_Of_Nothing(void)
+{
+    static const short kFar[3] = { -32768, 0, 32767 };
+    int i;
+
+    for (i = 0; i < 81; i++) One_Cell(Shape(ROW * 8, HIGH, ROW), kFar[i % 3], kFar[i / 3 % 3],
+                                      i / 9 % 3 - 1, i / 27 - 1, i & 1);
 }
 
 static void One_Copy(int toRow, int fromRow, int first, int end, int rows)
@@ -164,5 +184,7 @@ TESTS(Bits1)
     sGot = Up_To_The_Edge(sizeof(sWant));
     Cells_At_Random();
     Cells_Everywhere();
+    Cells_In_A_Part();
+    Cells_Of_Nothing();
     Copies();
 }

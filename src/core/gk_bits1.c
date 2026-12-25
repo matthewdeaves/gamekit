@@ -123,27 +123,30 @@ void GkCell_Anywhere(const GkPic *to, short x, short y, const GkCell1 *cell);
 void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
 {
     Rows r;
-    short w = cell->w, at, room;
+    int w = cell->w, h = cell->h;           /* not all sums fit in a short */
+    short at, room;
 
-    r.h = cell->h;
     r.bits = cell->bits;
     r.mask = cell->mask;
     r.step = cell->step;
     if (y < 0) {                            /* mull-ignore: cxx_lt_to_le, by 0 rows */
         r.bits -= (long)y * r.step;
         if (r.mask) r.mask -= (long)y * r.step;
-        r.h = (short)(r.h + y);
+        h += y;
         y = 0;
     }
-    if (y + r.h > to->h) r.h = (short)(to->h - y);  /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    if (x + w > to->w) w = (short)(to->w - x);      /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    /* mull-ignore-next: cxx_le_to_lt, the loops for a PC do nothing 0 times; the 68000 test sees it */
-    if (r.h <= 0 || w <= 0 || x + w <= 0) return;
+    if (h > to->h - y) h = to->h - y;       /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    if (w > to->w - x) w = to->w - x;       /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    if (w <= 0) return;
+    /* mull-ignore-next: cxx_le_to_lt, 0 rows and 0 columns are nothing; the 68000 test sees it */
+    if (h <= 0 || x + w <= 0) return;
+    r.h = (short)h;
     r.toRow = to->rowBytes;
     r.wide = 0xFFFFFFFFU << (32 - w);
     r.shift = (short)(x & 15);
     at = (short)((x >> 4) * 2);             /* the first word's bytes */
-    room = (short)(r.toRow - at);           /* from there to the row's end */
+    room = (short)(((to->w + 15) >> 4) * 2 - at);   /* to the picture's edge: a part of another
+                                             * has no more in its last row */
     r.to = to->bits + (long)y * r.toRow + at;
 
     /* OverEdge does all of them, slowly; the others only where they have room */
