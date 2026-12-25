@@ -361,3 +361,13 @@ call here says so in this list.
   or a battle what it can spare. The composer's `player/speed.c` is not needed,
   nor is music in play forbidden on a Mac SE any more, if the piece is made for
   it: `macse/` must hold it, and its first voices must carry it alone.
+- `GkBits1_Copy`, `GkBits1_Cell`, `GkPic_Fill` and `GkPic_Frame` cost a 68000 10 to
+  60 % less (`tests/cycles.txt`) and draw the same. A game changes nothing, and
+  its own loops for whole rows (`Moves_Rows` of the racer) can go. A cell whose
+  rows are four bytes of mask and four of ink is the cheapest.
+- New: `GkBits1_Pack` and `GkBits1_Packed` for `Blit1_Pack` and `Blit1_DrawList`
+  of FuseBots, which goes through its plan itself now: one call a sprite, cut at
+  the sides by itself. The lower part of a sprite is a `GkPacked1` of its own.
+- New: `gk_tiles1.h` for `Copy_Tiles` and `Show_Tiles`, the same arguments.
+- Built for a 68000, GameKit's CMakeLists.txt turns on the language ASM. The
+  toolchain of Retro68 has it.

@@ -57,6 +57,13 @@ static void Fill1(unsigned char *p, short row, short x, short w, short h, int in
     }
 }
 
+#if defined(__GNUC__) && defined(__mc68000__)
+/* GkPic_Fill itself is in gk_pic_68000.S, and comes here with a deep picture and
+ * with a row of more than 64 bytes. */
+void GkFill_Anywhere(const GkPic *to, short x, short y, short w, short h,
+                     short colour);
+#define GkPic_Fill GkFill_Anywhere
+#endif
 void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
                 short colour)
 {
@@ -86,6 +93,7 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
     }
     for (p += x; h > 0; h--, p += to->rowBytes) memset(p, colour, (size_t)w);
 }
+#undef GkPic_Fill
 
 void GkPic_Frame(const GkPic *to, short x, short y, short w, short h,
                  short colour)

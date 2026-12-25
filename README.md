@@ -138,7 +138,8 @@ Each header is one screen long and is the manual of its part.
 | Plain C, `src/core` | |
 |---|---|
 | `gk_pic` | a picture in memory, 1 or 8 bits a pixel; fill, frame |
-| `gk_bits1` | cells with a mask, and copies, in 1 bit |
+| `gk_bits1` | cells with a mask, packed ones for what is drawn often, and copies, in 1 bit |
+| `gk_tiles1` | tiles of 24 x 24 in 1 bit, copied by a grid |
 | `gk_font` | text in one 8 x 8 font |
 | `gk_dirty` | what changed, as a few rectangles |
 | `gk_voice` | which voice plays the next sound |
@@ -160,7 +161,9 @@ Each header is one screen long and is the manual of its part.
 | `gk_report` | what a timing build found, on the screen and in a file |
 | `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the stack, the menu bar, the window for dialogs, what is undone at the end |
 
-What the calls cost on a 68000 is in `tests/cycles.txt` (processor cycles, a
+The loops of `gk_pic`, `gk_bits1` and `gk_tiles1` are written for a 68000 too, in the
+files `*_68000.S`; the C beside them is what every other machine runs and what
+the tests hold them to. What the calls cost on a 68000 is in `tests/cycles.txt` (processor cycles, a
 Mac SE has some 7.8 million a second) and `demo/bench-se.txt` (an emulated SE).
 
 ## Taking it into a game

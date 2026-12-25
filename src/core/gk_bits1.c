@@ -1,5 +1,6 @@
 /* gk_bits1.c -- see gk_bits1.h. Blit1_Cell and Copy_Rect from FuseBots
  * src/blit1.c 4c764c8, which the 68000 assembler comes from too. */
+#include <string.h>
 #include "gk_bits1.h"
 #include "gk_pixels.h"
 
@@ -18,98 +19,6 @@ typedef struct {
     unsigned int wide;          /* the w leftmost bits */
 } Rows;
 
-#ifdef FOR_68000
-#define ROW_IN \
-        "1: move.l (%[mask]),%[m]\n\t" \
-        "and.l %[wide],%[m]\n\t" \
-        "move.l (%[bits]),%[s]\n\t" \
-        "and.l %[m],%[s]\n\t"
-#define ROW_SHIFT \
-        "lsr.l %[shift],%[m]\n\t" \
-        "lsr.l %[shift],%[s]\n\t"
-#define ROW_OUT \
-        "not.l %[m]\n\t" \
-        "and.l (%[to]),%[m]\n\t" \
-        "or.l %[s],%[m]\n\t" \
-        "move.l %[m],(%[to])\n\t" \
-        "adda.l %[step],%[mask]\n\t" \
-        "adda.l %[step],%[bits]\n\t" \
-        "adda.l %[toRow],%[to]\n\t" \
-        "dbra %[n],1b"
-#define ROWS(body) \
-    __asm__ volatile(body \
-        : [mask] "+a" (mask), [bits] "+a" (bits), [to] "+a" (to), \
-          [n] "+d" (n), [m] "=&d" (m), [s] "=&d" (s) \
-        : [wide] "d" (r->wide), [shift] "d" (shift), [step] "r" (step), \
-          [toRow] "r" (toRow) \
-        : "cc", "memory")
-
-/* The loop of Within for a masked cell. GCC would keep the steps on the stack
- * and ask for the mask in every row. */
-static void MaskedWithin(const Rows *r)
-{
-    const unsigned char *bits = r->bits, *mask = r->mask;
-    unsigned char *to = r->to;
-    long step = r->step, toRow = r->toRow;
-    unsigned int m, s, shift = (unsigned int)r->shift;
-    short n = (short)(r->h - 1);            /* dbra counts down to -1 */
-
-    if (shift == 0) ROWS(ROW_IN ROW_OUT);
-    else ROWS(ROW_IN ROW_SHIFT ROW_OUT);
-}
-#undef ROW_IN
-#undef ROW_SHIFT
-#undef ROW_OUT
-#undef ROWS
-
-/* The loop of Spilling for a masked cell. Turned round to the right, what falls
- * off a long comes back at its top: `fell` are those bits of the high word, and
- * they belong to the word after the long. */
-static void MaskedSpilling(const Rows *r)
-{
-    const unsigned char *bits = r->bits, *mask = r->mask;
-    unsigned char *to = r->to;
-    unsigned int m, s, m2, s2;
-    int n = r->h - 1;
-
-    __asm__ volatile(
-        "1: move.l (%[mask]),%[m]\n\t"
-        "and.l %[wide],%[m]\n\t"
-        "move.l (%[bits]),%[s]\n\t"
-        "and.l %[m],%[s]\n\t"
-        "ror.l %[shift],%[m]\n\t"
-        "swap %[m]\n\t"
-        "move.w %[m],%[m2]\n\t"
-        "and.w %[fell],%[m2]\n\t"
-        "eor.w %[m2],%[m]\n\t"
-        "swap %[m]\n\t"
-        "ror.l %[shift],%[s]\n\t"
-        "swap %[s]\n\t"
-        "move.w %[s],%[s2]\n\t"
-        "and.w %[fell],%[s2]\n\t"
-        "eor.w %[s2],%[s]\n\t"
-        "swap %[s]\n\t"
-        "not.l %[m]\n\t"              /* the long */
-        "and.l (%[to]),%[m]\n\t"
-        "or.l %[s],%[m]\n\t"
-        "move.l %[m],(%[to])\n\t"
-        "not.w %[m2]\n\t"             /* the word after it */
-        "and.w 4(%[to]),%[m2]\n\t"
-        "or.w %[s2],%[m2]\n\t"
-        "move.w %[m2],4(%[to])\n\t"
-        "adda.l %[step],%[mask]\n\t"
-        "adda.l %[step],%[bits]\n\t"
-        "adda.l %[toRow],%[to]\n\t"
-        "dbra %[n],1b"
-        : [mask] "+a" (mask), [bits] "+a" (bits), [to] "+a" (to),
-          [n] "+d" (n), [m] "=&d" (m), [s] "=&d" (s), [m2] "=&d" (m2),
-          [s2] "=&d" (s2)
-        : [wide] "d" (r->wide), [shift] "d" (r->shift),
-          [fell] "d" (~(0xFFFFU >> r->shift)), [step] "a" ((long)r->step),
-          [toRow] "a" ((long)r->toRow)
-        : "cc", "memory");
-}
-#else
 static void MaskedWithin(const Rows *r)
 {
     const unsigned char *bits = r->bits, *mask = r->mask;
@@ -124,7 +33,6 @@ static void MaskedWithin(const Rows *r)
         PUT32(to, v);
     }
 }
-#endif
 
 static void OpaqueWithin(const Rows *r)
 {
@@ -159,12 +67,6 @@ static void Spilling(const Rows *r)
     unsigned int wide = r->wide, m = wide;
     short h = r->h, shift = r->shift, back = (short)(16 - r->shift);
 
-#ifdef FOR_68000
-    if (mask) {
-        MaskedSpilling(r);
-        return;
-    }
-#endif
     for (; h > 0; h--, bits += step, to += toRow) {
         unsigned int s, v;
         unsigned short rest;
@@ -212,6 +114,12 @@ static void OverEdge(const Rows *r, short from, short end)
     }
 }
 
+#ifdef FOR_68000
+/* GkBits1_Cell itself is in gk_bits1_68000.S, and comes here with a picture
+ * two bytes wide, cut at the side. */
+void GkCell_Anywhere(const GkPic *to, short x, short y, const GkCell1 *cell);
+#define GkBits1_Cell GkCell_Anywhere
+#endif
 void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
 {
     Rows r;
@@ -248,124 +156,98 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
                   (short)(room < 6 ? room >> 1 : 3));   /* mull-ignore: cxx_lt_to_le, half of 6 is 3 */
 }
 
+#undef GkBits1_Cell
+
+/* ---- Packed cells ---- */
+
+void GkBits1_Pack(GkPacked1 *to, const GkCell1 *cell, unsigned int *room)
+{
+    const unsigned int wide = 0xFFFFFFFFU << (32 - cell->w);
+    const unsigned char *bits = cell->bits, *mask = cell->mask;
+    unsigned int *at8 = room + 2 * cell->h;
+    short r, end = 0;
+
+    to->cell = *cell;
+    to->first = 0;
+    for (r = 0; r < cell->h; r++, bits += cell->step) {
+        unsigned int m = wide, ink;
+
+        if (mask) {
+            m &= GET32(mask);
+            mask += cell->step;
+        }
+        ink = GET32(bits) & m;
+        if (m) {
+            if (end == 0) to->first = r;
+            end = (short)(r + 1);
+        }
+        room[2 * r] = ~m;
+        room[2 * r + 1] = ink;
+        at8[2 * r] = ~(m >> 8);
+        at8[2 * r + 1] = ink >> 8;
+    }
+    to->rows = (short)(end - to->first);
+    to->at0 = room + 2 * to->first;
+    to->at8 = at8 + 2 * to->first;
+}
+
+#ifndef FOR_68000
+static void Packed(const GkPic *to, unsigned char *p, const GkPacked1 *packed, short shift)
+{
+    const unsigned int *pair = shift < 8 ? packed->at0 : packed->at8;
+    const short down = (short)(shift & 7), up = (short)(16 - down);
+    short h;
+
+    for (h = packed->rows; h > 0; h--, pair += 2, p += to->rowBytes) {
+        unsigned int v = (GET32(p) & ~(~pair[0] >> down)) | pair[1] >> down;
+        unsigned int off = ~pair[0] << up & 0xFFFF;
+
+        PUT32(p, v);
+        if (off) PUT16(p + 4, (GET16(p + 4) & ~off) | (pair[1] << up & 0xFFFF));
+    }
+}
+
+void GkBits1_Packed(const GkPic *to, short x, short y, const GkPacked1 *packed)
+{
+    const GkCell1 *cell = &packed->cell;
+    const short at = (short)((x >> 4) * 2);
+
+    /* mull-ignore-next: cxx_lt_to_le,cxx_gt_to_ge, the slower way */
+    if (x < 0 || y < 0 || x + cell->w > to->w || y + cell->h > to->h || at + 6 > to->rowBytes)
+        GkBits1_Cell(to, x, y, cell);
+    else
+        Packed(to, to->bits + (long)(y + packed->first) * to->rowBytes + at, packed, (short)(x & 15));
+}
+#endif
+
 /* ---- Copies ---- */
 
-/* One unit (byte, word or long) of each row, down the rows, so that no row asks
- * what shape it is: its place in `to` and `from` is then behind us. */
 #ifdef FOR_68000
-/* Moves of `bytes` bytes of code, then on to the next row; four rows to a turn,
- * entered in the middle when rows are left over. */
-#define NEXT_ROW "adda.l %[fromStep],%[s]\n\t" "adda.l %[toStep],%[d]\n\t"
-#define FOUR_ROWS(moves, bytes, toBy, fromBy) \
-    do { \
-        unsigned char *d = to; \
-        const unsigned char *s = from; \
-        short turns = (short)((rows - 1) >> 2); \
-        __asm__ volatile( \
-            "jmp 1f(%%pc,%[in].w)\n\t" \
-            "1: " moves NEXT_ROW moves NEXT_ROW moves NEXT_ROW moves NEXT_ROW \
-            "dbra %[turns],1b" \
-            : [d] "+a" (d), [s] "+a" (s), [turns] "+d" (turns) \
-            : [in] "d" ((short)((-rows & 3) * ((bytes) + 4))), \
-              [toStep] "r" ((long)(toBy)), [fromStep] "r" ((long)(fromBy)) \
-            : "cc", "memory"); \
-    } while (0)
-#define DOWN(size, bytes, put, get) \
-    do { \
-        FOUR_ROWS("move." size " (%[s]),(%[d])\n\t", 2, toRow, fromRow); \
-        to += (bytes); \
-        from += (bytes); \
-    } while (0)
-
-/* Three bytes a row, a tile of 24 pixels: along each row once beats down it
- * twice. */
-#define ALONG(first, second) \
-    FOUR_ROWS("move." first " (%[s])+,(%[d])+\n\t" \
-              "move." second " (%[s])+,(%[d])+\n\t", 4, toRow - 3, fromRow - 3)
-static void Three(unsigned char *to, short toRow, const unsigned char *from,
-                  short fromRow, short odd, short rows)
+/* GkBits1_Copy itself is in gk_bits1_68000.S, and comes here with what it has no
+ * loop for: more than 64 bytes, and bytes at odd addresses beside even ones. */
+void GkCopy_Pieces(unsigned char *to, short toRow, const unsigned char *from,
+                   short fromRow, short first, short end, short rows);
+void GkCopy_Pieces(unsigned char *to, short toRow, const unsigned char *from,
+                   short fromRow, short first, short end, short rows)
 {
-    if (odd) ALONG("b", "w");
-    else ALONG("w", "b");
+    if (first & 1) {
+        GkBits1_Copy(to, toRow, from, fromRow, first, (short)(first + 1), rows);
+        first++;
+    }
+    if (end & 1) {
+        end--;
+        GkBits1_Copy(to, toRow, from, fromRow, end, (short)(end + 1), rows);
+    }
+    for (; first + 64 < end; first = (short)(first + 64))
+        GkBits1_Copy(to, toRow, from, fromRow, first, (short)(first + 64), rows);
+    GkBits1_Copy(to, toRow, from, fromRow, first, end, rows);
 }
 #else
-#define DOWN(size, bytes, put, get) \
-    do { \
-        unsigned char *d = to; \
-        const unsigned char *s = from; \
-        short k; \
-        for (k = rows; k > 0; k--, d += toRow, s += fromRow) put(d, get(s)); \
-        to += (bytes); \
-        from += (bytes); \
-    } while (0)
-#endif
-#define GET8(p)     (*(p))
-#define PUT8(p, v)  (*(p) = (v))
-
-#define NARROW 2                /* up to so many longs a row go down too */
-
-/* So many longs, more than none, of each row. */
-static void Longs(unsigned char *to, short toRow, const unsigned char *from,
-                  short fromRow, short longs, short rows)
-{
-    long toSkip = toRow - 4L * longs, fromSkip = fromRow - 4L * longs;
-#ifdef FOR_68000
-    /* eight to a turn, entered in the middle like DOWN's; one is 2 bytes */
-    short turns = (short)((longs - 1) >> 3), k;
-    const void *in;
-
-    rows--;
-    __asm__ volatile(
-        "lea 2f(%%pc,%[skip].w),%[in]\n"
-        "1: move.w %[turns],%[k]\n\t"
-        "jmp (%[in])\n"
-        "2: move.l (%[s])+,(%[d])+\n\t" "move.l (%[s])+,(%[d])+\n\t"
-        "move.l (%[s])+,(%[d])+\n\t" "move.l (%[s])+,(%[d])+\n\t"
-        "move.l (%[s])+,(%[d])+\n\t" "move.l (%[s])+,(%[d])+\n\t"
-        "move.l (%[s])+,(%[d])+\n\t" "move.l (%[s])+,(%[d])+\n\t"
-        "dbra %[k],2b\n\t"
-        "adda.l %[fromSkip],%[s]\n\t"
-        "adda.l %[toSkip],%[d]\n\t"
-        "dbra %[rows],1b"
-        : [d] "+a" (to), [s] "+a" (from), [rows] "+d" (rows), [k] "=&d" (k),
-          [in] "=&a" (in)
-        : [skip] "d" ((short)((-longs & 7) * 2)), [turns] "d" (turns),
-          [toSkip] "r" (toSkip), [fromSkip] "r" (fromSkip)
-        : "cc", "memory");
-#else
-    short k;
-
-    for (; rows > 0; rows--, to += toSkip, from += fromSkip)
-        for (k = longs; k > 0; k--, to += 4, from += 4) PUT32(to, GET32(from));
-#endif
-}
-
 void GkBits1_Copy(unsigned char *to, short toRow, const unsigned char *from,
                   short fromRow, short first, short end, short rows)
 {
-    short n = (short)(end - first), longs;
-
-    if (n <= 0 || rows <= 0) return;        /* mull-ignore: cxx_le_to_lt, of 0 bytes nothing is copied */
-    to += first;
-    from += first;
-#ifdef FOR_68000
-    if (n == 3) {
-        Three(to, toRow, from, fromRow, (short)(first & 1), rows);
-        return;
-    }
-#endif
-    if (first & 1) {                        /* mull-ignore: cxx_and_to_or, slower on a PC; a 68000 stops */
-        DOWN("b", 1, PUT8, GET8);
-        n--;
-    }
-    longs = (short)(n >> 2);
-    if (longs > NARROW) {                   /* mull-ignore: cxx_gt_to_ge,cxx_gt_to_le, only the speed */
-        Longs(to, toRow, from, fromRow, longs, rows);
-        to += 4L * longs;
-        from += 4L * longs;
-    } else {
-        for (; longs > 0; longs--) DOWN("l", 4, PUT32, GET32);
-    }
-    if (n & 2) DOWN("w", 2, PUT16, GET16);
-    if (n & 1) DOWN("b", 1, PUT8, GET8);
+    if (end <= first) return;
+    for (to += first, from += first; rows > 0; rows--, to += toRow, from += fromRow)
+        memcpy(to, from, (size_t)(end - first));
 }
+#endif

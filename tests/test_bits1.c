@@ -11,9 +11,13 @@
 #define STEP  8                 /* a cell's mask and picture woven together */
 #define CELL_HIGH 36
 #define LINES 9                 /* rows of a copy: more than two turns of four */
+#define COPY_WIDE 132           /* bytes: more than two Mac SE screens */
+#define COPY_SIZE (LINES * COPY_WIDE)
 
 static unsigned char *sGot;     /* no row after the picture: a forbidden page */
 static unsigned char sWant[(HIGH + GUARD) * ROW];
+static unsigned char sBefore[sizeof(sWant)];
+static unsigned int sRoom[GK_PACK1_LONGS(CELL_HIGH)];
 static unsigned char sArt[CELL_HIGH * STEP];
 
 static int Is_Set(const unsigned char *row, int x)
@@ -32,29 +36,37 @@ static void Plain_Cell(const GkPic *to, int x, int y, const GkCell1 *c)
                 Dot(to, x + i, y + r, Is_Set(c->bits + r * c->step, i));
 }
 
+/* Bytes without a multiplication or a division each: a simulator is slow. */
 static void Noise(unsigned char *p, int n)
 {
-    while (n-- > 0) *p++ = (unsigned char)Roll(256);
+    unsigned v = (unsigned)Roll(32768) + 1;
+
+    for (; n > 0; n--) {
+        v = v >> 1 ^ (v & 1 ? 0xB400U : 0);
+        *p++ = (unsigned char)(v ^ v >> 8);
+    }
 }
 
-static void One_Cell(int x, int y, int w, int h, int wide, int high, int masked)
+/* The picture, of which `got` has the size and the rows, ends with the memory. */
+static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
 {
-    GkPic got, want;
+    GkPic want;
     GkCell1 c;
+    GkPacked1 packed;
     int r;
 
     Noise(sArt, (int)sizeof(sArt));
     for (r = 0; r < CELL_HIGH; r++)             /* rows with nothing in them */
         if (Roll(5) == 0) memset(sArt + r * STEP, 0, 4);
+    if (Roll(4) == 0) memset(sArt, 0, (size_t)(Roll(CELL_HIGH + 1) * STEP));
+    r = Roll(4) ? 0 : Roll(CELL_HIGH + 1);
+    memset(sArt + (CELL_HIGH - r) * STEP, 0, (size_t)(r * STEP));
     Noise(sGot, (int)sizeof(sWant));
     memcpy(sWant, sGot, sizeof(sWant));
-    got.bits = sGot + GUARD * ROW;
-    got.rowBytes = ROW;
-    got.w = (short)wide;
-    got.h = (short)high;
-    got.deep = 0;
+    memcpy(sBefore, sGot, sizeof(sWant));
+    got.bits = sGot + sizeof(sWant) - HIGH * got.rowBytes;
     want = got;
-    want.bits = sWant + GUARD * ROW;
+    want.bits = sWant + sizeof(sWant) - HIGH * got.rowBytes;
     c.mask = masked ? sArt : 0;
     c.bits = sArt + 4;
     c.step = STEP;
@@ -63,16 +75,35 @@ static void One_Cell(int x, int y, int w, int h, int wide, int high, int masked)
     GkBits1_Cell(&got, (short)x, (short)y, &c);
     Plain_Cell(&want, x, y, &c);
     CHECK(memcmp(sGot, sWant, sizeof(sWant)) == 0);
+    if (w > GK_PACK1_W) return;
+    memcpy(sGot, sBefore, sizeof(sWant));
+    GkBits1_Pack(&packed, &c, sRoom);
+    GkBits1_Packed(&got, (short)x, (short)y, &packed);
+    CHECK(memcmp(sGot, sWant, sizeof(sWant)) == 0);
+}
+
+static GkPic Shape(int wide, int high, int row)
+{
+    GkPic pic;
+
+    pic.bits = 0;
+    pic.w = (short)wide;
+    pic.h = (short)high;
+    pic.rowBytes = (short)row;
+    pic.deep = 0;
+    return pic;
 }
 
 static void Cells_At_Random(void)
 {
     int n;
 
-    for (n = 0; n < 60000 / (FEWER * FEWER); n++)
-        One_Cell(Roll(150) - 40, Roll(80) - 38, 1 + Roll(32),
-                 1 + Roll(CELL_HIGH), 1 + Roll(ROW * 8), 1 + Roll(HIGH),
-                 Roll(4));
+    for (n = 0; n < 60000 / (FEWER * FEWER); n++) {
+        int row = Roll(2) ? ROW : 2 + 2 * Roll(ROW / 2);
+
+        One_Cell(Shape(1 + Roll(row * 8), 1 + Roll(HIGH), row), Roll(row * 8 + 54) - 40,
+                 Roll(80) - 38, 1 + Roll(32), 1 + Roll(CELL_HIGH), Roll(4));
+    }
 }
 
 /* Every x for the widths that games use, whole and cut at the right. */
@@ -84,41 +115,49 @@ static void Cells_Everywhere(void)
     for (x = -33; x <= ROW * 8; x++)
         for (i = 0; i < 4; i++)
             for (masked = 0; masked < 2; masked++) {
-                One_Cell(x, 3, kWide[i], 5, x & 1 ? ROW * 8 : 80, HIGH, masked);
+                One_Cell(Shape(x & 1 ? ROW * 8 : 80, HIGH, ROW), x, 3, kWide[i], 5, masked);
                 if (FEWER > 1) continue;        /* no forbidden page there */
-                One_Cell(x, HIGH - 3, kWide[i], 5, ROW * 8, HIGH, masked);
+                One_Cell(Shape(ROW * 8, HIGH, ROW), x, HIGH - 3, kWide[i], 5, masked);
             }
 }
 
 static void One_Copy(int toRow, int fromRow, int first, int end, int rows)
 {
-    static unsigned char from[LINES * 48];
-    int i, bad = 0;
+    static union { unsigned char at[COPY_SIZE]; short even; } from, got, want;
+    int y;
 
-    Noise(sGot, LINES * 48);
-    Noise(from, LINES * 48);
-    memcpy(sWant, sGot, LINES * 48);
-    GkBits1_Copy(sGot, (short)toRow, from, (short)fromRow, (short)first,
+    Noise(got.at, COPY_SIZE);
+    Noise(from.at, COPY_SIZE);
+    memcpy(want.at, got.at, COPY_SIZE);
+    GkBits1_Copy(got.at, (short)toRow, from.at, (short)fromRow, (short)first,
                  (short)end, (short)rows);
-    for (i = 0; i < LINES * toRow; i++) {
-        int x = i % toRow, y = i / toRow;
-
-        bad += sGot[i] != (y < rows && x >= first && x < end
-                           ? from[y * fromRow + x] : sWant[i]);
-    }
-    CHECK(bad == 0);
+    for (y = 0; y < rows && end > first; y++)
+        memcpy(want.at + y * toRow + first, from.at + y * fromRow + first, (size_t)(end - first));
+    CHECK(memcmp(got.at, want.at, COPY_SIZE) == 0);
 }
 
 /* Every start and end of a row, the two sides with rows of their own. */
 static void Copies(void)
 {
-    int toRow, fromRow, first, end;
+    static const short kRow[] = { 4, 6, 18, 34, 50, 64, COPY_WIDE };
+    const int kinds = (int)(sizeof(kRow) / sizeof(kRow[0]));
+    int kind, first, end;
 
-    for (toRow = 4; toRow <= 48; toRow += FEWER > 1 ? 14 : 2)
-        for (fromRow = 6; fromRow <= 48; fromRow += 6)
-            for (first = 0; first <= toRow && first <= fromRow; first++)
-                for (end = first - 1; end <= toRow && end <= fromRow; end++)
-                    One_Copy(toRow, fromRow, first, end, Roll(LINES + 1));
+    for (kind = 0; kind < kinds * kinds; kind++) {
+        const int toRow = kRow[kind / kinds], fromRow = kRow[kind % kinds];
+
+        for (first = 0; first <= toRow && first <= fromRow; first++)
+            for (end = first - 1; end <= toRow && end <= fromRow; end++)
+                if (!Roll(FEWER)) One_Copy(toRow, fromRow, first, end, Roll(LINES + 1));
+    }
+    if (FEWER == 1) return;
+    /* each of the 68000's loops, with each number of rows left over */
+    for (end = 1; end < COPY_WIDE; end++)
+        for (kind = 1; kind <= 8; kind++) {
+            const int odd = kind > 4;
+
+            One_Copy(COPY_WIDE, COPY_WIDE, odd, end + odd, kind);
+        }
 }
 
 TESTS(Bits1)

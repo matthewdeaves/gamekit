@@ -46,6 +46,11 @@ endfunction()
 
 # Plain C: no Toolbox, no SDL
 file(GLOB GK_CORE CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.c)
+if(CMAKE_SYSTEM_NAME MATCHES "Retro68")
+    enable_language(ASM)        # the inner loops for a 68000; the C beside them is the reference
+    file(GLOB GK_68000 CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.S)
+    list(APPEND GK_CORE ${GK_68000})
+endif()
 gk_layer(gk_core FROM ${GK_CORE} SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
 target_compile_options(gk_core PRIVATE -pedantic)
 

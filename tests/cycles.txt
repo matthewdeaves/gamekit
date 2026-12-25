@@ -1,34 +1,50 @@
-cell 16, on the word grid: 2752
-cell 16, off it by 5: 3326
-cell 16, off it by 12: 3774
-cell 24, on it: 3648
-cell 24, off it by 12: 6960
-cell 32, on it: 4544
-cell 32, off it by 5: 8034
-cell 32, over the left edge: 15258
-cell 32, over the right edge: 12074
-cell 24 without a mask, on it: 3188
-cell 24 without a mask, off it by 12: 5462
-copy 16 x 16: 1240
-copy 24 x 24: 1652
-copy 48 x 24: 2656
-copy 64 x 64: 5854
-copy 128 x 64: 9268
-copy the screen: 131458
-20 letters: 8882
-20 letters over a picture: 10124
-20 letters between bytes: 43326
-20 large letters: 50734
-fill 64 x 64: 6358
-fill 16 x 16 at 7: 1550
-fill 200 x 20 at 19: 5356
-frame 64 x 64: 8836
-dirty, a new one: 672
+cell 16, on the word grid: 2324
+cell 16, off it by 5: 2902
+cell 16, off it by 12: 3350
+cell 24, on it: 3084
+cell 24, off it by 12: 5030
+cell 32, on it: 3844
+cell 32, off it by 5: 7314
+cell 32, over the left edge: 5702
+cell 32, over the right edge: 6170
+cell 32 of two sheets, on it: 4094
+cell 24 without a mask, on it: 2764
+cell 24 without a mask, off it by 12: 3868
+a cell packed: 7416
+packed 24, on the word grid: 1938
+packed 24, off it by 8: 1960
+packed 24, off it by 4: 3020
+packed 24, off it by 12: 4180
+packed 24, off it by 15: 3886
+copy 16 x 16: 910
+copy 24 x 24: 1464
+copy 48 x 24: 1630
+copy 64 x 64: 4154
+copy 128 x 64: 6722
+copy the screen: 112074
+tile 24: 1660
+tiles 24, two: 1830
+tiles 24, eight alone: 8928
+tile 24 shown: 1026
+tiles 24 shown, two: 1532
+tiles 24 shown, eight alone: 6488
+20 letters: 8874
+20 letters over a picture: 10132
+20 letters between bytes: 43318
+20 large letters: 50742
+fill 64 x 64: 4962
+fill 16 x 16 at 7: 1244
+fill 200 x 20 at 19: 3100
+fill 24 x 16 at 8: 1210
+fill 100 x 1 at 5: 868
+fill the screen: 80788
+frame 64 x 64: 6500
+dirty, a new one: 680
 dirty, joined: 1018
-put 8: 258
+put 8: 266
 put 16: 322
 put 32: 392
-get 32: 342
+get 32: 350
 tidy a name: 936
 music, a tick of 2 voices and a drum: 22704
 music, a tick of 1 voice: 13332

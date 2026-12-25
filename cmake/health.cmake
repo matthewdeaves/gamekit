@@ -1,7 +1,7 @@
 # cmake --build <dir> --target health: limits that fail, over the hand-written
 # source. Complexity 15, 80 lines a function, 7 parameters (as many as a copy
 # between two pictures has); no function that nothing calls, tests included; no
-# finding of cppcheck, clang-tidy or shellcheck; no clone,
+# finding of cppcheck (what only the 68000 assembler calls is left out), clang-tidy or shellcheck; no clone,
 # a .c against a .h too. The composer's program calls Studio_Sum and
 # Studio_DrumSamples as well.
 set(mac -Itests/fake_mac -Isrc/platform/mac -Wno-multichar)
@@ -34,7 +34,7 @@ foreach(file ${plain} ${sdl})
 endforeach()
 add_custom_target(health DEPENDS ${tidied}
     COMMAND lizard -C 15 -L 80 -a 7 --warnings_only src tests demo tools
-    COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction
+    COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction -U__mc68000__
         --check-level=exhaustive --suppress=unusedFunction:tests/cycles.c
         --suppress=staticFunction:src/studio/studio.c --std=c89 -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=warning,performance,portability

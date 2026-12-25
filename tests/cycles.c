@@ -7,6 +7,7 @@
 #include "gk_dirty.h"
 #include "gk_font.h"
 #include "gk_name.h"
+#include "gk_tiles1.h"
 #include "gk_wire.h"
 #include "gk_snd.h"
 #include "tune.h"
@@ -44,6 +45,7 @@ static void Cells(void)
         { "cell 32, off it by 5", 69, 32, 1 },
         { "cell 32, over the left edge", -9, 32, 1 },
         { "cell 32, over the right edge", 500, 32, 1 },
+        { "cell 32 of two sheets, on it", 64, 32, 2 },
         { "cell 24 without a mask, on it", 48, 24, 0 },
         { "cell 24 without a mask, off it by 12", 60, 24, 0 }
     };
@@ -54,10 +56,32 @@ static void Cells(void)
     c.bits = sCell + 4;
     c.step = 8;
     for (i = 0; i < (int)(sizeof(kCases) / sizeof(kCases[0])); i++) {
-        c.mask = kCases[i].masked ? sCell : 0;
+        c.mask = kCases[i].masked == 2 ? sCell + 2 : kCases[i].masked ? sCell : 0;
         c.w = c.h = kCases[i].side;
         COST(kCases[i].name, GkBits1_Cell(&kScreen, kCases[i].x, 40, &c));
     }
+}
+
+/* 24 x 24 as a tile's game draws it */
+static void Packed(void)
+{
+    static const struct { const char *name; short x; } kCases[] = {
+        { "packed 24, on the word grid", 48 }, { "packed 24, off it by 8", 56 },
+        { "packed 24, off it by 4", 52 }, { "packed 24, off it by 12", 60 },
+        { "packed 24, off it by 15", 63 }
+    };
+    static unsigned int room[GK_PACK1_LONGS(24)];
+    GkPacked1 packed;
+    GkCell1 c;
+    int i;
+
+    c.bits = sCell + 4;
+    c.mask = sCell;
+    c.step = 8;
+    c.w = c.h = 24;
+    COST("a cell packed", GkBits1_Pack(&packed, &c, room));
+    for (i = 0; i < (int)(sizeof(kCases) / sizeof(kCases[0])); i++)
+        COST(kCases[i].name, GkBits1_Packed(&kScreen, kCases[i].x, 40, &packed));
 }
 
 static void Copies(void)
@@ -68,6 +92,19 @@ static void Copies(void)
     COST("copy 64 x 64", GkBits1_Copy(sScreen, ROW, sBuffer, ROW, 4, 12, 64));
     COST("copy 128 x 64", GkBits1_Copy(sScreen, ROW, sBuffer, ROW, 4, 20, 64));
     COST("copy the screen", GkBits1_Copy(sScreen, ROW, sBuffer, ROW, 0, ROW, HIGH));
+}
+
+/* Side by side, and each alone */
+static void Tiles(void)
+{
+    static const unsigned short kOne = 1, kTwo = 3, kEight = 0x5555;
+
+    COST("tile 24", GkTiles1_Copy(sScreen, ROW, sBuffer, ROW, &kOne, 1));
+    COST("tiles 24, two", GkTiles1_Copy(sScreen, ROW, sBuffer, ROW, &kTwo, 1));
+    COST("tiles 24, eight alone", GkTiles1_Copy(sScreen, ROW, sBuffer, ROW, &kEight, 1));
+    COST("tile 24 shown", GkTiles1_Show(sScreen, sBuffer, &kOne, 1));
+    COST("tiles 24 shown, two", GkTiles1_Show(sScreen, sBuffer, &kTwo, 1));
+    COST("tiles 24 shown, eight alone", GkTiles1_Show(sScreen, sBuffer, &kEight, 1));
 }
 
 static void Text(void)
@@ -94,6 +131,9 @@ static void Rest(void)
     COST("fill 64 x 64", GkPic_Fill(&kScreen, 16, 16, 64, 64, GK_BLACK));
     COST("fill 16 x 16 at 7", GkPic_Fill(&kScreen, 7, 16, 16, 16, GK_WHITE));
     COST("fill 200 x 20 at 19", GkPic_Fill(&kScreen, 19, 3, 200, 20, GK_BLACK));
+    COST("fill 24 x 16 at 8", GkPic_Fill(&kScreen, 8, 16, 24, 16, GK_BLACK));
+    COST("fill 100 x 1 at 5", GkPic_Fill(&kScreen, 5, 16, 100, 1, GK_WHITE));
+    COST("fill the screen", GkPic_Fill(&kScreen, 0, 0, 512, HIGH, GK_WHITE));
     COST("frame 64 x 64", GkPic_Frame(&kScreen, 16, 16, 64, 64, GK_BLACK));
     COST("dirty, a new one", GkDirty_Add(&dirty, 20, 20, 16, 16));
     COST("dirty, joined", GkDirty_Add(&dirty, 30, 24, 16, 16));
@@ -176,7 +216,9 @@ void Sim_Main(int a, int b)
     sFrom = (unsigned)Ask(3, 0);
     sEmpty = (unsigned)Ask(3, 0) - sFrom;
     Cells();
+    Packed();
     Copies();
+    Tiles();
     Text();
     Rest();
     Music();

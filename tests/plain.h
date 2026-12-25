@@ -29,7 +29,7 @@ static void Dot(const GkPic *p, int x, int y, int colour)
 static unsigned char *Up_To_The_Edge(size_t size)
 {
 #ifdef SIMULATED
-    static short array[600];
+    static short array[900];
 
     (void)size;
     return (unsigned char *)array;
