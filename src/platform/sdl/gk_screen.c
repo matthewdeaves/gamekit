@@ -79,7 +79,7 @@ void GkScreen_Close(void)
     sRenderer = NULL;
     sWindow = NULL;
     sPic.bits = NULL;
-    sChanged.n = 0;             /* mull-ignore: cxx_assign_const, one area is shown more */
+    sChanged.n = 0;
 }
 
 int GkScreen_Direct(void)
@@ -110,7 +110,7 @@ static void Convert(const GkArea *a)
     r.w = a->w;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
     r.h = a->h;         /* mull-ignore: cxx_assign_const, only a graphics card minds */
     if (SDL_LockTexture(sTexture, &r, &pixels, &pitch) != 0) return;
-    for (y = 0; y < a->h; y++) {                /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+    for (y = 0; y < a->h; y++) {
         const unsigned char *from = sPic.bits + (long)(a->y + y) * sPic.rowBytes;
         Uint32 *to = (Uint32 *)((char *)pixels + (long)y * pitch);
 

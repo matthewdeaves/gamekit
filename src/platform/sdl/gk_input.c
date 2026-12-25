@@ -83,7 +83,7 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
     out->what = GK_KEY;
     out->again = sAgain;
     out->code = Code_Of(e->keysym.scancode);
-    for (i = 0; i < OTHERS; i++) {      /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+    for (i = 0; i < OTHERS; i++) {
         if (e->keysym.scancode != kOther[i].scan) continue;
         out->key = kOther[i].key;
         return 1;
@@ -179,7 +179,7 @@ int GkInput_Next(GkEvent *out, int flags)
 
     while (began || (flags & GK_BUSY) ? SDL_PollEvent(&e)
                                       : SDL_WaitEventTimeout(&e, 16)) {
-        began = 1;                      /* mull-ignore: cxx_assign_const, yes is yes */
+        began = 1;
         SDL_zerop(out);
         out->held = Held();
         out->when = GkTime_Ticks();

@@ -53,7 +53,6 @@ static int Make_Figure(void)
     const int n = atomic_load(&sFigures);
     StudioTriad triad = { 0, 0, 2 };
 
-    /* mull-ignore-next: cxx_ge_to_gt, the sanitizer stops */
     if (n >= kGkTunes.band->figures * TRIADS) return 0;
     triad.root = (unsigned char)(n % 12);
     triad.minor = (unsigned char)(n / 12 % 2);
