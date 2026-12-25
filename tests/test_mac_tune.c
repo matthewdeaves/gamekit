@@ -132,7 +132,7 @@ unsigned char *GkData_Load(unsigned long type, short id, long *size)
     unsigned char *b;
 
     CHECK(bank ? id == 128 + sStep / 100 : type == GK_TYPE('T', 'U', 'N', 'E'));
-    if (!bank) CHECK(piece >= 0 && piece < 32);
+    if (!bank) CHECK(piece >= 0 && piece < 64);
     if (sNoBank || (!bank && piece != 0 && piece != 2)) return NULL;
     *size = bank ? (long)sizeof(sBankBytes) : (long)sizeof(kTune);
     b = (unsigned char *)malloc((size_t)*size);
@@ -701,7 +701,7 @@ static void Plays(void)
     sSamples = 370;
     CHECK(sLoaded == 3 && sTrap != &sExit && !GkTune_Playing());
     GkTune_Play(1, 0);                          /* it is not there */
-    GkTune_Play(32, 0);
+    GkTune_Play(64, 0);
     CHECK(!GkTune_Playing() && sWaiting == 0);
     GkTune_Play(0, 0);
     CHECK(GkTune_Playing() && sWaiting == 4);

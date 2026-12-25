@@ -12,7 +12,7 @@
 #include "gk_tune.h"
 #include "tune.h"
 
-#define TUNES 32
+#define TUNES 64                /* more do not build: gk_music() */
 #define BANK  128               /* 'TBNK': + 0 a 68000, + 1 a 68020, + 2 better */
 #define TUNE  1000              /* 'TUNE': + 100 for each step */
 #define A_VOICE 1350            /* microseconds a tick, on a Mac SE */

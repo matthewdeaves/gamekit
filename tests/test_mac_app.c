@@ -107,6 +107,7 @@ void SystemTask(void) { sWaited++; }
 void TETextBox(const void *text, long length, const Rect *box, int just)
 {
     CHECK(sPort == sBox && sBox && sSeen && just == teFlushDefault);
+    CHECK(length == (long)strlen((const char *)text));
     CHECK(box->left == 12 && box->top == 12 && box->right == 308 && box->bottom == 12 + sHigh);
     strncpy(sSaid, (const char *)text, length < 39 ? (size_t)length : 39);
 }

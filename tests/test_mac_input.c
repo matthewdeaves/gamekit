@@ -174,6 +174,14 @@ static void Menus(void)
     CHECK(!One(&e, 0));
     Post(keyDown, 'z', cmdKey);
     CHECK(!One(&e, 0));
+    CHECK(sLit == 2);
+}
+
+/* The Apple menu's first two items are the game's. */
+static void Apple_Menu(void)
+{
+    GkEvent e;
+
     sPart = inMenuBar;
     sChoice = (long)APPLE << 16 | 1;
     Post(mouseDown, 0, 0);
@@ -188,6 +196,12 @@ static void Menus(void)
     Post(mouseDown, 0, 0);
     CHECK(One(&e, 0) && e.menu == 129 && e.item == 4);
     CHECK(sLit == 6 && sPorts == 1 && sShown == 4);     /* a pointer to choose with */
+}
+
+static void Menu_Bar(void)
+{
+    GkEvent e;
+
     sBars = 0;
     CHECK(!One(&e, 0) && sBars == 1 && !sBusy);
     CHECK(!One(&e, GK_BUSY) && sBars == 2 && sBusy);
@@ -331,6 +345,8 @@ TESTS(Mac_Input)
     Keys();
     Digits_And_Held();
     Menus();
+    Apple_Menu();
+    Menu_Bar();
     Mouse();
     Dragged();
     Released();

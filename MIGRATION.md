@@ -381,6 +381,7 @@ call here says so in this list.
   of it the wait for the blanking, and 7 on Mac OS 9; in thousands of colours all
   is copied. On the small picture it does nothing. A game that calls it and then
   opens the screen again gives its present list to `GkScreen_Open`.
+- A game may have 64 tunes, not 32; with more, `gk_music` stops the build.
 - `GkApp_Say` makes its box as high as the text and gives the port back, so it does
   for About too; `\r` begins a new line.
 - The Apple menu: all items it has in the game's resource are the game's and come
