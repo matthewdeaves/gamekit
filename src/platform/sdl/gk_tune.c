@@ -263,6 +263,11 @@ void GkTune_Layers(short bits)
     SDL_UnlockAudioDevice(sDevice);
 }
 
+void GkTune_Spare(short thousandths)
+{
+    (void)thousandths;
+}
+
 int GkTune_Playing(void)
 {
     int is;

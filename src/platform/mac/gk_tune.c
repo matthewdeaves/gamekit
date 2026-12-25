@@ -8,12 +8,14 @@
 #include "gk_data.h"
 #include "gk_leave.h"
 #include "gk_music.h"
+#include "gk_time.h"
 #include "gk_tune.h"
 #include "tune.h"
 
 #define TUNES 32
 #define BANK  128               /* 'TBNK': + 0 a 68000, + 1 a 68020, + 2 better */
 #define TUNE  1000              /* 'TUNE': + 100 for each step */
+#define A_VOICE 1350            /* microseconds a tick, on a Mac SE */
 
 typedef struct { short piece, fade, take; } Order;
 typedef struct { unsigned char *data; long size; } Piece;
@@ -28,9 +30,13 @@ static short sTake, sOff;
 
 /* From the game to the interrupt; `given` is set last. */
 static Order sOrder;
-static volatile short sGiven, sFigure, sBreak, sLayers = 255;
+static volatile short sGiven, sFigure, sBreak, sLayers = 255, sSpare = 125;
 /* The interrupt's */
 static Order sNext;
+static short *sHas;             /* of the piece that sounds: see sVoices */
+static short sVoices[TUNES];    /* so many this Mac has the time for */
+static unsigned long sSpent;    /* microseconds in this bar */
+static short sTicks;
 static volatile short sWaits;   /* sNext comes after the fade */
 
 /* ---- At interrupt level ---- */
@@ -45,6 +51,30 @@ static void Begin(void)
     if (!Tune_Start(&sTune, &sBank, p->data, p->size)) return;
     Tune_Take(&sTune, sNext.take);
     Tune_Layers(&sTune, (unsigned char)sLayers);
+    sHas = sVoices + sNext.piece;
+    if (*sHas > sTune.voices) *sHas = sTune.voices;
+    Tune_Voices(&sTune, *sHas);
+    sSpent = 0;
+    sTicks = 0;
+}
+
+/* A tick is made. Where a bar ends: did it take more than it may? */
+static void Weigh(unsigned long spent)
+{
+    unsigned long may;
+
+    /* no time went by: the clock of System 6 stands still in an interrupt */
+    sSpent += spent ? spent : (unsigned long)*sHas * A_VOICE;
+    sTicks++;
+    if (sTune.bar) return;
+    may = (unsigned long)sTicks * (unsigned short)sSpare * 133 / 8;    /* a tick has 16,626 */
+    if (sSpent > may && *sHas > 1) {
+        *sHas = (short)((unsigned short)*sHas * may / sSpent);
+        if (*sHas < 1) *sHas = 1;
+        Tune_Voices(&sTune, *sHas);
+    }
+    sSpent = 0;
+    sTicks = 0;
 }
 
 static void Obey(void)
@@ -63,8 +93,13 @@ static void Obey(void)
 
 static int Next(unsigned char *out)
 {
+    const unsigned long was = GkTime_Micros();
+
     Obey();
-    if (Tune_Tick(&sTune, out)) return 1;
+    if (Tune_Tick(&sTune, out)) {
+        Weigh(GkTime_Micros() - was);
+        return 1;
+    }
     if (!sWaits) return 0;
     Begin();
     return Tune_Tick(&sTune, out);
@@ -97,9 +132,11 @@ static int Load(short kind)
     if (sWaves == NULL) return 0;
     Tune_Bank(&sBank, sBankData, sWaves);
     sTune.bank = &sBank;
-    for (i = 0; i < TUNES; i++)
+    for (i = 0; i < TUNES; i++) {
         sPiece[i].data = GkData_Load(GK_TYPE('T', 'U', 'N', 'E'),
             (short)(TUNE + 100 * kind + i), &sPiece[i].size);
+        sVoices[i] = TUNE_VOICES;
+    }
     return 1;
 }
 
@@ -168,6 +205,11 @@ void GkTune_Take(short take)
 void GkTune_Layers(short bits)
 {
     sLayers = bits;
+}
+
+void GkTune_Spare(short thousandths)
+{
+    sSpare = thousandths;
 }
 
 int GkTune_Playing(void)

@@ -29,6 +29,7 @@
 #define REPORT "GameKit Demo Report"
 
 enum { BLUE = 2, GOLD };        /* after GK_WHITE and GK_BLACK */
+enum { ON_A_PAGE = 400, IN_PLAY = 125 };        /* time for music, thousandths */
 enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_MUSIC, LINE_EVENTS = 5 };
 enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_MUSIC, ITEM_QUIT = 6 };
 
@@ -269,9 +270,11 @@ static void Bench(void)
     };
     char line[LETTERS + 1] = "";
     unsigned long ticks;
-    long n = Count(Frame, &ticks);
+    long n;
     short i;
 
+    GkTune_Spare(IN_PLAY);
+    n = Count(Frame, &ticks);
     Add_Number(line, "cells a second: ", n * CELLS * 60 / (long)ticks, "");
     GkReport_Line(line);
     for (i = 0; i < BENCHES; i++) {
@@ -284,6 +287,7 @@ static void Bench(void)
     GkReport_Line(GkReport_Save(REPORT) & GK_REPORT_SAVED
                   ? "Saved as " REPORT ". A key goes on." : "It cannot be saved.");
     Motor(0);
+    GkTune_Spare(ON_A_PAGE);
     GkSound_Play(0);
     if (GkReport_Show(&sPic, 36000L) == GK_QUIT) sQuit = 1;
     sRedraw = 1;
@@ -439,6 +443,7 @@ int main(int argc, char **argv)
     sQuit = !Open();
     (void)GkSound_Open(1000, kRank, 1);
     sTunes = GkTune_Open();
+    GkTune_Spare(ON_A_PAGE);
     while (!sQuit) {
         int covered = GkScreen_Covered();
 

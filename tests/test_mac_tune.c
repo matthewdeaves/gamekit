@@ -33,13 +33,66 @@ static long sCpu = 1;
 static long sCpu = 5;
 #endif
 
+static unsigned long sMicros, sCost = 1;        /* what a tick of music takes */
+
 unsigned long GkTime_Ticks(void) { return sNow; }
+
+/* Asked before a tick and after it */
+unsigned long GkTime_Micros(void)
+{
+    sMicros += sCost;
+    return sMicros;
+}
 
 OSErr Gestalt(OSType what, long *answer)
 {
     CHECK(what == gestaltProcessorType);
     *answer = sCpu;
     return sCpu ? noErr : -1;
+}
+
+static int Loudest(int ticks);          /* of so many: each Mac has its own */
+
+/* The loudest of the round after the first, whose bars were weighed: 105 without
+ * the last voice, the drum, and 64 with the first alone. */
+static int Second_Round(short piece)
+{
+    GkTune_Play(GK_SILENCE, 0);
+    (void)Loudest(16);
+    GkTune_Play(piece, 0);
+    (void)Loudest(36);
+    return Loudest(32);
+}
+
+/* 125 thousandths of a tick are 2078 microseconds. */
+static void Has_No_Time(int kind)
+{
+    CHECK(GkTune_Open() == kind);
+    sCost = 2078;
+    CHECK(Second_Round(0) == FIRST);
+    sCost = 2700;
+    GkTune_Play(GK_SILENCE, 0);
+    (void)Loudest(16);
+    GkTune_Play(0, 0);
+    (void)Loudest(12);                          /* a bar */
+    GkTune_Spare(163);                          /* 2709 */
+    (void)Loudest(23);
+    CHECK(Loudest(32) == FIRST - 10);
+    CHECK(Second_Round(0) == FIRST - 10);       /* it is remembered, for this one */
+    GkTune_Spare(162);
+    CHECK(Second_Round(0) == 64);
+    GkTune_Spare(1);
+    CHECK(Second_Round(0) == 64);               /* one stays */
+    GkTune_Spare(1000);
+    CHECK(Second_Round(0) == 64);
+    GkTune_Close();
+    CHECK(GkTune_Open() == kind && Second_Round(0) == FIRST);
+    sCost = 0;                                  /* a clock that stands still */
+    GkTune_Spare(244);
+    CHECK(Second_Round(0) == FIRST);
+    GkTune_Spare(243);                          /* 4039 of 4050 */
+    CHECK(Second_Round(0) < FIRST);
+    GkTune_Close();
 }
 
 /* ---- The bank, and tunes 0 and 2; 2 does not begin again ---- */
@@ -197,6 +250,18 @@ static int Tick(void)
         if (sWords[i] != sWords[36] && sWords[i] != sWords[36] - 10) return 999;
     CHECK(sWords[1] == 0 || sWords[1] == 128);  /* the disk drive's bytes */
     return sWords[36] - 128;
+}
+
+static int Loudest(int ticks)
+{
+    int most = 0;
+
+    while (ticks-- > 0) {
+        const int now = Tick();
+
+        if (now > most && now != 999) most = now;
+    }
+    return most;
 }
 
 static void Make_Rom(void)
@@ -478,6 +543,7 @@ TESTS(Mac_Tune)
     Somebody_Else();
     Will_Not();
     Ways_Out();
+    Has_No_Time(GK_TUNE_DEAR);
 }
 #else
 /* ---- Sound Manager 3 ---- */
@@ -552,6 +618,15 @@ static int Buffer(void)
 }
 
 static int Heard(int tick) { return sHeard[tick * sSamples] - 128; }
+
+static int Loudest(int ticks)
+{
+    int most = 0, i;
+
+    for (; ticks > 0; ticks -= 4)
+        for (i = Buffer() == 999 ? 4 : 0; i < 4; i++) if (Heard(i) > most) most = Heard(i);
+    return most;
+}
 
 static void None(void)
 {
@@ -753,5 +828,6 @@ TESTS(Mac_Tune)
     Ends();
     Off();
     Ways_Out();
+    Has_No_Time(GK_TUNE_FREE);
 }
 #endif

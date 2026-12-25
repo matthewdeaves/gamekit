@@ -272,6 +272,12 @@ void Tune_Layers(Tune *t, unsigned char bits)
     t->layers = (unsigned char)(bits | 1);
 }
 
+void Tune_Voices(Tune *t, short most)
+{
+    for (; most < t->voices; most++) t->voice[most].layer = 0;
+    Let_Go(t);
+}
+
 void Tune_Break(Tune *t, short ticks)
 {
     t->rest = ticks;

@@ -71,6 +71,10 @@ void Tune_Take(Tune *t, short take);
 /* A piece can have layers: 0 is always heard, 1 to 4 when their bit is set here.
  * They come and go where a bar ends; straight after the start, at once. */
 void Tune_Layers(Tune *t, unsigned char bits);
+/* Straight after the start or later: only the first so many voices of the piece
+ * from now on, until it is started again. What sounds of the others ends as a note
+ * does. The composer puts the voices in this order: what must be heard first. */
+void Tune_Voices(Tune *t, short most);
 /* Silence for so many ticks; the tune goes on underneath. */
 void Tune_Break(Tune *t, short ticks);
 /* A few quick notes for an event, in the harmony that sounds now. They take the

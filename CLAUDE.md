@@ -29,10 +29,10 @@ games come to it.
     - the plain part and the Mac, without the font's table: under 3,400
       (now 3,228);
     - scrolling, `src/scroll`: under 700;
-    - the music with `src/studio`: under 2,200 (now 2,088). Five games order
+    - the music with `src/studio`: under 2,200 (now 2,147). Five games order
       music, the same score is played in three ways, and one of them needs
       interrupts, which no game should have to get right twice;
-    - SDL2: under 1,000 (now 893).
+    - SDL2: under 1,000 (now 898).
 
 Not in it: engines, scenes, widgets, sessions, matchmaking, rules, random
 numbers.
@@ -54,6 +54,8 @@ numbers.
   `src/studio`, whose tests stay there. `demo/music` is made by its `compose`
   from `demo/music/scores`.
 - Standard tools only; shell as short glue; no Python.
+- All C for a 68000 is built with `-fno-fold-mem-offsets`: CMakeLists.txt says why.
+  A new target for a 68000 needs it too, a new test `gk_limit`.
 - A routine that got slower shows in `tests/cycles.txt`; where its cycles go,
   `WHERE=GkDirty_Add cmake --build out/68k --target profile` in the box `mac`. The PC never runs the
   68000's assembler: `tools/check.sh 68k` does.

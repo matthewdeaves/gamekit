@@ -377,6 +377,24 @@ static void Over_The_Bar(void)
     CHECK(Next(&t) == 64 && Next(&t) == 0);
 }
 
+/* The first two voices, then the first alone. */
+static void Fewer(void)
+{
+    Tune t;
+
+    (void)Start(&t);
+    Tune_Voices(&t, 2);
+    CHECK(Next(&t) == 64 + 41);
+    Tune_Voices(&t, 3);                 /* they do not come back */
+    Skip(&t, 35);
+    CHECK(Next(&t) == 64 + 41);
+    Tune_Voices(&t, 1);
+    CHECK(Next(&t) == 64);              /* let go, and this one ends at once */
+    Skip(&t, 34);
+    CHECK(Next(&t) == 64);              /* a round later */
+    CHECK(Start(&t) && Next(&t) == 64 + 41 + 10);
+}
+
 /* A second figure; its first note is the lowest there is. */
 static void Low_Figure(void)
 {
@@ -489,6 +507,7 @@ TESTS(Test_Tune)
     Swings_On();
     High();
     Over_The_Bar();
+    Fewer();
     Low_Figure();
     Eight();
     Drum_Of_A_Faded_Tune();

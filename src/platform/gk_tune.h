@@ -14,8 +14,8 @@
 /* After GkSound_Open, before GkSound_Close; all the memory is taken here, some
  * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where music takes a quarter of
  * the time as long as it sounds. Have it on the title and the cards, in a lobby
- * only if the player asks for it, and in play never: with GK_SILENCE nothing of
- * it runs. An old Mac whose sound driver we do not know: GK_TUNE_NONE, and the
+ * only if the player asks for it, and in play only a piece made for that, with
+ * GkTune_Spare. With GK_SILENCE nothing of it runs. An old Mac whose sound driver we do not know: GK_TUNE_NONE, and the
  * other calls do nothing. */
 enum { GK_TUNE_NONE, GK_TUNE_DEAR, GK_TUNE_FREE };
 int  GkTune_Open(void);
@@ -30,6 +30,13 @@ void GkTune_Take(short take);
 /* Which of its layers sound, bit n for layer n; 0 always does. At once if said
  * before GkTune_Play, else where the bar ends. It holds until said again. */
 void GkTune_Layers(short bits);
+
+/* How much of the machine's time music may take, in thousandths; 125 until said.
+ * While a piece sounds it is measured, and where a bar ends it loses voices, the
+ * composer's last ones first, until it fits; one always stays. It has them back
+ * after GkTune_Open. Where only the player waits, say 400. On a Mac SE 125 is one
+ * voice, 200 two. A PC does its work beforehand and loses none. */
+void GkTune_Spare(short thousandths);
 
 int  GkTune_Playing(void);              /* one sounds, or will after the fade */
 
