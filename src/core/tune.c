@@ -68,15 +68,15 @@ static int Sound_Bank(const unsigned char *d, long samples)
     for (; f < drum + 4 * d[6] + d[7] * FIGURE; f += FIGURE) {
         if (f[0] >= d[4]) return 0;
         for (i = 2; f[i]; i += 2)       /* a note is under C8, whatever the triad */
-            if (f[i] > 56 || (f[i] - 1) % 8 > 4 || i == FIGURE - 2) return 0;
+            if (f[i] > 53 || (f[i] - 1) % 8 > 4 || i == FIGURE - 2) return 0;
     }
     return 1;
 }
 
 long Tune_BankSize(const unsigned char *data, long size)
 {
-    if (size < 8 || data[0] != 'T' || data[1] != 'B' || data[2] != 2
-        || data[3] < 1 || data[3] > 2) return 0;
+    if (size < 8        /* mull-ignore: cxx_lt_to_le, 8 bytes have no waves */
+        || data[0] != 'T' || data[1] != 'B' || data[2] != 2 || data[3] < 1 || data[3] > 2) return 0;
     size -= 8 + data[4] * INSTR + data[6] * 4 + data[7] * FIGURE + (long)data[5] * TUNE_WAVE;
     if (size < 0 || !Sound_Bank(data, size)) return 0;
     return (long)data[5] * TUNE_WAVE * TUNE_LEVELS;
@@ -97,7 +97,7 @@ void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory)
     b->words = 0;
     wave = (const signed char *)b->figure + data[7] * FIGURE;
     b->hits = wave + data[5] * TUNE_WAVE;
-    for (w = 0; w < data[5]; w++, wave += TUNE_WAVE)
+    for (w = 0; w < data[5]; w++, wave += TUNE_WAVE)   /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         for (l = 0; l < TUNE_LEVELS; l++)
             for (i = 0; i < TUNE_WAVE; i++)
                 *to++ = (signed char)((short)(wave[i] * kLevel[l] + 128) >> 8);
@@ -111,7 +111,7 @@ static int Enough(const unsigned char *d, long size, long at, long ticks, short 
     long steps = 0;
 
     for (; (steps >> 1) * (d[7] + d[8]) + (steps & 1) * d[7] < ticks; at += 2) {
-        if (at + 2 > size || (d[at] & 127) > most || !(d[at + 1] & in_length)) return 0;
+        if (at + 2 > size || (most == TRIADS ? d[at] : d[at] & 127) > most || !(d[at + 1] & in_length)) return 0;
         steps += d[at + 1] & in_length;
     }
     return 1;
@@ -137,13 +137,13 @@ static int Section_Fits(const TuneBank *b, const unsigned char *d, long size, lo
 
 int Tune_Fits(const TuneBank *b, const unsigned char *d, long size)
 {
-    long i, at, sections = 0;
+    long i, at, sections = 0;   /* mull-ignore: cxx_init_const, there is one at least */
 
     /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
     if (size < HEAD || d[0] != 'T' || d[1] != 'U' || (d[2] | 1) != 3
         || d[3] * TUNE_SLOW != b->samples || d[4] > TUNE_VOICES || !d[6] || d[9] > d[6]) return 0;
     at = HEAD + 2 * d[4];
-    if (at + d[6] > size) return 0;
+    if (at + d[6] > size) return 0;     /* mull-ignore: cxx_gt_to_ge, a section comes behind them */
     for (i = 0; i < d[6]; i++) if (d[at + i] >= sections) sections = d[at + i] + 1;
     for (at += (d[6] + 1) & ~1; sections > 0; sections--, at += 4 + 2 * d[4])
         if (!Section_Fits(b, d, size, at)) return 0;
@@ -319,7 +319,7 @@ static void Next_Of_Figure(Tune *t)
     v->gate = v->instr[GATE];
     v->at += 2;
     Pitch(t->bank, v, (short)(12 * (code >> 3) - 12 + (t->chord[0] & 15)
-                              + kChord[t->chord[0] >> 4 & 1][code & 7]));
+                              + kChord[t->chord[0] >> 4][code & 7]));
     v->on = v->held = 1;
     v->age = 0;
 }

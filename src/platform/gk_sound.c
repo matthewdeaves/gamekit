@@ -85,7 +85,7 @@ void GkSound_Hum(const signed char *loop, short halves)
     signed char *was = sLooks;
 
     if (sVoices == 0) return;
-    for (; loop && was < sLooks + LOOKS; was++, at += 23)
+    for (; loop && was < sLooks + LOOKS; was++, at += 23)  /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         if (*was != *at) {
             *was = *at;
             other = 1;

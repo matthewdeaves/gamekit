@@ -64,7 +64,7 @@ static const Fault kBankFaults[] = {
 static const Fault kTuneFaults[] = {
     { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 4 }, { 3, 2 }, { 4, 9 }, { 6, 0 }, { 9, 3 },
     { 12, 2 }, { 14, 254 }, { 19, 2 }, { 20, 128 }, { 21, 0 },
-    { 40, 28 }, { 41, 0 }, { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }
+    { 40, 28 }, { 40, 128 }, { 41, 0 }, { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }
 };
 
 static void Refused(void)
@@ -87,6 +87,57 @@ static void Refused(void)
     sBankBytes[SIX_NOTES + 2 * 7] = 1;
     CHECK(!Tune_BankSize(sBankBytes, sizeof(sBankBytes)));      /* and none */
     Make_Bank();
+}
+
+/* The largest of everything is not refused. */
+static void Just_Fits(void)
+{
+    static const Fault kMost[] = { { 9, 127 }, { 38, 53 } };
+    static unsigned char large[sizeof(kBankHead) + 2 * 256 + 32768];
+    static unsigned char silent[50] = { 'T', 'U', 2, 1, 8, 1, 1, 4, 2, 0, 12, 255 };
+    unsigned char tune[sizeof(kTune)];
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        memcpy(large, sBankBytes, sizeof(sBankBytes));
+        large[kMost[i].at] = kMost[i].wrong;
+        CHECK(Tune_BankSize(large, sizeof(sBankBytes)));
+    }
+    large[34] = 127;                            /* a drum of 32,767 samples, and one more */
+    large[35] = 255;
+    CHECK(Tune_BankSize(large, sizeof(large)));
+    large[34] = 128;
+    large[35] = 0;
+    CHECK(!Tune_BankSize(large, sizeof(large)));
+    large[34] = 0;                              /* and none at all */
+    CHECK(Tune_BankSize(large, sizeof(kBankHead) + 2 * 256));
+    silent[30] = 127;                           /* eight voices, one section, at the end */
+    silent[31] = 255;
+    CHECK(Tune_Fits(&sBank, silent, 50) && !Tune_Fits(&sBank, silent, 49));
+    silent[30] = 128;
+    CHECK(!Tune_Fits(&sBank, silent, 50));
+    memcpy(tune, kTune, sizeof(tune));
+    tune[31] = 16;                              /* 5 steps of 4 and 2 ticks, at the end */
+    tune[55] = 5;
+    CHECK(Tune_Fits(&sBank, tune, sizeof(tune)));
+    tune[2] = 3;                                /* the length of a triad has 8 bits, of a note 6 */
+    tune[41] = 64;
+    tune[45] = SOFT | 4;
+    CHECK(Tune_Fits(&sBank, tune, sizeof(tune)));
+    tune[45] = SOFT | SHORT;
+    CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
+}
+
+/* Up to two voices go to the hardware, not three. */
+static void Two_To_The_Hardware(void)
+{
+    Tune t;
+
+    sBank.words = 1;
+    (void)Start(&t);
+    Tune_Layers(&t, 3);
+    CHECK(Tune_Tick(&t, sOut) == TUNE_WORDS && t.many == 2);
+    sBank.words = 0;
 }
 
 /* Cut short anywhere, and nothing is read behind the cut */
@@ -659,6 +710,8 @@ TESTS(Test_Tune)
     Make_Bank();
     Banks();
     Refused();
+    Just_Fits();
+    Two_To_The_Hardware();
     Every_Length(edge);
     Every_Byte(edge);
     Without_A_Tune();

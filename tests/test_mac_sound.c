@@ -290,6 +290,8 @@ static void Hums(void)
     const unsigned char *at;
     int commands;
 
+    CHECK(GkSound_Open(1000, NULL, 0) == 3 && sChannels == 3);  /* a game with a hum alone */
+    GkSound_Close();
     Open(3);
     CHECK(sChannels == 3);
     GkSound_Hum(NULL, 0);
