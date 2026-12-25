@@ -205,5 +205,11 @@ tools/box.sh pc cmake --build out/pc --target health    # sizes, dead code, copi
 tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a change? 15 minutes
 ```
 
+On an emulated Mac SE, for the games too (each says at its top how):
+`tools/start-se.sh` runs a program as a script says, and brings back pictures and
+its report; `demo/start.dbg` is such a script. `tools/seprof.c` says from the same
+run where the time went, by routine. `tools/alone.sh` is for builds with a library
+whose version changes.
+
 The demo is then `out/68k/GameKitDemo.bin`, `out/ppc/GameKitDemo.bin` and
 `out/pc/GameKitDemo`. On Linux `GAMEKIT_SCREEN=se` gives the Mac SE's picture.

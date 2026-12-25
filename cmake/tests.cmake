@@ -85,3 +85,8 @@ if(TARGET gk_platform)
         set_tests_properties(sdl_${screen} PROPERTIES ENVIRONMENT "${env}")
     endforeach()
 endif()
+
+# The profiler for programs on an emulated Mac SE
+add_executable(seprof tools/seprof.c)
+target_compile_options(seprof PRIVATE -std=gnu99 -O2 -Wall -Wextra -Werror)
+gk_test(seprof WITH SEPROF="$<TARGET_FILE:seprof>")
