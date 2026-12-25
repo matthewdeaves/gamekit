@@ -159,6 +159,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |
 | `gk_report` | what a timing build found, on the screen and in a file |
+| `mac/enter` | a 68000 program with too little memory says so: CMake's `gk_enter()` |
 | `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the menu bar, the window for dialogs, what is undone at the end |
 
 The loops of `gk_pic`, `gk_bits1`, `gk_moves1` and `gk_font` are written for a 68000 too, in the files

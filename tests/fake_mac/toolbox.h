@@ -34,6 +34,8 @@ enum { noErr = 0, ioErr = -36, eofErr = -39, fnfErr = -43, dupFNErr = -48 };
 Ptr  GetApplLimit(void);
 void SetApplLimit(void *limit);
 void MaxApplZone(void);
+Ptr  LMGetApplZone(void);
+Ptr  LMGetCurrentA5(void);
 Ptr  LMGetCurStackBase(void);
 Ptr  LMGetUTableBase(void);
 Ptr  LMGetROMBase(void);
@@ -136,7 +138,8 @@ short OpenDeskAcc(ConstStr255Param name);
 #define gestalt68020 3
 #define gestalt68040 5
 typedef struct { short data[16]; } Cursor;
-extern struct { void *thePort; BitMap screenBits; Cursor arrow; } qd;
+typedef struct { void *thePort; BitMap screenBits; Cursor arrow; } QDGlobals;
+extern QDGlobals qd;
 void SetCursor(const Cursor *c);
 Boolean SystemEdit(short what);
 void MoreMasters(void);
@@ -148,6 +151,7 @@ void InitMenus(void);
 void TEInit(void);
 void InitDialogs(void *resume);
 void InitCursor(void);
+short StopAlert(short id, void *filter);
 MenuHandle GetMenu(short id);
 void AppendResMenu(MenuHandle m, ResType type);
 short CountMenuItems(MenuHandle m);

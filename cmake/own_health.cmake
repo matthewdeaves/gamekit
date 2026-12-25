@@ -2,7 +2,7 @@
 # lines, and no call that we know to be broken.
 include(cmake/health.cmake)
 file(GLOB plain RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/core/*.c src/platform/*.c
-    src/platform/mac/*.c tests/help/*.c tools/*.c tools/sim68k/*.c)
+    src/platform/mac/*.c src/platform/mac/enter/*.c tests/help/*.c tools/*.c tools/sim68k/*.c)
 file(GLOB scripts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tools/*.sh)
 file(GLOB sdl RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/platform/sdl/*.c
     src/studio/*.c demo/demo.c)

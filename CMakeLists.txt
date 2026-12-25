@@ -88,6 +88,7 @@ endif()
 
 include(cmake/sounds.cmake)     # gk_sounds() and gk_music(), for a game too
 include(cmake/music.cmake)
+include(cmake/enter.cmake)      # gk_enter(), for a 68000 program
 
 if(NOT GK_OWN)
     # which GameKit this is: a folder being worked in is not one state of it

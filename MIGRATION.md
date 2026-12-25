@@ -42,6 +42,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | The picture stays white, or old | `GkScreen_Touched` for what was drawn, then `GkScreen_Show`; not while `GkScreen_Covered` |
 | Black and white, or slow, on a colour Mac | `ask.colours` is 0, or `GkScreen_Why()` says it: the monitor shows fewer than 256 colours, or thousands; System 6 without 32-Bit QuickDraw |
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
+| A system error on a Mac with 1 MB, before anything is seen | too little memory for Retro68's own start: `gk_enter()` |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
 | No sound | `GkSound_Missing()` is not 0: too little memory, or an id that is not in the program; `GkSound_Open` gave 0 and Missing too: this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
@@ -157,7 +158,7 @@ What a game still has of its own though GameKit has the same, and why:
 | FuseBots | `src/input*.c`, `src/renderer*.c` | `gk_input`, `gk_screen` | four players on one keyboard, and 64-pixel art on a PC: stay |
 | Chess Barons | `mac/leave.c`, `mac/sound.c`, the opening half of `mac/gfx_mac.c`, `mac/files.c` | `gk_leave`, `gk_sound`, `gk_screen`, `gk_file` | written before GameKit: move, one part a commit; the games' files that a player names stay |
 | Battle Clans | `mac/video.c`, `mac/fullscreen.c`, `mac/sound.c`, `src/rects.c` | `gk_screen`, `gk_full`, `gk_sound`, `gk_dirty` | copies out of FuseBots and Deep Ping from before GameKit: move |
-| Deep Ping | `mac/enter.c` | none | it looks for memory before main; if another game wants it, it comes here |
+| Deep Ping | `mac/enter.c` | `gk_enter()` | GameKit's came from it on 25 December: move |
 
 ## Changes
 
@@ -187,6 +188,11 @@ After 426a4f8 (25 December 2026).
   game may fill one buffer anew, and need not change between two. The same again takes a
   Mac SE 0.1 ms.
 - `GkSound_Missing` counts sounds past the 96th too.
+- `gk_enter(TARGET)`, one line of CMake after `add_application`: a 68000 program that finds
+  less memory than its `SIZE` names as the least says so, by the game's alert 128, and
+  ends. Without it System 6 shows a system error before `main`. For every game with some
+  300 KB of pictures; the least in `SIZE` must then be true. Deep Ping's `mac/enter.c` and
+  its three lines go.
 - For a game's CMake: `gk_health` and `gk_tidy` (`cmake/health.cmake`),
   `gk_simulated_budget` and the words DATA and AFTER (`cmake/sim68k.cmake`), and
   `tools/box.sh` and `tools/mutants.cmake`, the same files in every repo.

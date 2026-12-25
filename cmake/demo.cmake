@@ -7,6 +7,7 @@ gk_music(GK_DEMO_MUSIC ${CMAKE_CURRENT_SOURCE_DIR}/demo/music)
 if(GK_PLATFORM STREQUAL "mac")
     add_application(GameKitDemo demo/demo.c demo/demo.r ${GK_DEMO_SOUNDS}
         ${GK_DEMO_MUSIC} CREATOR GKdm)
+    gk_enter(GameKitDemo)
 elseif(TARGET gk_platform)
     add_executable(GameKitDemo demo/demo.c ${GK_DEMO_SOUNDS} ${GK_DEMO_MUSIC})
 endif()
