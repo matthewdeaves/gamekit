@@ -105,12 +105,11 @@ int main(int argc, char **argv)
 {
     FILE *rez = argc > 4 ? fopen(argv[3], "w") : NULL;
     Wave w;
-    int i;
+    int i, bad = 0;
 
-    for (i = 4; rez && i < argc; i++) {
-        if (Read(argv[i], &w) && Write(&w, atoi(argv[1]) + i - 4, argv[2], rez)) continue;
-        fprintf(stderr, "%s: not a mono WAV of 8 or 16 bits, or no room\n", argv[i]);
-        return 1;
+    for (i = 4; rez && !bad && i < argc; i++) {
+        bad = !Read(argv[i], &w) || !Write(&w, atoi(argv[1]) + i - 4, argv[2], rez);
+        if (bad) fprintf(stderr, "%s: not a mono WAV of 8 or 16 bits, or no room\n", argv[i]);
     }
-    return !rez || fclose(rez) != 0;
+    return !rez || fclose(rez) != 0 || bad;
 }
