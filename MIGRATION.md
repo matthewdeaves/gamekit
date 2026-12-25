@@ -133,7 +133,8 @@ has one user when all six are on one version goes back.
 | `gk_time.h` | `GkTime_Micros` | FuseBots, Deep Ping, GameKit |
 | `gk_time.h` | `GkTime_Ms` | Tiny Thunder, Midnight Freight |
 | `gk_time.h` | `GkTime_Ticks` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_tune.h` | `GkTune_Begin_At`, `GkTune_Why` | nobody yet (new; the first is `GkTune_Take` in Midnight Freight) |
+| `gk_tune.h` | `GkTune_Begin_At` | nobody yet (`GkTune_Take` in Midnight Freight, until its next pin) |
+| `gk_tune.h` | `GkTune_Why` | GameKit |
 | `gk_tune.h` | `GkTune_Break` | Deep Ping; ordered for Battle Clans, Tiny Thunder and Midnight Freight in the composer's contract |
 | `gk_tune.h` | `GkTune_Close`, `GkTune_On`, `GkTune_Open`, `GkTune_Play`, `GkTune_Spare` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_tune.h` | `GkTune_Layers` | Deep Ping, Midnight Freight, GameKit |
@@ -153,6 +154,8 @@ What a game still has of its own though GameKit has the same, and why:
 | Chess Barons | `mac/leave.c`, `mac/sound.c`, the opening half of `mac/gfx_mac.c`, `mac/files.c` | `gk_leave`, `gk_sound`, `gk_screen`, `gk_file` | written before GameKit: move, one part a commit; the games' files that a player names stay |
 | Battle Clans | `mac/video.c`, `mac/fullscreen.c`, `mac/sound.c`, `src/rects.c` | `gk_screen`, `gk_full`, `gk_sound`, `gk_dirty` | copies out of FuseBots and Deep Ping from before GameKit: move |
 | Deep Ping | `mac/enter.c` | `gk_enter()` | GameKit's came from it on 25 December: move |
+| Deep Ping, Midnight Freight, Tiny Thunder, Battle Clans; FuseBots | `player/tune.[ch]`, `studio/` in `tools/music`; in `tools/art/music` | `src/core/tune.c`, `src/studio` | `compose` must play what ships: see under Changes |
+| Battle Clans, Chess Barons | `tools/sim68k`; a `CHECK` of their own, as in Deep Ping and FuseBots | `cmake/sim68k.cmake`, `tests/help/check.h` | older copies: move with the pin |
 
 ## Changes
 
@@ -234,6 +237,9 @@ After 2543041 (25 December 2026).
   file `NAME.old` may be seen after a crash.
 - `GkTune_Break(0)` ends a silence on a Mac too, as on a PC.
 - Names of files are cut at 27 letters on a PC as on a Mac.
+- On a Mac a press and its release between two looks are told as two events, once each;
+  without `GK_MOUSE` no release comes later either. On a Mac SE a sound begins without
+  1,480 bytes being filled first.
 
 *For every repo's tests:*
 

@@ -30,7 +30,7 @@ typedef struct {
 int  GkScreen_Open(const GkScreenAsk *ask, GkPic *out);
 /* After a 0, why: a line for the player. After a 1 "", or what he could do to have
  * colours, or to have them faster: for a title or a page of settings. A monitor left
- * at thousands of colours costs a Mac II 336 ms a frame, not 45 (demo/bench-se.txt). */
+ * at thousands of colours costs a Mac II 336 ms a frame, not 42 (demo/bench-se.txt). */
 const char *GkScreen_Why(void);
 void GkScreen_Close(void);              /* the screen is as it was */
 
