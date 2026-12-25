@@ -213,7 +213,7 @@ typedef struct {                /* begins like a BitMap */
     CTabHandle pmTable;
 } PixMap, **PixMapHandle;
 typedef struct { Rect gdRect; PixMapHandle gdPMap; } GDevice, **GDHandle;
-typedef struct World *GWorldPtr;
+typedef struct World { PixMapHandle portPixMap; } *GWorldPtr;
 typedef struct Palette **PaletteHandle;
 GDHandle GetMainDevice(void);
 GDHandle GetGDevice(void);

@@ -310,6 +310,8 @@ call here says so in this list.
 
 **0.1.0**, not released:
 
+- A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour. A game that
+  calls `GetGWorldPixMap` itself takes `portPixMap` of the world instead.
 - `GkSound_Open` returns the number of voices, and copies the ranks.
 - Names given to `GkFile` count 27 letters, not 31. `GkFile_Write` writes a new
   file first, which costs a Mac one more file for a moment; a save cut short

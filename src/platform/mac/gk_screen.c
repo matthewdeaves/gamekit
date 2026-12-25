@@ -67,6 +67,13 @@ static void Set_Colours(Colours rgb)
     }
 }
 
+/* The system's own call for this gives a wrong one up to 32-Bit QuickDraw 1.2, so
+ * with every System 6 that has colours: the health rules allow it nowhere. */
+static PixMapHandle World_Map(void)
+{
+    return sWorld->portPixMap;
+}
+
 static int Open_World(Colours rgb)
 {
     Rect r;
@@ -81,7 +88,7 @@ static int Open_World(Colours rgb)
     Set_Colours(rgb);
     if (NewGWorld(&sWorld, 8, &r, sColours, NULL, 0) != noErr
         || sWorld == NULL) return 0;
-    pm = GetGWorldPixMap(sWorld);
+    pm = World_Map();
     if (!LockPixels(pm)) return 0;
     sPic.bits = (unsigned char *)GetPixBaseAddr(pm);
     sPic.rowBytes = (short)((**pm).rowBytes & 0x3FFF);
@@ -279,7 +286,7 @@ static void Copy_Bits(const BitMap *from, const GkArea *a, short n)
 
 static void Copy_World(const GkArea *a, short n)
 {
-    PixMapHandle pm = GetGWorldPixMap(sWorld);
+    PixMapHandle pm = World_Map();
     CTabHandle table = (**pm).pmTable;
     long seed = (**table).ctSeed, theirs = Same_Colours();
     SInt8 state = HGetState((Handle)pm);
@@ -360,7 +367,7 @@ void GkScreen_Colours(Colours colours)
 
     if (sWorld == NULL) return;
     Set_Colours(colours);
-    copy = (**GetGWorldPixMap(sWorld)).pmTable;
+    copy = (**World_Map()).pmTable;
     memcpy((**copy).ctTable, (**sColours).ctTable, sizeof((**copy).ctTable[0]) * 256);
     (**copy).ctSeed = GetCTSeed();
     sOthers = 1;

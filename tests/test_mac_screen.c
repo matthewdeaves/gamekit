@@ -45,6 +45,7 @@ static unsigned char sGlass[624 * 832];        /* what is seen: 1 bit or 8 */
 static struct Region sGreyIs, *sGreyAt = &sGreyIs;
 static struct Window sOurs, *sFront;
 static PixMap sTube, *sTubeAt = &sTube, sPixels, *sPixelsAt = &sPixels;
+static struct World sWorldIs = { &sPixelsAt };
 static GDevice sDevice, *sDeviceAt = &sDevice;
 static ColorTable sTubeColours, *sTubeColoursAt = &sTubeColours;
 static ColorTable sWorldColours, *sWorldColoursAt = &sWorldColours, sPalette;
@@ -201,17 +202,25 @@ GDHandle GetMainDevice(void) { return &sDeviceAt; }
 OSErr NewGWorld(GWorldPtr *w, short depth, const Rect *r, CTabHandle t, GDHandle d, long flags)
 {
     CHECK(depth == 8 && !d && !flags && r->right == 640 && r->bottom == 480);
-    *w = (GWorldPtr)New(656L * 480);
-    if (!*w) return -108;
-    sPixels.baseAddr = (Ptr)*w;
+    sPixels.baseAddr = (Ptr)New(656L * 480);
+    if (!sPixels.baseAddr) return -108;
+    *w = &sWorldIs;
     sPixels.rowBytes = (short)(656 | 0x8000);
     sWorldColours = **t;                /* a copy, as the system makes */
     sPixels.pmTable = &sWorldColoursAt;
     return noErr;
 }
 
-void DisposeGWorld(GWorldPtr w) { Gone(w); }
-PixMapHandle GetGWorldPixMap(GWorldPtr w) { CHECK((Ptr)w == sPixels.baseAddr); return &sPixelsAt; }
+void DisposeGWorld(GWorldPtr w) { CHECK(w == &sWorldIs); Gone(sPixels.baseAddr); }
+
+/* As the system's is: wrong up to 32-Bit QuickDraw 1.2 */
+PixMapHandle GetGWorldPixMap(GWorldPtr w)
+{
+    static PixMap none, *noneAt = &none;
+
+    return sMac->quickdraw <= 0x220 ? &noneAt : w->portPixMap;
+}
+
 Boolean LockPixels(PixMapHandle pm) { CHECK(pm == &sPixelsAt); return !sUnlockable; }
 Ptr GetPixBaseAddr(PixMapHandle pm) { return (**pm).baseAddr; }
 
@@ -749,6 +758,7 @@ static void Colours(void)
 
     Switch_On(&kMachine[4]);
     CHECK(Open(0, &pic));
+    CHECK(GetGWorldPixMap(&sWorldIs) != &sPixelsAt);    /* what nobody may call */
     t = *sPixels.pmTable;
     CHECK(t->ctSeed > 5000 && t->ctSize == 255);
     for (i = 0; i < 256; i++) {
