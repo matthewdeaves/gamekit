@@ -210,7 +210,7 @@ static unsigned char sWords[740], sLast;
 static struct DCtl sDce;
 static DCtlPtr sDcePtr = &sDce;
 static DCtlHandle sUnit[4];
-static ParamBlockRec *sQueue;   /* the first; its qLink the second */
+static ParamBlockRec sBeep, *sQueue;   /* the first; its qLink the second */
 static short sCount;
 static Ptr sTask;
 static short sPlayed;           /* ticks of the first */
@@ -264,7 +264,7 @@ OSErr PBWriteAsync(ParamBlockRec *p)
     int i, loud = 0;
 
     CHECK(p->ioParam.ioRefNum == -4 && p->ioParam.qLink == NULL && p != sQueue);
-    if (p->ioParam.ioReqCount) {                /* ours, not a beep: silence at the hardware's speed */
+    if (p != &sBeep) {                          /* ours, not a beep: silence at the hardware's speed */
         CHECK(form && form[0] == 0 && form[1] == 1 && form[2] == 0 && p->ioParam.ioReqCount == 6 + 4 * 370);
         for (i = 6; form && i < 6 + 4 * 370; i++) loud |= p->ioParam.ioBuffer[i] != (char)128;
         CHECK(!loud);
@@ -589,16 +589,15 @@ static void Hum_And_Tune(void)
 /* SysBeep, say: it waits behind us, and gets the driver. */
 static void Beep(void)
 {
-    static ParamBlockRec beep;
     int i;
 
-    memset(&beep, 0, sizeof(beep));
-    beep.ioParam.ioRefNum = -4;
-    (void)PBWriteAsync(&beep);
+    memset(&sBeep, 0, sizeof(sBeep));
+    sBeep.ioParam.ioRefNum = -4;
+    (void)PBWriteAsync(&sBeep);
     for (i = 0; i < 4; i++) (void)Tick();       /* our record to its end */
-    CHECK(sQueue == &beep && sTask == sRom.b + 0x1000 + 0x02D0);
+    CHECK(sQueue == &sBeep && sTask == sRom.b + 0x1000 + 0x02D0);
     for (i = 0; i < 4; i++) (void)Tick();
-    CHECK(sQueue == NULL && beep.ioParam.ioResult == 0);
+    CHECK(sQueue == NULL && sBeep.ioParam.ioResult == 0);
 }
 
 /* What the beep ended does not come back with the next sound. */

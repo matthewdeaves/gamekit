@@ -333,6 +333,7 @@ static void Windows_And_Programs(void)
     Post(osEvt, 1UL << 24 | resumeFlag, 0);
     CHECK(One(&e, 0) && e.what == GK_BACK && !sAway);
     sDown[0] = GK_CODE_SPACE;
+    memset(&u, 0, sizeof(u));
     GkInput_Keys(u.at.odd);
     CHECK(GK_IS_DOWN(u.at.odd, GK_CODE_LEFT) && GK_IS_DOWN(u.at.odd, GK_CODE_SPACE));
     sDown[0] = 0;

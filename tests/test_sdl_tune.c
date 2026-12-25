@@ -279,6 +279,7 @@ TESTS(Sdl_Tune)
     GkTune_Volume(100);
     GkTune_Close();
     Contract();
+    None();                             /* it was open before: nothing of that is left */
     free(sLayer[0]);
     free(sLayer[1]);
     free(sEnd);

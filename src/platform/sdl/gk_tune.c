@@ -156,9 +156,8 @@ static void SDLCALL Mix(void *unused, Uint8 *stream, int bytes)
 
 static int Open_Device(void)
 {
-    SDL_AudioSpec want;
+    static SDL_AudioSpec want;          /* what is not said is 0 */
 
-    SDL_zero(want);
     want.freq = RATE;
     want.format = AUDIO_S16SYS;
     want.channels = 1;
@@ -172,7 +171,6 @@ static int Open_Device(void)
 
 int GkTune_Open(void)
 {
-    SDL_zero(sNow);
     sNow.piece = sNow.next = -1;        /* mull-ignore: cxx_assign_const, all below 0 are none */
     sNow.open = 1;
     if (!Shelf_Open(&sShelf, kGkTunes.band, kGkTunes.piece, kGkTunes.pieces, RATE)) return GK_TUNE_NONE;
