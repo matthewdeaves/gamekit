@@ -60,7 +60,7 @@ another hum, halved once: 5582
 music, a tick to the hardware: 6460
 GkSound_Hum, a motor's next loop: 6530
 GkSound_Hum, the same again: 812
-music, the demo's, looked over when it is loaded: 42820
+music, the demo's, looked over when it is loaded: 44414
 music, the demo's, a tick on average: 22181
 music, the demo's, the dearest tick: 38402
 an effect, a tick: 6444
