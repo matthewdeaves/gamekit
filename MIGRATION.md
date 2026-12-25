@@ -338,3 +338,7 @@ call here says so in this list.
   0.3 ms, not 2.3. The driver is kept for two seconds after the last one, which
   costs nothing to speak of; music that ends does not wait for that. FuseBots'
   `Fill` and all around it can go. The sounds, too, end on every way out.
+- New: `gk_clock`, one time for all machines of a game (Midnight Freight's
+  `Pace`; Tiny Thunder's race is the second user). `GkNet_Clock` gives a test
+  each machine's own clock, wrong by up to a fifth: whoever keeps common time
+  hands that to his session, and not `net.now`.

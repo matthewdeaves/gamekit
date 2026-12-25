@@ -9,6 +9,7 @@
  *   GkNet_Send(&net, 0, 1, type, bytes, len, fast);    from a session's send
  *   for (net.now += 20; (p = GkNet_Next(&net)) != 0;)  each pass of the test
  *       Session_Message(&session[p->to], p->from, p->type, p->bytes, p->len);
+ *   Session_Poll(&session[i], GkNet_Clock(&net, i));
  */
 #ifndef GK_NET_H
 #define GK_NET_H
@@ -33,12 +34,22 @@ typedef struct {
     unsigned char linked[GK_NET_NODES][GK_NET_NODES];
     unsigned char loses[GK_NET_NODES][GK_NET_NODES];    /* percent; 0: as `loss` */
     unsigned char still[GK_NET_NODES];
+    unsigned char rate[GK_NET_NODES];                   /* percent: how fast its clock goes */
+    unsigned long start[GK_NET_NODES];
     unsigned long last[GK_NET_NODES][GK_NET_NODES];     /* the latest reliable one */
-    GkPacket packet[GK_NET_MOST + 1];   /* in the order sent; one more: given out */
+    short turn[GK_NET_MOST + 1];        /* which packets wait, in the order sent, then
+                                           the free ones, and last the one given out */
+    GkPacket packet[GK_NET_MOST + 1];
 } GkNet;
 
 /* No machine is linked yet. Make the GkNet static: it is large. */
 void GkNet_Open(GkNet *net, unsigned long delay, short loss, unsigned long seed);
+
+/* What the machine's own clock says. Each goes wrong by up to a fifth, 80 to 120
+ * percent, and begins anywhere: real ones do, an emulated Mac on a busy PC
+ * above all, and with one perfect clock for all no test sees what comes of it. */
+unsigned long GkNet_Clock(const GkNet *net, short node);
+void GkNet_Rate(GkNet *net, short node, short percent);     /* from now on */
 
 /* on 0: what is on its way between the two is lost. */
 void GkNet_Link(GkNet *net, short a, short b, int on);

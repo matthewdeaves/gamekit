@@ -203,8 +203,36 @@ static void Poor_And_Still(void)
     CHECK(Number(GkNet_Next(&sNet)) == 3 && !GkNet_Next(&sNet));
 }
 
+/* Every machine has a clock of its own, and none is right. */
+static void Clocks(void)
+{
+    unsigned long began[GK_NET_NODES], went;
+    int i, wrong = 0, alike = 0, slow = 0, fast = 0;
+
+    GkNet_Open(&sNet, 1, 0, 3);
+    for (i = 0; i < GK_NET_NODES; i++) began[i] = GkNet_Clock(&sNet, (short)i);
+    sNet.now = 100000;
+    for (i = 0; i < GK_NET_NODES; i++) {
+        went = GkNet_Clock(&sNet, (short)i) - began[i];
+        wrong += went < 80000 || went > 120000;
+        slow += went < 95000;
+        fast += went > 105000;
+        alike += i > 0 && began[i] == began[i - 1];
+    }
+    CHECK(!wrong && slow && fast && !alike);
+    GkNet_Rate(&sNet, 2, 100);
+    went = GkNet_Clock(&sNet, 2);
+    sNet.now += 1050;
+    CHECK(GkNet_Clock(&sNet, 2) == went + 1050);
+    GkNet_Rate(&sNet, 2, 90);
+    CHECK(GkNet_Clock(&sNet, 2) == went + 1050);        /* no leap */
+    sNet.now += 1050;
+    CHECK(GkNet_Clock(&sNet, 2) == went + 1050 + 945);
+}
+
 TESTS(Help)
 {
+    Clocks();
     Delayed();
     In_Order();
     Lost_And_Found();

@@ -139,6 +139,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_font` | text in one 8 x 8 font |
 | `gk_dirty` | what changed, as a few rectangles |
 | `gk_voice` | which voice plays the next sound |
+| `gk_clock` | one time for all machines of a game |
 | `gk_wire` | numbers and names to and from a message, with a limit |
 | `gk_snd` | the samples in a sound's data, and a tick of them for an SE |
 | `gk_name` | players' names, made fit to show |

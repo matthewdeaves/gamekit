@@ -29,7 +29,7 @@ function(gk_test name)
     add_test(NAME ${name} COMMAND test_${name})
 endfunction()
 
-foreach(name bits1 pic font wire name dirty voice snd tune)
+foreach(name bits1 pic font wire name dirty voice clock snd tune)
     gk_test(${name})
 endforeach()
 gk_test(help ON gk_help)

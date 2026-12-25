@@ -11,17 +11,42 @@ static unsigned long Roll(GkNet *net, unsigned long n)
 
 void GkNet_Open(GkNet *net, unsigned long delay, short loss, unsigned long seed)
 {
+    short i;
+
     memset(net, 0, sizeof(*net));
     net->delay = delay;
     net->loss = loss;
     net->dice = seed;
+    for (i = 0; i < GK_NET_NODES; i++) {
+        net->rate[i] = (unsigned char)(80 + Roll(net, 41));
+        net->start[i] = Roll(net, 60000);
+    }
+    net->dice = seed;                   /* what is lost is as it always was */
+    for (i = 0; i <= GK_NET_MOST; i++) net->turn[i] = i;
+}
+
+unsigned long GkNet_Clock(const GkNet *net, short node)
+{
+    const unsigned long rate = net->rate[node];
+
+    return net->start[node] + net->now / 100 * rate + net->now % 100 * rate / 100;
+}
+
+void GkNet_Rate(GkNet *net, short node, short percent)
+{
+    const unsigned long was = GkNet_Clock(net, node);
+
+    net->rate[node] = (unsigned char)percent;
+    net->start[node] += was - GkNet_Clock(net, node);
 }
 
 static void Remove(GkNet *net, short i)
 {
+    const short which = net->turn[i];
+
     net->waiting--;
-    memmove(&net->packet[i], &net->packet[i + 1],
-            (size_t)(net->waiting - i) * sizeof(net->packet[0]));
+    memmove(&net->turn[i], &net->turn[i + 1], (size_t)(net->waiting - i) * sizeof(which));
+    net->turn[net->waiting] = which;
 }
 
 void GkNet_Link(GkNet *net, short a, short b, int on)
@@ -30,7 +55,7 @@ void GkNet_Link(GkNet *net, short a, short b, int on)
 
     net->linked[a][b] = net->linked[b][a] = (unsigned char)(on != 0);
     for (i = net->waiting; i-- > 0;) {
-        const GkPacket *p = &net->packet[i];
+        const GkPacket *p = &net->packet[net->turn[i]];
 
         if (!net->linked[p->from][p->to]) Remove(net, i);
     }
@@ -54,8 +79,12 @@ static void Put(GkNet *net, const GkPacket *head, const void *bytes)
         net->overflow = 1;
         return;
     }
-    p = &net->packet[net->waiting++];
-    *p = *head;
+    p = &net->packet[net->turn[net->waiting++]];
+    p->due = head->due;
+    p->from = head->from;
+    p->to = head->to;
+    p->type = head->type;
+    p->len = head->len;
     memcpy(p->bytes, bytes, (size_t)head->len);
 }
 
@@ -88,14 +117,19 @@ void GkNet_Send(GkNet *net, short from, short to, short type,
 
 const GkPacket *GkNet_Next(GkNet *net)
 {
-    GkPacket *out = &net->packet[GK_NET_MOST];
-    short i, first = -1;
+    const GkPacket *out = 0;
+    short i, first = 0, *turn = net->turn;
 
-    for (i = 0; i < net->waiting; i++)
-        if (net->packet[i].due <= net->now && !net->still[net->packet[i].to]
-            && (first < 0 || net->packet[i].due < net->packet[first].due)) first = i;
-    if (first < 0) return 0;
-    *out = net->packet[first];
+    for (i = 0; i < net->waiting; i++) {
+        const GkPacket *p = &net->packet[turn[i]];
+
+        if (p->due > net->now || net->still[p->to] || (out && p->due >= out->due)) continue;
+        out = p;
+        first = i;
+    }
+    if (!out) return 0;
     Remove(net, first);
+    turn[net->waiting] = turn[GK_NET_MOST];     /* the one before is free now */
+    turn[GK_NET_MOST] = (short)(out - net->packet);
     return out;
 }
