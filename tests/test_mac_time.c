@@ -7,16 +7,10 @@
 
 static UInt32 sTicks, sMicros;
 static int sOld;                        /* a Mac without the trap */
+#define HAS_TRAP(trap) ((trap) == 0xA193 && !sOld)
+#include "traps.h"
 
 UInt32 LMGetTicks(void) { return sTicks; }
-
-UniversalProcPtr NGetTrapAddress(unsigned short trap, int type)
-{
-    static char here, missing;
-
-    CHECK(type == (trap == 0xA193 ? OSTrap : ToolTrap));
-    return trap == _Unimplemented || sOld ? &missing : &here;
-}
 
 void Microseconds(UnsignedWide *now)
 {

@@ -14,7 +14,7 @@ WindowPtr GkMac_Window(void);
 int GkMac_System(short menu, short item);
 
 /* and to gk_screen.c */
-void GkMac_Exposed(void);               /* the system wants the window again */
+int  GkMac_Exposed(void);               /* the window is wanted again; 1: by the game */
 void GkMac_Suspend(int away);           /* another program came or went */
 void GkMac_ToPicture(Point *p);         /* from the screen's coordinates */
 void GkMac_Mouse(Point *p);             /* where it is now, in the picture's */
@@ -28,6 +28,11 @@ static __inline__ Ptr LowMem(long address)
     return (Ptr)address;
 }
 #endif
+
+/* From gk_trap.c to all: the system has this trap; and what its Gestalt answers, 0 if
+ * it does not know, as before System 6.0.4, where there is no Gestalt */
+int GkMac_Has(unsigned short trap);
+long GkMac_Gestalt(OSType what);
 
 /* From gk_speaker.c to the music */
 int GkMac_Manager(void);                /* Sound Manager 3 is here */

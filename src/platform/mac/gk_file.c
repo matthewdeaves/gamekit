@@ -4,6 +4,7 @@
 #include <Folders.h>
 #include <Gestalt.h>
 #include "gk_file.h"
+#include "gk_mac.h"
 
 static short sVolume;
 static long sFolder;
@@ -12,14 +13,14 @@ static short sOpen;
 
 void GkFile_Open(const char *program, unsigned long creator)
 {
-    long answer, folder;
+    long folder;
     short volume;
 
     (void)program;
     sCreator = (OSType)creator;
     sOpen = 1;
     HGetVol(NULL, &sVolume, &sFolder);
-    if (Gestalt(gestaltFindFolderAttr, &answer) == noErr && (answer & 1)
+    if ((GkMac_Gestalt(gestaltFindFolderAttr) & 1)
         && FindFolder(kOnSystemDisk, kPreferencesFolderType, kCreateFolder,
                       &volume, &folder) == noErr) {
         sVolume = volume;

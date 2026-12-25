@@ -9,7 +9,6 @@
 #include "gk_screen.h"
 #include "open.h"
 #include "toolbox.h"
-#include "exit.h"
 
 #define CELLS_H (sMac->h / 2)   /* a region's, of 2 x 2 pixels */
 #define CELLS_W (sMac->w / 2)
@@ -45,6 +44,10 @@ __typeof__(qd) qd;
 static const Machine *sMac;
 static unsigned char sGlass[624 * 832];        /* what is seen: 1 bit or 8 */
 static struct Region sGreyIs, *sGreyAt = &sGreyIs;
+static long Known(int what);
+#define GESTALT(what) Known((int)(what))
+#include "exit.h"
+
 static struct Window sOurs, *sFront;
 static PixMap sTube, *sTubeAt = &sTube, sPixels, *sPixelsAt = &sPixels;
 static struct World sWorldIs = { &sPixelsAt };
@@ -158,18 +161,23 @@ static void Paint(int x, int y, int colour)
     else *at &= (unsigned char)~(0x80 >> (x & 7));
 }
 
+static GkPic sFrom;             /* the game's own picture, if it shows one */
+
 /* Only from colours to the same colours it is quick. */
 void CopyBits(const BitMap *from, const BitMap *to, const Rect *f, const Rect *t, short mode, RgnHandle mask)
 {
-    int x, y, deep = (const void *)from == (const void *)&sPixels;
+    int x, y, deep = (from->rowBytes & 0x8000) != 0;
 
-    CHECK(to == &sOurs.portBits && mode == srcCopy && !mask && (!deep || sLockState == 100));
-    CHECK(deep || (from->bounds.right == 512 && from->bounds.bottom == 320));
+    CHECK(to == &sOurs.portBits && mode == srcCopy && !mask);
+    if (from->baseAddr == (Ptr)sFrom.bits) CHECK(from->bounds.right == sFrom.w && from->bounds.bottom == sFrom.h);
+    else CHECK(from->bounds.right == (deep ? 640 : 512) && from->bounds.bottom == (deep ? 480 : 320));
+    CHECK(!from->bounds.left && !from->bounds.top);
+    CHECK(!deep || !((const PixMap *)from)->pmVersion);
     CHECK(sFore == blackColor && sBack == whiteColor && sShown);
     CHECK(f->right - f->left == t->right - t->left && f->bottom - f->top == t->bottom - t->top);
     CHECK(qd.thePort == &sOurs);
     sCopies++;
-    sSlow += deep && (**sPixels.pmTable).ctSeed != sTubeColours.ctSeed;
+    sSlow += deep && (**((const PixMap *)from)->pmTable).ctSeed != sTubeColours.ctSeed;
     for (y = f->top; y < f->bottom; y++)
         for (x = f->left; x < f->right; x++) {
             const unsigned char *row = (const unsigned char *)from->baseAddr + y * (long)(from->rowBytes & 0x3FFF);
@@ -192,6 +200,15 @@ void PaintRgn(RgnHandle r)
     }
 }
 
+void PaintRect(const Rect *r)
+{
+    int x, y;
+
+    CHECK(qd.thePort == &sOurs && r == &sOurs.portRect && sShown);
+    for (y = 0; y < r->bottom; y++)
+        for (x = 0; x < r->right; x++) Paint(x - sOurs.portBits.bounds.left, y - sOurs.portBits.bounds.top, 255);
+}
+
 void ForeColor(long c) { sFore = c; }
 void BackColor(long c) { sBack = c; }
 void SetRect(Rect *r, short l, short t, short right, short b) { r->left = l; r->top = t; r->right = right; r->bottom = b; }
@@ -209,6 +226,7 @@ OSErr NewGWorld(GWorldPtr *w, short depth, const Rect *r, CTabHandle t, GDHandle
     if (!sPixels.baseAddr) return -108;
     *w = &sWorldIs;
     sPixels.rowBytes = (short)(656 | 0x8000);
+    sPixels.pmVersion = 4;              /* an address of 32 bits */
     sWorldColours = **t;                /* a copy, as the system makes */
     sPixels.pmTable = &sWorldColoursAt;
     return noErr;
@@ -360,13 +378,13 @@ void SBShowHideControlStrip(Boolean show) { sStrip = show; }
 
 /* ---- The monitor ---- */
 
-OSErr Gestalt(OSType what, long *answer)
+short LMGetROM85(void) { return sMac->quickdraw ? 0x3FFF : 0x7FFF; }
+
+static long Known(int what)
 {
-    *answer = what == gestaltQuickdrawVersion ? sMac->quickdraw
-            : what == gestaltDisplayMgrVers ? sMac->displays
-            : what == gestaltControlStripAttr ? (sNoStrip ? 2 : sMac->strip) : -1;
-    CHECK(*answer != -1);
-    return (OSErr)(*answer ? noErr : -5551);
+    CHECK(what == gestaltQuickdrawVersion || what == gestaltDisplayMgrVers || what == gestaltControlStripAttr);
+    return what == gestaltQuickdrawVersion ? sMac->quickdraw
+        : what == gestaltDisplayMgrVers ? sMac->displays : sNoStrip ? 2 : sMac->strip;
 }
 
 /* Mode 1 is what the Mac was started with, 2 is 640 x 480 in 256 colours. */
@@ -637,7 +655,7 @@ static void Away_And_Back(const GkPic *p, int direct)
     GkMac_Suspend(0);
     CHECK(!GkScreen_Covered() && (sBar != BAR) == hidden && !(hidden && sStrip));
     sShields = 0;
-    GkMac_Exposed();
+    CHECK(GkMac_Exposed() == direct);
     if (!direct) CHECK(Same(p, 0, 0, p->w, p->h));
     else CHECK(!sShields && p->bits[2L * p->rowBytes] == 0x99
                && p->bits[317L * p->rowBytes + 63] == 0x99);
@@ -657,9 +675,55 @@ static void In_Front(const GkPic *p)
     sOurs.visRgn[0]->at[40][40] = 0;            /* a balloon of help */
     CHECK(GkScreen_Covered());
     memset(sGlass, 0x99, sizeof(sGlass));
-    GkMac_Exposed();
+    (void)GkMac_Exposed();
     if (!GkScreen_Direct()) CHECK(!Same(p, 0, 0, p->w, p->h));  /* not over it */
     sOurs.visRgn[0]->at[40][40] = 1;
+}
+
+/* Parts of a picture that is not the platform's, which is larger than the screen's */
+static void From_Its_Own(int deep)
+{
+    static const struct { short x, y; GkArea to; } kPart[] = {
+        { 0, 0, { 0, 0, 16, 1 } }, { 48, 7, { 64, 50, 32, 20 } },
+        { 16, 330, { 480, 3, 32, 10 } }, { 688, 90, { 0, 319, 16, 1 } }
+    };
+    static unsigned char bits[340 * 704];
+    unsigned i;
+    int x, y, bad = 0;
+
+    for (i = 0; i < sizeof(bits); i++) bits[i] = (unsigned char)Roll(256);
+    sFrom.bits = bits;
+    sFrom.w = 704;
+    sFrom.h = 340;
+    sFrom.deep = (short)deep;
+    sFrom.rowBytes = (short)(deep ? 704 : 88);
+    sSlow = 0;
+    Others_Port();
+    for (i = 0; i < 4; i++) {
+        const GkArea *to = &kPart[i].to;
+
+        GkScreen_Show_From(&sFrom, kPart[i].x, kPart[i].y, to);
+        for (y = 0; y < to->h; y++)
+            for (x = 0; x < to->w; x++) {
+                const unsigned char *row = bits + (kPart[i].y + y) * (long)sFrom.rowBytes;
+                const int fx = kPart[i].x + x;
+
+                bad += Seen(sX + to->x + x, sY + to->y + y)
+                    != (deep ? row[fx] : row[fx >> 3] >> (7 - (fx & 7)) & 1);
+            }
+    }
+    CHECK(!bad && !sSlow && sWorldColours.ctSeed != sTubeColours.ctSeed);
+    sCopies = 0;
+    CHECK(GkMac_Exposed() == 1 && !sCopies);    /* the game alone has it now */
+    sFrom.bits = NULL;
+}
+
+/* The place is black, not white, until the game shows something. */
+static void Black_At_First(int direct)
+{
+    const int seen = Seen(sX + 100, sY + 101);
+
+    CHECK(direct ? seen == (0x55 >> (7 - ((sX + 100) & 7)) & 1) : seen == (sTube.pixelSize == 1 ? 1 : 255));
 }
 
 static void One(const Machine *m, int direct)
@@ -687,9 +751,11 @@ static void One(const Machine *m, int direct)
     GkMac_Mouse(&p);
     CHECK(p.h == 300 - sX && p.v == 200 - sY);
     Others_Port();
+    Black_At_First(GkScreen_Direct());
     Showing(&pic, GkScreen_Direct());
     Away_And_Back(&pic, GkScreen_Direct());
     In_Front(&pic);
+    From_Its_Own(pic.deep);
     GkScreen_Pointer(0);
     GkScreen_Close();
     CHECK(As_It_Was() && !GkScreen_Direct());
@@ -901,6 +967,27 @@ static void No_Room(void)
     Switch_On(&kMachine[2]);            /* too small, which nothing cures */
     CHECK(Open(0, &pic) && !pic.deep && !GkScreen_Why()[0]);
     GkScreen_Close();
+}
+
+/* System 6 before 6.0.4 has no Gestalt: black and white, and a Mac II's screen is
+ * not taken for memory of 1 bit a pixel. */
+static void Before_Gestalt(void)
+{
+    GkPic pic;
+
+    sNoGestalt = 1;
+    Switch_On(&kMachine[3]);
+    CHECK(Open(1, &pic) && !pic.deep && !GkScreen_Direct() && sBar == BAR);
+    CHECK(strstr(GkScreen_Why(), "32-Bit QuickDraw") != NULL);
+    GkScreen_Close();
+    Switch_On(&kMachine[0]);
+    CHECK(Open(1, &pic) && !pic.deep && GkScreen_Direct());
+    GkScreen_Close();
+    Switch_On(&kMachine[7]);
+    CHECK(GkFull_Enter() == GK_FULL_NONE && sMode == 1 && sStrip);
+    GkFull_Leave();
+    CHECK(As_It_Was());
+    sNoGestalt = 0;
 }
 
 /* What the player can do for the colours */
@@ -1143,6 +1230,7 @@ TESTS(Mac_Screen)
     No_Colours();
     No_Room();
     Hints();
+    Before_Gestalt();
     Same_Seed();
     Any_Yes();
     Long_Title();

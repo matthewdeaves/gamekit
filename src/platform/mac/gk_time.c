@@ -1,9 +1,8 @@
 /* gk_time.c -- see gk_time.h. Ms from PeerChess mac/main.c b16b04a; Micros was
  * in the timing builds of all four games. */
 #include <LowMem.h>
-#include <Patches.h>
 #include <Timer.h>
-#include <Traps.h>
+#include "gk_mac.h"
 #include "gk_time.h"
 
 #define MICROSECONDS 0xA193     /* the trap: from System 7 on */
@@ -33,10 +32,7 @@ unsigned long GkTime_Micros(void)
     static short has;
     UnsignedWide now;
 
-    if (!has) {
-        has = (short)(NGetTrapAddress(MICROSECONDS, OSTrap)
-                      != NGetTrapAddress(_Unimplemented, ToolTrap) ? 1 : -1);
-    }
+    if (!has) has = (short)(GkMac_Has(MICROSECONDS) ? 1 : -1);
     /* mull-ignore-next: cxx_lt_to_le, it is never 0 here */
     if (has < 0) return LMGetTicks() * A_TICK;
     Microseconds(&now);

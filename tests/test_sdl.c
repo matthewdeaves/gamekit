@@ -148,6 +148,34 @@ static void Screen(void)
     CHECK(Seen());
 }
 
+/* A part of another picture is in the window at once, and nothing beside it changed. */
+static void Shown_From(void)
+{
+    static unsigned char bits[90 * 704], was[480 * 640];
+    static const GkArea to = { 64, 50, 32, 20 };
+    const size_t all = (size_t)sPic.h * (size_t)sPic.rowBytes;
+    GkPic from;
+    int x, y, bad = 0;
+
+    for (x = 0; x < (int)sizeof(bits); x++) bits[x] = (unsigned char)Roll(256);
+    from = sPic;
+    from.bits = bits;
+    from.w = 704;
+    from.h = 90;
+    from.rowBytes = (short)(sPic.deep ? 704 : 88);
+    memcpy(was, sPic.bits, all);
+    GkScreen_Show_From(&from, 48, 7, &to);
+    CHECK(Seen());
+    for (y = 0; y < 20; y++)
+        for (x = 0; x < 32; x++) bad += Dot(&sPic, 64 + x, 50 + y) != Dot(&from, 48 + x, 7 + y);
+    GkPic_Fill(&sPic, 64, 50, 32, 20, GK_WHITE);
+    for (y = 0; y < 20; y++) memset(was + (50 + y) * sPic.rowBytes + (sPic.deep ? 64 : 8), sPic.bits[50 * sPic.rowBytes + (sPic.deep ? 64 : 8)], sPic.deep ? 32 : 4);
+    CHECK(!bad && !memcmp(was, sPic.bits, all));
+    GkScreen_Touched(64, 50, 32, 20);
+    GkScreen_Show();
+    CHECK(Seen());
+}
+
 /* The numbers stay, all of them are shown in the new colours. */
 static void Other_Colours(void)
 {
@@ -818,6 +846,7 @@ TESTS(Sdl)
     CHECK(GkApp_Owner(name, sizeof(name), 126) == 6 && !strcmp(name, "Tester"));
     GkApp_Check(129, 1, 1);             /* no menus here, and no harm */
     Screen();
+    Shown_From();
     Other_Colours();
     Window_And_Pointer();
     Resized();

@@ -42,6 +42,7 @@ Ptr  LMGetROMBase(void);
 Ptr  LowMem(long address);      /* in gk_mac.h on a Mac */
 #define LowMem LowMem
 UInt32 LMGetTicks(void);
+short LMGetROM85(void);
 
 /* Traps, Time Manager */
 enum { OSTrap, ToolTrap };
@@ -173,6 +174,7 @@ void SectRgn(RgnHandle a, RgnHandle b, RgnHandle to);
 void UnionRgn(RgnHandle a, RgnHandle b, RgnHandle to);
 void DiffRgn(RgnHandle a, RgnHandle b, RgnHandle to);
 void PaintRgn(RgnHandle r);
+void PaintRect(const Rect *r);
 RgnHandle LMGetGrayRgn(void);
 short LMGetMBarHeight(void);
 void LMSetCrsrBusy(UInt8 busy);
@@ -216,7 +218,7 @@ typedef struct {                /* begins like a BitMap */
     Ptr baseAddr;
     short rowBytes;
     Rect bounds;
-    short pixelSize;
+    short pmVersion, pixelSize;
     CTabHandle pmTable;
 } PixMap, **PixMapHandle;
 typedef struct { Rect gdRect; PixMapHandle gdPMap; } GDevice, **GDHandle;

@@ -108,13 +108,13 @@ static int Take_Click(GkEvent *out, const EventRecord *e)
 
 static int Take_Update(GkEvent *out, WindowPtr w)
 {
-    int ours = w == GkMac_Window();
+    int lost;
 
     BeginUpdate(w);
-    if (ours) GkMac_Exposed();
+    lost = w == GkMac_Window() && GkMac_Exposed();
     EndUpdate(w);
     out->what = GK_REDRAW;
-    return ours && GkScreen_Direct();
+    return lost;
 }
 
 static int Take_Switch(GkEvent *out, unsigned long message)

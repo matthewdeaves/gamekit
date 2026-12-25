@@ -160,12 +160,8 @@ void DrawMenuBar(void) { sDrawn++; }
 void CheckItem(MenuHandle m, short item, Boolean on) { m->checked = (short)(on ? item : 0); }
 void ExitToShell(void) { sLeft++; }
 
-OSErr Gestalt(OSType what, long *answer)
-{
-    CHECK(what == gestaltProcessorType);
-    *answer = sCpu;
-    return (OSErr)(sCpu ? noErr : -1);
-}
+#define GESTALT(what) ((what) == gestaltProcessorType ? sCpu : 0L)
+#include "traps.h"
 
 StringHandle GetString(short id)
 {
@@ -231,6 +227,9 @@ static void Speed(void)
     CHECK(GkApp_Speed() == GK_68000);
     sCpu = 2;
     CHECK(GkApp_Speed() == GK_68K);
+    sNoGestalt = 1;
+    CHECK(GkApp_Speed() == GK_68000);   /* nor is it asked */
+    sNoGestalt = 0;
 #else
     CHECK(GkApp_Speed() == GK_FAST);
 #endif

@@ -52,12 +52,8 @@ static int Files(void)
     return n;
 }
 
-OSErr Gestalt(OSType what, long *answer)
-{
-    CHECK(what == gestaltFindFolderAttr);
-    *answer = sBits;
-    return (OSErr)(sSystem7 ? noErr : -1);
-}
+#define GESTALT(what) ((what) == gestaltFindFolderAttr && sSystem7 ? sBits : 0L)
+#include "traps.h"
 
 OSErr FindFolder(short volume, OSType type, Boolean create, short *v, long *dir)
 {
@@ -304,6 +300,10 @@ static void Preferences(void)
     CHECK(Holds("Test File", ""));
     CHECK(GkFile_Write("Test File", "new", 3) && Holds("Test File", "new"));
     CHECK(Files() == 2 && (sDisk[0].folder == 701 || sDisk[1].folder == 701));
+    sNoGestalt = 1;
+    GkFile_Open("Test", 0);
+    CHECK(Holds("Test File", "abc"));
+    sNoGestalt = 0;
     sBits = 2;                          /* a System that has no FindFolder */
     GkFile_Open("Test", 0);
     CHECK(Holds("Test File", "abc"));

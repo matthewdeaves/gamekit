@@ -7,7 +7,6 @@
  */
 #include <Devices.h>
 #include <Files.h>
-#include <Patches.h>
 #include <Sound.h>
 #include <Traps.h>
 #include <string.h>
@@ -40,9 +39,7 @@ pascal long Version_Long(void) FOURWORDINLINE(0x203C, 0x000C, 0x0008, 0xA800);
 
 int GkMac_Manager(void)
 {
-    return NGetTrapAddress(_SoundDispatch, ToolTrap)
-               != NGetTrapAddress(_Unimplemented, ToolTrap)
-        && MANAGER_VERSION() >= 3;
+    return GkMac_Has(_SoundDispatch) && MANAGER_VERSION() >= 3;
 }
 
 short GkSpeaker_Open(void)

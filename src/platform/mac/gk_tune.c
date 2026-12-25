@@ -119,9 +119,9 @@ static short Kind(void)
 #if defined(__powerpc__) || defined(__ppc__)
     return 2;
 #else
-    long cpu;
+    const long cpu = GkMac_Gestalt(gestaltProcessorType);
 
-    if (Gestalt(gestaltProcessorType, &cpu) != noErr || cpu < gestalt68020) return 0;
+    if (cpu < gestalt68020) return 0;
     return (short)(cpu < gestalt68040 ? 1 : 2);
 #endif
 }

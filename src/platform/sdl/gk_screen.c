@@ -138,6 +138,18 @@ void GkScreen_Show(void)
     GkSdl_Exposed();
 }
 
+void GkScreen_Show_From(const GkPic *from, short x, short y, const GkArea *to)
+{
+    const int dots = sPic.deep ? 1 : 8;         /* in a byte */
+    short i;
+
+    for (i = 0; i < to->h; i++)
+        memcpy(sPic.bits + (long)(to->y + i) * sPic.rowBytes + to->x / dots,
+               from->bits + (long)(y + i) * from->rowBytes + x / dots, (size_t)(to->w / dots));
+    GkDirty_Add(&sChanged, to->x, to->y, to->w, to->h);
+    GkScreen_Show();
+}
+
 int GkScreen_Covered(void)
 {
     return (SDL_GetWindowFlags(sWindow)

@@ -95,19 +95,10 @@ long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)sizeof(Sound
 
 /* ---- The Sound Manager and the driver ---- */
 
-UniversalProcPtr NGetTrapAddress(unsigned short trap, int type)
-{
-    static char here, missing;
-
-    CHECK(type == ToolTrap);
-#ifdef OLD_MAC
-    (void)trap;
-    (void)here;
-    return &missing;
-#else
-    return trap == _SoundDispatch ? &here : &missing;
+#ifndef OLD_MAC
+#define HAS_TRAP(trap) ((trap) == _SoundDispatch)
 #endif
-}
+#include "traps.h"
 
 static int sManager = 3;        /* its version */
 

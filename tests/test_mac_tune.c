@@ -15,13 +15,6 @@
 #include "toolbox.h"
 
 static unsigned long sNow = 500;
-static char sNoTrap;
-#ifdef OLD_MAC
-#define OTHER_TRAP(trap) &sNoTrap
-#else
-#define OTHER_TRAP(trap) ((trap) == _SoundDispatch ? (UniversalProcPtr)&sNow : &sNoTrap)
-#endif
-#include "exit.h"
 
 enum { FIRST = 64 + 41 + 10, SECOND = 51 };     /* the tune's two sections */
 
@@ -35,6 +28,12 @@ static long sCpu = 5;
 #define LATER 0
 #endif
 
+#ifndef OLD_MAC
+#define HAS_TRAP(trap) ((trap) == _SoundDispatch)
+#endif
+#define GESTALT(what) ((what) == gestaltProcessorType ? sCpu : 0L)
+#include "exit.h"
+
 static unsigned long sMicros, sCost = 1;        /* what a tick of music takes */
 
 unsigned long GkTime_Ticks(void) { return sNow; }
@@ -44,13 +43,6 @@ unsigned long GkTime_Micros(void)
 {
     sMicros += sCost;
     return sMicros;
-}
-
-OSErr Gestalt(OSType what, long *answer)
-{
-    CHECK(what == gestaltProcessorType);
-    *answer = sCpu;
-    return sCpu ? noErr : -1;
 }
 
 static int Loudest(int ticks);          /* of so many: each Mac has its own */

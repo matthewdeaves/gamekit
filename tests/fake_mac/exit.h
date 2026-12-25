@@ -1,23 +1,10 @@
-/* exit.h -- ExitToShell and the table of traps, pretended. OTHER_TRAP(trap) is
- * what stands there for any other trap, if the test says so before. */
+/* exit.h -- ExitToShell, pretended, and that the table of traps leads to it. */
 #ifndef FAKE_EXIT_H
 #define FAKE_EXIT_H
 
-#include "toolbox.h"
+#include "traps.h"
 
-static char sExit;              /* the system's own */
-static UniversalProcPtr sTrap = &sExit;
 static int sExits, sA5;
-
-#ifndef OTHER_TRAP
-#define OTHER_TRAP(trap) NULL
-#endif
-
-UniversalProcPtr NGetTrapAddress(unsigned short trap, int type)
-{
-    CHECK(type == ToolTrap);
-    return trap == 0xA9F4 ? sTrap : OTHER_TRAP(trap);
-}
 
 void NSetTrapAddress(UniversalProcPtr to, unsigned short trap, int type)
 {

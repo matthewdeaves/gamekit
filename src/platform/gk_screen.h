@@ -7,6 +7,7 @@
 #ifndef GK_SCREEN_H
 #define GK_SCREEN_H
 
+#include "gk_dirty.h"
 #include "gk_pic.h"
 
 enum { GK_BIG_W = 640, GK_BIG_H = 480, GK_SMALL_W = 512, GK_SMALL_H = 320 };
@@ -36,6 +37,13 @@ void GkScreen_Close(void);              /* the screen is as it was */
 int  GkScreen_Direct(void);             /* 1: it was asked for, and is so */
 void GkScreen_Touched(short x, short y, short w, short h);
 void GkScreen_Show(void);               /* what was touched since the last */
+
+/* A part of a picture of the game's own, as deep as `out`, at once: one copy less than
+ * through `out`. x and y are where it begins there, `to` its place on the screen, which
+ * must be inside; in 1 bit every x and width is a multiple of 16. What `out` holds in that place
+ * is not known afterwards: draw it before it is touched. From then on a window that is
+ * seen again gives a GK_REDRAW, as without a buffer. */
+void GkScreen_Show_From(const GkPic *from, short x, short y, const GkArea *to);
 
 /* Other colours for the numbers the picture has, the 256 as in GkScreenAsk; the
  * list is copied. The next GkScreen_Show shows all of the picture in them; on a

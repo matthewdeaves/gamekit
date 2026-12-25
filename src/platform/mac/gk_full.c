@@ -25,6 +25,7 @@
 #endif
 #include "gk_full.h"
 #include "gk_leave.h"
+#include "gk_mac.h"
 #include "gk_screen.h"
 
 #define WANT_DEPTH  8
@@ -197,7 +198,6 @@ static OSErr Switch(GDHandle device, VDSwitchInfoRec *to)
 static int SetResolution(void)
 {
     Search s;
-    long version;
     const Rect *now;
 
     s.device = GetMainDevice();
@@ -205,8 +205,7 @@ static int SetResolution(void)
     now = &(**s.device).gdRect;
     if (now->right <= GK_BIG_W && now->bottom <= GK_BIG_H)
         return GK_FULL_SMALL;
-    if (Gestalt(gestaltDisplayMgrVers, &version) != noErr
-        || version < 0x00020000L || !HaveCalls()) return GK_FULL_NONE;
+    if (GkMac_Gestalt(gestaltDisplayMgrVers) < 0x00020000L || !HaveCalls()) return GK_FULL_NONE;
     if (GetMode(s.device, &sOldMode) != noErr) return GK_FULL_NONE;
     Search_Run(&s);
     if (!s.found) return GK_FULL_NONE;
@@ -219,13 +218,10 @@ static int SetResolution(void)
 
 static void ShowControlStrip(int show)
 {
-    long attr;
-
     if (show) {
         if (sStripAway) StripShow(TRUE);
         sStripAway = FALSE;
-    } else if (Gestalt(gestaltControlStripAttr, &attr) == noErr
-               && (attr & (1L << gestaltControlStripExists)) != 0
+    } else if ((GkMac_Gestalt(gestaltControlStripAttr) & (1L << gestaltControlStripExists)) != 0
                && HaveStrip() && StripVisible()) {
         StripShow(FALSE);
         sStripAway = TRUE;

@@ -35,11 +35,10 @@ unsigned long GkTime_Ticks(void) { return sNow; }
 WindowPtr GkMac_Window(void) { return sOpen; }
 int GkMac_System(short menu, short item) { return menu == APPLE && item > 2 ? ++sOpened : 0; }
 void GkMac_Bar(int busy) { sBars++; sBusy = busy; }
-void GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; }
+int GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; return sDirect; }
 void GkMac_Suspend(int away) { sAway = away; }
 void GkMac_ToPicture(Point *p) { CHECK(sOpen); p->h -= LEFT; p->v -= TOP; }
 void GkMac_Mouse(Point *p) { *p = sMouse; GkMac_ToPicture(p); }
-int GkScreen_Direct(void) { return sDirect; }
 int GkScreen_Covered(void) { sLooked++; return sCovered; }
 int GkScreen_Pointer(int show) { CHECK(show); sShown++; return 1; }
 

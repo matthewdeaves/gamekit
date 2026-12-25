@@ -25,11 +25,12 @@ static GkDirty sChanged;
 static short sColourQD;
 static short sLeft, sTop;       /* of the picture in the window */
 static short sAway, sHidden;    /* the program; the pointer */
+static short sPassed;           /* some of the screen did not come out of sPic */
 
 /* one of these: a colour picture, a black and white one for CopyBits, or the
  * screen's own memory with or without sPic a buffer before it */
 static GWorldPtr sWorld;
-static BitMap sBits;
+static Ptr sBuffer;
 static unsigned char *sGlass;
 static RgnHandle sWhole;        /* what is seen of the window with none before it */
 
@@ -101,13 +102,10 @@ static int Open_World(Colours rgb)
 
 static int Open_Buffer(void)
 {
-    sBits.baseAddr = NewPtrClear((long)(GK_SMALL_W / 8) * GK_SMALL_H);
-    if (sBits.baseAddr == NULL) return 0;
-    sBits.rowBytes = GK_SMALL_W / 8;
-    SetRect(&sBits.bounds, 0, 0, GK_SMALL_W, GK_SMALL_H);
-    sPic.bits = (unsigned char *)sBits.baseAddr;
-    sPic.rowBytes = sBits.rowBytes;
-    return 1;
+    sBuffer = NewPtrClear((long)(GK_SMALL_W / 8) * GK_SMALL_H);
+    sPic.bits = (unsigned char *)sBuffer;
+    sPic.rowBytes = GK_SMALL_W / 8;
+    return sBuffer != NULL;
 }
 
 /* A plain black and white Mac: its screen is memory like any other. */
@@ -138,6 +136,8 @@ static int Open_Window(const char *title, const Rect *all)
         SetPalette(sWindow, sPalette, true);
         ActivatePalette(sWindow);
     }
+    /* white until the game has its first picture ready, for seconds, else */
+    if (!GkScreen_Direct()) PaintRect(&sWindow->portRect);
     return 1;
 }
 
@@ -187,10 +187,11 @@ static void Place(const Rect *all)
 /* What the Mac can show, and all of its screen for the window */
 static void Choose(Rect *all, int colours)
 {
-    long version;
+    const long version = GkMac_Gestalt(gestaltQuickdrawVersion);
 
-    sColourQD = (short)(Gestalt(gestaltQuickdrawVersion, &version) == noErr
-                        && version >= gestalt8BitQD);
+    /* the ROM says it too, to a System 6 without Gestalt: with colours the screen may
+     * have 8 bits a pixel, and is no memory for us */
+    sColourQD = version >= gestalt8BitQD || (LMGetROM85() & 0x4000) == 0;
     sPic.deep = (short)(colours && sColourQD && version >= gestalt32BitQD && Big_Depth() > 1);
     if (sPic.deep) (void)GkFull_Enter();
     sHint = colours && sColourQD ? Hint(version) : "";
@@ -255,13 +256,13 @@ void GkScreen_Close(void)
     if (sWorld) DisposeGWorld(sWorld);
     if (sPalette) DisposePalette(sPalette);
     if (sColours) DisposeHandle((Handle)sColours);
-    if (sBits.baseAddr) DisposePtr(sBits.baseAddr);
+    if (sBuffer) DisposePtr(sBuffer);
     sWorld = NULL;
     sPalette = NULL;
     sColours = NULL;
-    sBits.baseAddr = NULL;
+    sBuffer = NULL;
     sGlass = NULL;
-    sChanged.n = sOthers = 0;
+    sChanged.n = sOthers = sPassed = 0;
     GkFull_Leave();
 }
 
@@ -293,30 +294,48 @@ static long Same_Colours(void)
     return same ? sSeen : 0;
 }
 
-static void Copy_Bits(const BitMap *from, const GkArea *a, short n)
+/* A picture, sPic or one of the game's own, and how far right of and below the places
+ * on the screen the dots for them are in it */
+typedef struct { const GkPic *pic; short right, down; } Source;
+
+static void Copy_Bits(const BitMap *bits, const Source *from, const GkArea *a, short n)
 {
     for (; n > 0; n--, a++) {
         Rect f, t;
 
-        SetRect(&f, a->x, a->y, (short)(a->x + a->w), (short)(a->y + a->h));
-        t = f;
+        SetRect(&t, a->x, a->y, (short)(a->x + a->w), (short)(a->y + a->h));
+        f = t;
+        OffsetRect(&f, from->right, from->down);
         OffsetRect(&t, sLeft, sTop);
-        CopyBits(from, &sWindow->portBits, &f, &t, srcCopy, NULL);
+        CopyBits(bits, &sWindow->portBits, &f, &t, srcCopy, NULL);
     }
 }
 
-static void Copy_World(const GkArea *a, short n)
+/* Without a look at the colours where the screen has ours. Memory in steps of 16
+ * bytes a row, or longs into the card ourselves, are no quicker on a Mac II. */
+static void Copy_World(const Source *from, const GkArea *a, short n)
 {
-    PixMapHandle pm = World_Map();
-    CTabHandle table = (**pm).pmTable;
+    PixMap map = **World_Map();         /* here CopyBits, which moves memory, finds it */
+    CTabHandle table = map.pmTable;
     long seed = (**table).ctSeed, theirs = Same_Colours();
-    SInt8 state = HGetState((Handle)pm);
 
-    HLock((Handle)pm);          /* CopyBits moves memory, and gets a pointer */
+    map.baseAddr = (Ptr)from->pic->bits;
+    map.rowBytes = (short)(from->pic->rowBytes | 0x8000);
+    map.pmVersion = 0;                  /* an address as we use it */
+    SetRect(&map.bounds, 0, 0, from->pic->w, from->pic->h);
     if (theirs) (**table).ctSeed = theirs;
-    Copy_Bits((const BitMap *)*pm, a, n);
+    Copy_Bits((const BitMap *)&map, from, a, n);
     (**table).ctSeed = seed;    /* cppcheck-suppress[redundantAssignment,unreadVariable] ; CopyBits reads it */
-    HSetState((Handle)pm, state);
+}
+
+static void Copy_Small(const Source *from, const GkArea *a, short n)
+{
+    BitMap map;
+
+    map.baseAddr = (Ptr)from->pic->bits;
+    map.rowBytes = from->pic->rowBytes;
+    SetRect(&map.bounds, 0, 0, from->pic->w, from->pic->h);
+    Copy_Bits(&map, from, a, n);
 }
 
 /* The pointer goes where an area in its way is copied, and stands still while any
@@ -327,7 +346,7 @@ static void Copy_World(const GkArea *a, short n)
 #define POINTER ((const Rect *)LowMem(0x083C))
 #define AROUND  32
 
-static void Copy_One(const GkArea *a, Point origin)
+static void Copy_One(const Source *from, const GkArea *a, Point origin)
 {
     const short row = qd.screenBits.rowBytes;
     const Rect *pointer = POINTER;
@@ -348,33 +367,47 @@ static void Copy_One(const GkArea *a, Point origin)
         ShieldCursor(&r, none);
     }
     GkBits1_Copy(sGlass + (long)a->y * row, row,
-                 sPic.bits + (long)a->y * sPic.rowBytes, sPic.rowBytes,
+                 from->pic->bits + (long)(a->y + from->down) * from->pic->rowBytes
+                     + (from->right >> 3), from->pic->rowBytes,
                  (short)(a->x >> 3), (short)((a->x + a->w) >> 3), a->h);
     if (near) ShowCursor();
     else LMSetCrsrBusy(0);
 }
 
-static void Copy_Glass(const GkArea *a, short n)
+static void Copy_Glass(const Source *from, const GkArea *a, short n)
 {
     Point origin;
 
     origin.h = sLeft;
     origin.v = sTop;
     LocalToGlobal(&origin);
-    for (; n > 0; n--, a++) Copy_One(a, origin);
+    for (; n > 0; n--, a++) Copy_One(from, a, origin);
 }
 
-static void Show(const GkArea *a, short n)
+static void Show(const Source *from, const GkArea *a, short n)
 {
     SetPort(sWindow);
     if (sGlass) {
-        Copy_Glass(a, n);
+        Copy_Glass(from, a, n);
         return;
     }
     ForeColor(blackColor);
     BackColor(whiteColor);
-    if (sWorld) Copy_World(a, n);
-    else Copy_Bits(&sBits, a, n);
+    if (sWorld) Copy_World(from, a, n);
+    else Copy_Small(from, a, n);
+}
+
+static const Source kOurs = { &sPic, 0, 0 };
+
+void GkScreen_Show_From(const GkPic *from, short x, short y, const GkArea *to)
+{
+    Source s;
+
+    s.pic = from;
+    s.right = (short)(x - to->x);
+    s.down = (short)(y - to->y);
+    Show(&s, to, 1);
+    sPassed = 1;
 }
 
 void GkScreen_Touched(short x, short y, short w, short h)
@@ -420,7 +453,7 @@ void GkScreen_Show(void)
     if (sOthers && !GkScreen_Covered()) Change_Colours();      /* not another's */
     /* a new page: time to see to it that nothing floats above it */
     if (sPic.deep && sChanged.n == 1 && sChanged.a[0].h == sPic.h) GkFull_Keep();
-    if (sChanged.n) Show(sChanged.a, sChanged.n);
+    if (sChanged.n) Show(&kOurs, sChanged.a, sChanged.n);
     sChanged.n = 0;
 }
 
@@ -478,7 +511,7 @@ void GkMac_Bar(int busy)
 }
 
 /* Black around the picture, and the picture unless the game must draw it. */
-void GkMac_Exposed(void)
+int GkMac_Exposed(void)
 {
     RgnHandle border = NewRgn(), hole = NewRgn();
     GkArea all;
@@ -498,7 +531,9 @@ void GkMac_Exposed(void)
     if (border) DisposeRgn(border);
     if (hole) DisposeRgn(hole);
     /* memory that others may be in front of: CopyBits would mind, we cannot */
-    if (!GkScreen_Direct() && !(sGlass && GkScreen_Covered())) Show(&all, 1);
+    if (GkScreen_Direct() || sPassed) return 1;
+    if (!sGlass || !GkScreen_Covered()) Show(&kOurs, &all, 1);
+    return 0;
 }
 
 void GkMac_Suspend(int away)
