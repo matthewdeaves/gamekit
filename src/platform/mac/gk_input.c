@@ -217,6 +217,7 @@ void GkInput_Keys(GkKeys keys)
         return;
     }
     GetKeys(*(KeyMap *)keys);
+    if ((keys[8] | keys[9]) == 0) return;       /* where those four are: 0.1 ms */
     for (i = 0; i < 4; i++) {           /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         const short code = kPlus[i][1];
 
