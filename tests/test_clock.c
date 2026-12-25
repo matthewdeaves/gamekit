@@ -31,6 +31,7 @@ static void Held_Up(void)
     short n;
 
     GkClock_Open(&c, 50, 1000);
+    CHECK(c.ahead == 0);
     CHECK(GkClock_Part(&c, 1000) == 0 && GkClock_Part(&c, 1025) == 128);
     CHECK(GkClock_Part(&c, 1050) == 256 && GkClock_Part(&c, 9000) == 256);
     for (n = 0; GkClock_Due(&c, 1500); n++) { }

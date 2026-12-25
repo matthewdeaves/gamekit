@@ -25,8 +25,8 @@ static short Pull(const GkClock *c)
     const short most = (short)(c->step * 3L / 10);
     const long pull = c->ahead / SHARE;
 
-    if (pull > most) return most;
-    if (pull < -most) return (short)-most;
+    if (pull > most) return most;               /* mull-ignore: cxx_gt_to_ge, equal is equal */
+    if (pull < -most) return (short)-most;      /* mull-ignore: cxx_lt_to_le, equal is equal */
     return (short)pull;
 }
 
@@ -44,5 +44,5 @@ short GkClock_Part(const GkClock *c, unsigned long ms)
 {
     const unsigned long part = (ms - c->begun) * 256 / (unsigned long)c->now;
 
-    return (short)(part > 256 ? 256 : part);
+    return (short)(part > 256 ? 256 : part);    /* mull-ignore: cxx_gt_to_ge, equal is equal */
 }
