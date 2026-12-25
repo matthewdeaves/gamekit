@@ -98,6 +98,28 @@ static int Silent(int from, int n)
 
 /* ---- */
 
+static int Loudest(int ticks)
+{
+    int most = 0, i;
+
+    for (; ticks > 0 && !sPaused; ticks--) {
+        Mix(367);
+        for (i = 0; i < 367; i++) if (sOut[i] > most) most = sOut[i];
+    }
+    return most;
+}
+
+static int Open_Tunes(void)
+{
+    if (GkTune_Open() == GK_TUNE_NONE) return 0;
+    Work_All();
+    return 1;
+}
+
+enum { LOOPS = MUSIC_BALL, ENDS = MUSIC_END, MISSING = MUSIC_PIECES, FIGURE = FIGURE_UP };
+#define ENDS_TICKS ((int)(sEndLong / 367) + 1)
+#include "tune_contract.h"
+
 static void None(void)
 {
     sNoAudio = 1;
@@ -110,7 +132,7 @@ static void None(void)
     CHECK(GkTune_Open() == GK_TUNE_NONE && sRuns == 0 && sOpen == 0);
     sNoThread = 0;
     GkTune_Play(MUSIC_BALL, 0);
-    CHECK(!GkTune_Playing() && !GkTune_Figure(FIGURE_UP));
+    CHECK(!GkTune_Figure(FIGURE_UP));
     GkTune_Close();
 }
 
@@ -121,12 +143,11 @@ static void Waits(void)
     CHECK(sSpec.freq == RATE && sSpec.channels == 1 && sSpec.format == AUDIO_S16SYS);
     CHECK(sSpec.samples == 512);
     Mix(500);
-    CHECK(Silent(0, 500) && !GkTune_Playing());
+    CHECK(Silent(0, 500));
     GkTune_Play(MUSIC_END, 0);
     Mix(500);
-    CHECK(GkTune_Playing());            /* it was not passed over */
     GkTune_Play(MUSIC_BALL, 100);
-    CHECK(GkTune_Playing() && !GkTune_Figure(FIGURE_UP));
+    CHECK(!GkTune_Figure(FIGURE_UP));
     Mix(500);
     CHECK(Silent(0, 500));
     Work_All();
@@ -156,7 +177,6 @@ static void Layers(void)
     int i;
 
     GkTune_Play(MUSIC_BALL, 0);         /* 20 ms to fade the one before */
-    CHECK(GkTune_Playing());
     Mix(441);
     CHECK(Near(sOut[440], 0));
     GkTune_Layers(0);
@@ -168,7 +188,6 @@ static void Layers(void)
     Mix(bar + 1000);
     CHECK(Same(0, bar - 1000, bar + 1000, 1) == bar - 1000);
     CHECK(Same(bar - 1000 + 441, bar + 1000, 2 * bar + 441, 3) == bar + 1000);
-    CHECK(GkTune_Playing());
 }
 
 static void Quiet(void)
@@ -196,14 +215,12 @@ static void Next_One(void)
     int i;
 
     GkTune_Play(MUSIC_END, 60);
-    CHECK(GkTune_Playing());
     Mix(fade + 2000);
     for (i = fade - 200; i < fade + 200 && !Near(sOut[i + 100], sEnd[100]); i++) { }
     for (i -= 2; i < fade + 200 && !(Near(sOut[i], sEnd[0]) && Near(sOut[i + 500], sEnd[500])
                                      && Near(sOut[i + 900], sEnd[900])); i++) { }
     CHECK(i > fade - 30 && i < fade + 30);
     for (i = 0; i < sEndLong; i += 10000) Mix(10000);
-    CHECK(!GkTune_Playing());
     Mix(100);
     CHECK(Silent(0, 100) && !GkTune_Figure(FIGURE_UP));
 }
@@ -219,7 +236,7 @@ static void Minor_Figure(void)
 
     n = Studio_MakeFigure(s, FIGURE_UP, t, RATE, &up);
     CHECK(t && t->minor && t->root > 0 && n > 3000);
-    GkTune_Take(1);
+    GkTune_Begin_At(1);
     GkTune_Play(MUSIC_BALL, 0);
     Mix((int)(at - (long)(4 * 128 * RATE / STUDIO_TICKS)));
     CHECK(GkTune_Figure(FIGURE_UP));
@@ -237,28 +254,29 @@ static void Takes_And_Rounds(void)
     const long second = (long)(4 * 128 * RATE / STUDIO_TICKS);
     long i;
 
-    GkTune_Take(3);                     /* there are two: the second */
+    GkTune_Begin_At(3);                     /* there are two: the second */
     GkTune_Play(MUSIC_BALL, 0);
+    GkTune_Begin_At(0);                     /* for the one after it */
     Mix(3000);
     CHECK(Same(0, 3000, second, 3) == 3000);
     for (i = sBallLong - second - 3000; i > 50000; i -= 50000) Mix(50000);
     Mix((int)i + 2000);
     CHECK(Same(0, (int)i + 2000, sBallLong - i, 3) == (int)i + 2000);
-    GkTune_Take(4);                     /* the first again */
+    GkTune_Begin_At(4);                     /* the first again */
     GkTune_Play(MUSIC_BALL, 0);
     Mix(2000);
     CHECK(Same(441, 2000, 0, 3) == 2000 || Same(442, 2000, 0, 3) == 2000);
-    GkTune_Take(0);
+    GkTune_Begin_At(0);
     GkTune_Play(GK_SILENCE, 0);
-    CHECK(!GkTune_Playing());
     Mix(1000);
     CHECK(Silent(442, 1000));
     GkTune_Play(MUSIC_PIECES, 0);
-    CHECK(!GkTune_Playing());
 }
 
 TESTS(Sdl_Tune)
 {
+    int i, k;
+
     Make_Expected();
     None();
     Waits();
@@ -271,14 +289,24 @@ TESTS(Sdl_Tune)
     GkTune_Close();
     CHECK(sOpen == 0 && sRuns == 0 && sJoined);
     GkTune_Close();
-    CHECK(GkTune_Open() == GK_TUNE_FREE && !GkTune_Playing());
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
     Work_All();                         /* it makes all, asked or not */
-    GkTune_Take(0);
+    GkTune_Begin_At(0);
     GkTune_Layers(0);                   /* the tune is not there from the start */
     GkTune_Play(MUSIC_BALL, 0);
     Mix(1000);
     CHECK(Same(0, 1000, 0, 1) == 1000);
+    GkTune_Volume(50);
     GkTune_Close();
+    GkTune_Volume(50);
+    CHECK(Open_Tunes());
+    GkTune_Play(MUSIC_BALL, 0);
+    Mix(1000);
+    for (i = k = 0; i < 1000; i++) if (sLayer[0][i] > sLayer[0][k]) k = i;
+    CHECK(sLayer[0][k] > 100 && Near(2 * sOut[k], sLayer[0][k]));
+    GkTune_Volume(100);
+    GkTune_Close();
+    Contract();
     free(sLayer[0]);
     free(sLayer[1]);
     free(sEnd);

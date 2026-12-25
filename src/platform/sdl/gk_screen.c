@@ -1,5 +1,6 @@
 /* gk_screen.c -- see gk_screen.h. A window of any size, or the whole screen
- * (Alt-Return); SDL scales the picture and tells the mouse in its pixels.
+ * (Alt-Return); SDL shows the picture once, twice, three times as large, black
+ * around it, and tells the mouse in its pixels.
  *
  * GAMEKIT_SCREEN=se gives the 1-bit picture of a Mac SE, so that this half of
  * a game can be seen and tested here too. */
@@ -15,6 +16,7 @@ static SDL_Texture *sTexture;
 static Uint32 sColour[256];
 static GkPic sPic;
 static GkDirty sChanged;
+static int sFailed;             /* the last Open */
 
 /* A small picture has two colours, white and black. */
 static void Set_Colours(const unsigned char (*rgb)[3])
@@ -37,6 +39,7 @@ static int Open_Window(const char *title)
     sRenderer = SDL_CreateRenderer(sWindow, -1, 0);
     if (!sRenderer) return 0;
     SDL_RenderSetLogicalSize(sRenderer, sPic.w, sPic.h);
+    SDL_RenderSetIntegerScale(sRenderer, SDL_TRUE);     /* else some dots are wider */
     sTexture = SDL_CreateTexture(sRenderer, SDL_PIXELFORMAT_ARGB8888,
                                  SDL_TEXTUREACCESS_STREAMING, sPic.w, sPic.h);
     return sTexture != NULL;
@@ -51,19 +54,20 @@ int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
     sPic.h = (short)(sPic.deep ? GK_BIG_H : GK_SMALL_H);
     sPic.rowBytes = (short)(sPic.deep ? sPic.w : sPic.w / 8);
     sPic.bits = (unsigned char *)SDL_calloc((size_t)sPic.h, (size_t)sPic.rowBytes);
-    if (!sPic.bits) return 0;
+    sFailed = 1;
+    if (!sPic.bits) return SDL_OutOfMemory(), 0;
     sChanged.w = sPic.w;
     sChanged.h = sPic.h;
     Set_Colours(ask->colours);
     *out = sPic;
-    if (Open_Window(ask->title)) return 1;
-    GkScreen_Close();
-    return 0;
+    sFailed = !Open_Window(ask->title);
+    if (sFailed) GkScreen_Close();
+    return !sFailed;
 }
 
 const char *GkScreen_Why(void)
 {
-    return SDL_GetError();
+    return sFailed ? SDL_GetError() : "";
 }
 
 void GkScreen_Close(void)
@@ -140,9 +144,12 @@ int GkScreen_Covered(void)
             & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) != 0;
 }
 
-void GkScreen_Pointer(int show)
+int GkScreen_Pointer(int show)
 {
+    const int was = SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE;
+
     SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
+    return was;
 }
 
 void GkSdl_Whole_Screen(void)

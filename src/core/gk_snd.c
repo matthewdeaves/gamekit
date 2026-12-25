@@ -44,20 +44,18 @@ void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
         : : "d0", "cc", "memory");
 }
 
-/* About 50 cycles a sample. */
-void GkSnd_Add(unsigned char *out, const signed char *a, short soft_a,
-               const signed char *b, short soft_b)
+
+/* 28 cycles a sample, and 2 for each halving */
+void GkSnd_Soft(unsigned char *out, const signed char *in, short halves)
 {
-#define BOTH \
-    "move.b (%1)+,%%d0\n\tasr.b %4,%%d0\n\tmove.b (%2)+,%%d1\n\tasr.b %5,%%d1\n\t" \
-    "add.b %%d1,%%d0\n\tadd.b %6,%%d0\n\tmove.b %%d0,(%0)+\n\t"
+#define ONE "move.b (%1)+,%%d0\n\tasr.b %3,%%d0\n\tadd.b %4,%%d0\n\tmove.b %%d0,(%0)+\n\t"
     short eights = GK_SND_TICK / 8 - 1;         /* and one */
 
     __asm__ volatile (
-        "1:\t" BOTH BOTH BOTH BOTH BOTH BOTH BOTH BOTH "dbra %3,1b\n\t" BOTH
-        : "+a"(out), "+a"(a), "+a"(b), "+d"(eights)
-        : "d"(soft_a), "d"(soft_b), "d"((short)128)
-        : "d0", "d1", "cc", "memory");
+        "1:\t" ONE ONE ONE ONE ONE ONE ONE ONE "dbra %2,1b\n\t" ONE
+        : "+a"(out), "+a"(in), "+d"(eights)
+        : "d"(halves), "d"((short)128)
+        : "d0", "cc", "memory");
 }
 #else
 void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
@@ -65,14 +63,12 @@ void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
     for (; n > 0; n--, words += 4) words[0] = words[2] = *in++;
 }
 
-void GkSnd_Add(unsigned char *out, const signed char *a, short soft_a,
-               const signed char *b, short soft_b)
+void GkSnd_Soft(unsigned char *out, const signed char *in, short halves)
 {
-    /* no number below 0 is shifted, which C leaves open */
-    const int zero = 128 - (128 >> soft_a) - (128 >> soft_b);
+    const int zero = 128 - (128 >> halves);
     short i;
 
-    for (i = 0; i < GK_SND_TICK; i++)
-        out[i] = (unsigned char)(((a[i] + 128) >> soft_a) + ((b[i] + 128) >> soft_b) + zero);
+    /* no number below 0 is shifted, which C leaves open */
+    for (i = 0; i < GK_SND_TICK; i++) out[i] = (unsigned char)(((in[i] + 128) >> halves) + zero);
 }
 #endif

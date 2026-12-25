@@ -5,14 +5,17 @@
 #   target_include_directories(Game PRIVATE ${MUSIC_DIR})
 # FOLDER has macse, mac11, mac22 and modern. The folder VAR_DIR gets music.h with
 # the numbers of the pieces, MUSIC_TITLE ..., and of the figures, FIGURE_GAIN ...
+set(GK_TUNE_H ${CMAKE_CURRENT_LIST_DIR}/../src/platform/gk_tune.h CACHE INTERNAL "")
 function(gk_music var folder)
     set(dir ${CMAKE_CURRENT_BINARY_DIR}/music)
     file(READ ${folder}/modern/music.h pieces)
     string(REGEX MATCHALL "MUSIC_[A-Z0-9_]+," pieces "${pieces}")
     list(REMOVE_ITEM pieces MUSIC_PIECES,)
     list(LENGTH pieces many)
-    if(many GREATER 64)     # TUNES in gk_tune.c, SHELF_PIECES in shelf.h
-        message(FATAL_ERROR "gk_music: ${many} pieces in ${folder}, and GameKit has room for 64")
+    file(STRINGS ${GK_TUNE_H} most REGEX "define GK_TUNE_MOST")
+    string(REGEX MATCH "[0-9]+" most "${most}")
+    if(many GREATER most)
+        message(FATAL_ERROR "gk_music: ${many} pieces in ${folder}, and GameKit has room for ${most}")
     endif()
     file(READ ${folder}/modern/music.c figures)
     string(REGEX MATCH "StudioFigure kFigure[^;]*" figures "${figures}")

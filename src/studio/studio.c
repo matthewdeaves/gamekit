@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "chord.h"
 #include "studio.h"
 
 #define TABLE  2048
@@ -408,7 +409,6 @@ int Studio_Layers(const StudioPiece *piece)
 
 long Studio_MakeFigure(Studio *studio, int figure, const StudioTriad *triad, int rate, short **out)
 {
-    static const int kUp[2][5] = { { 0, 4, 6, 7, 10 }, { 0, 3, 6, 7, 10 } };
     const StudioFigure *f = &studio->band->figure[figure];
     int i, ticks = 0, at = 0, fine;
     double peak = 0;
@@ -421,7 +421,7 @@ long Studio_MakeFigure(Studio *studio, int figure, const StudioTriad *triad, int
     for (i = 0; i < f->notes && fine; i++) {
         StudioNote q = { 0, 0, 0 };
 
-        q.pitch = (signed char)(12 * (f->octave[i] + 1) + triad->root + kUp[triad->minor][f->degree[i]]);
+        q.pitch = (signed char)(12 * (f->octave[i] + 1) + triad->root + kChord[triad->minor][f->degree[i]]);
         fine = Play_Note(studio, &room, f->instrument, &q, at, f->ticks[i], f->off);
         at += f->ticks[i];
     }

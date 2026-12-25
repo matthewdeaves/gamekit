@@ -9,8 +9,9 @@
 
 WindowPtr GkMac_Window(void);
 
-/* From gk_input.c to gk_app.c: the item is a desk accessory, not the game's */
-int GkMac_Desk(short menu, short item);
+/* From gk_input.c to gk_app.c: 1: the item was the system's, a desk accessory or
+ * Edit for one, and it has been done */
+int GkMac_System(short menu, short item);
 
 /* and to gk_screen.c */
 void GkMac_Exposed(void);               /* the system wants the window again */

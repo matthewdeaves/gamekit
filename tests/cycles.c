@@ -4,6 +4,7 @@
  */
 #include "ask.h"
 #include "gk_bits1.h"
+#include "gk_clock.h"
 #include "gk_dirty.h"
 #include "gk_font.h"
 #include "gk_moves1.h"
@@ -24,7 +25,6 @@ static unsigned sFrom, sEmpty;
 
 /* the C beside the assembler, see twins.c */
 extern __typeof__(GkBits1_Cell) C_GkBits1_Cell;
-extern __typeof__(GkBits1_Packed) C_GkBits1_Packed;
 extern __typeof__(GkBits1_Copy) C_GkBits1_Copy;
 extern __typeof__(GkPic_Fill) C_GkPic_Fill;
 extern __typeof__(GkFont_Text) C_GkFont_Text;
@@ -87,28 +87,6 @@ static void Cells(void)
     }
 }
 
-/* 24 x 24 as a tile's game draws it */
-static void Packed(void)
-{
-    static const struct { const char *name; short x; } kCases[] = {
-        { "packed 24, on the word grid", 48 }, { "packed 24, off it by 8", 56 },
-        { "packed 24, off it by 4", 52 }, { "packed 24, off it by 12", 60 },
-        { "packed 24, off it by 15", 63 }
-    };
-    static unsigned int room[GK_PACK1_LONGS(24)];
-    GkPacked1 packed;
-    GkCell1 c;
-    int i;
-
-    c.bits = sCell + 4;
-    c.mask = sCell;
-    c.step = 8;
-    c.w = c.h = 24;
-    COST("a cell packed", GkBits1_Pack(&packed, &c, room));
-    for (i = 0; i < (int)(sizeof(kCases) / sizeof(kCases[0])); i++)
-        BOTH(kCases[i].name, GkBits1_Packed, (&kScreen, kCases[i].x, 40, &packed));
-}
-
 /* 24 x 24 as a vehicle moves; what GkBits1_Cell takes is above */
 static void Moving(void)
 {
@@ -143,6 +121,18 @@ static void Copies(void)
     BOTH("copy 64 x 64 in 8 bits", GkBits1_Copy, (sScreen, 320, sBuffer, 320, 0, 64, 64));
     BOTH("copy the screen", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 0, ROW, HIGH));
     BOTH("copy 512 x 100 out of 1024", GkBits1_Copy, (sScreen, ROW, sBuffer, 2 * ROW, 0, ROW, 100));
+}
+
+/* Asked in every pass, and in every picture */
+static void Clock(void)
+{
+    static GkClock clock;
+
+    GkClock_Open(&clock, 200, 1000);
+    COST("clock, a step not due", GkClock_Due(&clock, 1100));
+    COST("clock, the part of a step", GkClock_Part(&clock, 1100));
+    GkClock_Apart(&clock, 3);
+    COST("clock, a step due", GkClock_Due(&clock, 1201));
 }
 
 static void Text(void)
@@ -199,7 +189,7 @@ static void Music(void)
     for (i = 0; i < 23; i++) (void)Tune_Tick(&t, 0);
     COST("music, a tick of 1 voice", (void)Tune_Tick(&t, out));
     COST("music, a tick unheard", (void)Tune_Tick(&t, 0));
-    COST("a tick of two loops, halved once", GkSnd_Add(out, (signed char *)words, 1, (signed char *)words + 9, 1));
+    COST("another hum, halved once", GkSnd_Soft(out, (signed char *)words, 1));
     COST("music, a tick to the hardware", GkSnd_Words(words, out, TUNE_SLOW));
 }
 
@@ -254,11 +244,11 @@ void Sim_Main(int a, int b)
     sFrom = (unsigned)Ask(3, 0);
     sEmpty = (unsigned)Ask(3, 0) - sFrom;
     Cells();
-    Packed();
     Moving();
     Copies();
     Text();
     Rest();
+    Clock();
     Music();
     Whole_Tune();
     Effect();

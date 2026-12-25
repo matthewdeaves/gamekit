@@ -23,8 +23,7 @@ int GkSnd_Read(GkSnd *s, unsigned char *data, long size);
  * in a tick, high bytes only: the low ones are the disk drive's. */
 void GkSnd_Words(unsigned char *words, const unsigned char *in, short n);
 
-/* A tick of two loops of signed samples, each halved so often, as samples. */
-void GkSnd_Add(unsigned char *out, const signed char *a, short soft_a,
-               const signed char *b, short soft_b);
+/* A tick of signed samples, halved so often, as samples. */
+void GkSnd_Soft(unsigned char *out, const signed char *in, short halves);
 
 #endif

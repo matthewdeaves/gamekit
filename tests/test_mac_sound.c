@@ -184,49 +184,12 @@ static void Open(int voices)
     memcpy(rank, "\1\5\11\3\11", 5);
     CHECK(GkSound_Open(1000, rank, 5) == voices);
     memset(rank, 0, 5);
+    CHECK(GkSound_Missing() == 2);
     CHECK(sLoaded == 3);                /* the short one is not kept */
 }
 
-/* Of three takes from sound 0 on none comes twice running; the third is not there. */
-static void Takes(int (*plays)(void))
-{
-    int i, before, many = 0, twice = 0, silent = 0;
-
-    for (i = 0; i < 40; i++) {
-        sNow += 100 + (unsigned long)i % 7;
-        before = plays();
-        GkSound_Take(0, 3);
-        many += plays() - before;
-        twice += silent && plays() == before;
-        silent = plays() == before;
-    }
-    CHECK(many > 15 && many < 35 && !twice);
-    sNow += 100;
-    before = plays();
-    GkSound_Take(1, 1);
-    sNow += 100;
-    GkSound_Take(1, 1);
-    CHECK(plays() == before + 2);
-    GkSound_Take(-1, 2);
-    GkSound_Take(5, 2);
-    GkSound_Take(1, 0);
-    CHECK(plays() == before + 2);
-    sNow += 100;
-}
-
+/* Two loops of a tick */
 static signed char sHigh[GK_SND_TICK], sLow[GK_SND_TICK];
-static const GkHum kNoHum = { NULL, 0 };
-
-/* Two loops, the second halved twice: what each sample is then */
-static GkHum Hum(const signed char *at, short soft)
-{
-    GkHum h;
-
-    h.at = at;
-    h.soft = soft;
-    return h;
-}
-
 static void Make_Hums(void)
 {
     int i;
@@ -237,18 +200,16 @@ static void Make_Hums(void)
     }
 }
 
-static int Right(const unsigned char *loop, int high, int low)
+/* The speaker plays this loop, halved so often. */
+static int Right(const unsigned char *at, const signed char *loop, int halves)
 {
     int i, bad = 0;
 
-    for (i = 0; i < GK_SND_TICK; i++)
-        bad += loop[i] != 128 + (high ? sHigh[i] : 0) + (low ? (i & 1 ? -10 : 10) : 0);
+    for (i = 0; i < GK_SND_TICK; i++) bad += at[i] != ((loop[i] + 128) >> halves) + 128 - (128 >> halves);
     return !bad;
 }
 
 #ifdef OLD_MAC
-static int Writes(void) { return sWrites; }
-
 /* On a Mac SE all goes to gk_se.c. */
 static void On_An_Se(void)
 {
@@ -257,17 +218,19 @@ static void On_An_Se(void)
     CHECK(sSeOpen == 1 && sUndo);
     GkSound_Play(1);
     CHECK(sSeEffect && sSeEffect->at == (unsigned char *)sSound[1].b + 42 && sSeEffect->length == SAMPLES);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
-    CHECK(sSeHum && Right(sSeLoop, 1, 0));
+    GkSound_Hum(sHigh, 0);
+    CHECK(sSeHum && Right(sSeLoop, sHigh, 0));
     GkSound_On(0);
     CHECK(!sSeEffect && !sSeHum);
     GkSound_On(1);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
-    CHECK(sSeHum);                      /* the same, but there was none */
-    GkSound_Hum(kNoHum, kNoHum);
+    CHECK(sSeHum && Right(sSeLoop, sHigh, 0)); /* it is back by itself */
+    sSeHum = 0;                         /* a beep of the system's took the driver */
+    GkSound_On(1);
+    CHECK(sSeHum);
+    GkSound_Hum(NULL, 0);
     CHECK(!sSeHum);
     GkSound_Play(1);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
+    GkSound_Hum(sHigh, 0);
     if (sUndo) (*sUndo)();                         /* as when the program is ended */
     CHECK(sSeOpen == 0 && !sUndo);
     GkSound_Close();
@@ -281,7 +244,7 @@ static void Play(void)
     const short *form = (const short *)at;
 
     CHECK(sChannels == 0);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);         /* this Mac cannot */
+    GkSound_Hum(sHigh, 0);              /* this Mac cannot */
     GkSound_Play(1);
     CHECK(sWrites == 1 && sKills == 0);
     CHECK(sRequest->ioParam.ioBuffer == at);
@@ -307,10 +270,6 @@ static void Play(void)
     sStuck = 0;
     GkSound_Close();
     CHECK(sKills == 4 && sLoaded == 0);
-    Open(1);
-    sRequest->ioParam.ioResult = 0;
-    Takes(Writes);
-    GkSound_Close();
 }
 #else
 static const unsigned char kOne[5] = { 1, 1, 1, 1, 1 };
@@ -329,46 +288,50 @@ static void Hums(void)
 
     Open(3);
     CHECK(sChannels == 3);
-    GkSound_Hum(kNoHum, kNoHum);
+    GkSound_Hum(NULL, 0);
     CHECK(sChannels == 3);              /* no channel for nothing */
-    GkSound_Hum(Hum(sHigh, 0), Hum(sLow, 2));
+    GkSound_Hum(sHigh, 1);
     CHECK(sChannels == 4 && c->notes == 1 && c->loop);
     if (!c->loop) return;
     at = (const unsigned char *)c->loop->samplePtr;
     CHECK(c->loop->length == GK_SND_TICK && c->loop->loopStart == 0 && c->loop->loopEnd == GK_SND_TICK);
     CHECK(c->loop->sampleRate == rate11khz && c->loop->baseFrequency == kMiddleC && c->loop->encode == 0);
-    CHECK(Right(at, 1, 1));
+    CHECK(Right(at, sHigh, 1));
     commands = c->commands;
-    GkSound_Hum(kNoHum, Hum(sLow, 2));
-    CHECK(Right(at, 0, 1) && c->commands == commands);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
-    CHECK(Right(at, 1, 0) && c->commands == commands);
+    GkSound_Hum(sLow, 2);
+    CHECK(Right(at, sLow, 2) && c->commands == commands);
+    GkSound_Hum(sHigh, 0);
+    CHECK(Right(at, sHigh, 0) && c->commands == commands);
     sHigh[0] = 9;                       /* nobody looks: it is the same loop */
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
+    GkSound_Hum(sHigh, 0);
     CHECK(at[0] == 128 - 50);
     sHigh[0] = -50;
-    GkSound_Hum(kNoHum, kNoHum);
+    GkSound_Hum(NULL, 0);
     CHECK(c->quiet == 1 && c->notes == 0);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
+    GkSound_Hum(sHigh, 0);
     CHECK(c->notes == 1 && sChannels == 4);
+}
+
+static void Hums_And_Off(void)
+{
+    const struct SndChannel *c = &sChannel[3];
+
     GkSound_On(0);
     CHECK(c->quiet == 2);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
+    GkSound_Hum(sLow, 2);
     CHECK(c->notes == 0);
     GkSound_On(1);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
-    CHECK(c->notes == 1);
+    CHECK(c->notes == 1 && Right((unsigned char *)c->loop->samplePtr, sLow, 2)); /* what was said meanwhile */
     GkSound_Close();
     CHECK(sChannels == 0 && c->quiet == 3 && !sUndo);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
+    GkSound_Hum(sHigh, 0);
     CHECK(sChannels == 0);
     sMostChannels = 3;                  /* none left for it */
     Open(3);
-    GkSound_Hum(Hum(sHigh, 0), kNoHum);
-    GkSound_Hum(kNoHum, kNoHum);
+    GkSound_Hum(sHigh, 0);
+    GkSound_Hum(NULL, 0);
     CHECK(sChannels == 3 && c->quiet == 3);
     sMostChannels = 4;
-    Takes(Plays);
     GkSound_Close();
 }
 
@@ -445,6 +408,7 @@ TESTS(Mac_Sound)
     Play();
 #ifndef OLD_MAC
     Hums();
+    Hums_And_Off();
 #endif
     GkData_Free(NULL);
 }

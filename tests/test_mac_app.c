@@ -3,18 +3,19 @@
 #include "check.h"
 #include "gk_app.h"
 #include "gk_mac.h"
-#include "gk_stack.h"
+#include "gk_screen.h"
 #include "toolbox.h"
 
 struct Menu { short id, items, inserted, checked; };
 
 __typeof__(qd) qd;
 
-static struct Menu sMenu[2] = { { 128, 3, 0, 0 }, { 129, 0, 0, 0 } };
+static struct Menu sMenu[3] = { { 128, 3, 0, 0 }, { 129, 0, 0, 0 }, { 130, 6, 0, 0 } };
 static int sSteps, sDrawn, sLeft, sMasters, sFlushed, sArrow;
 static long sCpu;
 static struct Window sBoxIs, sGame, sManager;
 static WindowPtr sBox, sPort;
+static int sShown = 1;          /* the pointer */
 static int sNoBox, sWaited, sBoxes, sSeen, sNoText, sTexts;
 static short sHigh;             /* of the text in the box */
 static char sSaid[40];
@@ -24,7 +25,12 @@ static const char *sOwner, *sMachine;   /* Pascal strings */
 
 static void Step(int n) { CHECK(sSteps == n - 1); sSteps = n; }
 
-void GkStack_Make(long bytes) { CHECK(bytes == 5000); Step(1); }
+static char sMemory[9000], *sLimit = sMemory + 5000;     /* the stack: from its end down to here */
+
+Ptr  GetApplLimit(void) { return sLimit; }
+void SetApplLimit(void *limit) { CHECK(sSteps == 0); sLimit = (char *)limit; }
+Ptr  LMGetCurStackBase(void) { return sMemory + sizeof(sMemory); }
+void MaxApplZone(void) { Step(1); }
 void MoreMasters(void) { CHECK(sSteps == 1); sMasters++; }
 void InitGraf(void *port) { CHECK(port == &qd.thePort); Step(2); }
 void InitFonts(void) { Step(3); }
@@ -39,9 +45,30 @@ void TEInit(void) { Step(6); }
 void InitDialogs(void *resume) { CHECK(!resume); Step(7); }
 void InitCursor(void)
 {
-    if (!sBox) Step(8);
-    else sArrow++;
+    Step(8);
 }
+void SetCursor(const Cursor *c) { CHECK(c == &qd.arrow && sBox && sShown); sArrow++; }
+
+int GkScreen_Pointer(int show)
+{
+    const int was = sShown;
+
+    sShown = show;
+    return was;
+}
+
+/* ---- Edit, and the desk accessories ---- */
+
+static int sFront, sEdits, sOpened;     /* sFront: a desk accessory is */
+
+Boolean SystemEdit(short what) { CHECK(what >= 0 && what < 6); sEdits += sFront; return (Boolean)sFront; }
+void GetMenuItemText(MenuHandle m, short item, Str255 name)
+{
+    CHECK(m == &sMenu[0]);
+    name[0] = 1;
+    name[1] = (unsigned char)item;
+}
+short OpenDeskAcc(ConstStr255Param name) { sOpened = name[1]; sPort = NULL; return 0; }
 
 void SetRect(Rect *r, short left, short top, short right, short bottom)
 {
@@ -122,7 +149,7 @@ MenuHandle GetMenu(short id) { return GetMenuHandle(id); }
 
 MenuHandle GetMenuHandle(short id)
 {
-    return id == 128 || id == 129 ? &sMenu[id - 128] : NULL;
+    return id >= 128 && id <= 130 ? &sMenu[id - 128] : NULL;
 }
 
 void AppendResMenu(MenuHandle m, ResType type) { CHECK(type == 'DRVR'); m->items++; }
@@ -152,23 +179,47 @@ StringHandle GetString(short id)
 
 static void Start(void)
 {
-    static const short kMenus[3] = { 128, 129, 0 }, kMissing[3] = { 128, 131, 0 };
+    static const short kMenus[4] = { 128, 129, 130, 0 }, kMissing[3] = { 128, 131, 0 };
 
     CHECK(GkApp_Start(5000, kMenus));
     CHECK(sSteps == 8 && sDrawn == 1);
-    CHECK(!GkMac_Desk(128, 1) && !GkMac_Desk(128, 3) && GkMac_Desk(128, 4) && !GkMac_Desk(129, 4));
+    CHECK(sLimit == sMemory + sizeof(sMemory) - 5000);
     CHECK(sMasters == 4 && sFlushed == 1);
     CHECK(sMenu[0].items == 4 && sMenu[1].items == 0);
     CHECK(sMenu[0].inserted == 1 && sMenu[1].inserted == 1);
     sSteps = 0;
-    CHECK(!GkApp_Start(5000, kMissing));
-    sSteps = 0;
-    CHECK(GkApp_Start(5000, NULL) && sDrawn == 1);
+    sWaited = 0;
+    CHECK(!GkApp_Start(5000, kMissing) && sBoxes == 1 && strstr(sSaid, "menu"));
+    sWaited = sBoxes = sSteps = sArrow = 0;
+    sPort = NULL;
+    memset(sSaid, 0, sizeof(sSaid));
+    CHECK(GkApp_Start(3000, NULL) && sDrawn == 1);
+    CHECK(sLimit == sMemory + sizeof(sMemory) - 5000);  /* never less than it had */
     GkApp_Check(129, 3, 2);
     CHECK(sMenu[1].checked == 3);
     GkApp_Check(129, 3, 0);
     CHECK(sMenu[1].checked == 0);
     GkApp_Check(140, 3, 1);
+}
+
+/* What is not the game's: a desk accessory, and Edit while one is in front */
+static void Systems(void)
+{
+    static const short kTwo[3] = { 128, 129, 0 }, kThree[4] = { 128, 129, 130, 0 };
+
+    sSteps = 0;
+    sMenu[0].items = 3;
+    CHECK(GkApp_Start(5000, kThree));
+    sPort = &sGame;
+    CHECK(!GkMac_System(128, 1) && !GkMac_System(128, 3) && !GkMac_System(129, 4) && !sOpened);
+    CHECK(GkMac_System(128, 4) && sOpened == 4 && sPort == &sGame);
+    CHECK(!GkMac_System(130, 3));               /* then Edit is the game's */
+    sFront = 1;
+    CHECK(GkMac_System(130, 1) && GkMac_System(130, 6) && sEdits == 2);
+    CHECK(!GkMac_System(130, 7) && !GkMac_System(129, 1));
+    sSteps = 0;
+    CHECK(GkApp_Start(5000, kTwo) && !GkMac_System(130, 1));
+    sFront = 0;
 }
 
 static void Speed(void)
@@ -202,13 +253,14 @@ static void Say(void)
     sFlushed = 0;
     GkApp_Say("No room");
     CHECK(!strcmp(sSaid, "No room") && sWaited == 2 && sBoxes == 1 && sFlushed == 1 && sArrow == 1);
-    CHECK(sHigh == 16 && sPort == &sManager);           /* there was none */
+    CHECK(sHigh == 16 && sPort == &sManager && sShown); /* there was none */
+    sShown = 0;                                         /* a game without the mouse */
     sPort = &sGame;
     sWaited = 0;
     GkApp_Say("A text of five lines at 39 letters each, so that nobody has to guess what it "
               "says in the end: how a game gets more memory, which is the one thing a player "
               "can do about it.");
-    CHECK(sHigh == 5 * 16 && sPort == &sGame && sBoxes == 2 && !sTexts);
+    CHECK(sHigh == 5 * 16 && sPort == &sGame && sBoxes == 2 && !sTexts && !sShown);
     sNoText = 1;
     sWaited = 0;
     GkApp_Say("No room");
@@ -220,12 +272,13 @@ static void Say(void)
 
 TESTS(Mac_App)
 {
+    qd.screenBits.bounds.right = 512;
+    qd.screenBits.bounds.bottom = 342;
     Start();
     Speed();
     Owner();
-    qd.screenBits.bounds.right = 512;
-    qd.screenBits.bounds.bottom = 342;
     Say();
+    Systems();
     GkApp_End();
     CHECK(sLeft == 1);
 }

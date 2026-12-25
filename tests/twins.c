@@ -4,8 +4,6 @@
 #include <string.h>
 #undef __mc68000__
 #define GkBits1_Cell   C_GkBits1_Cell
-#define GkBits1_Pack   C_GkBits1_Pack
-#define GkBits1_Packed C_GkBits1_Packed
 #define GkBits1_Copy   C_GkBits1_Copy
 #define GkPic_Fill     C_GkPic_Fill
 #define GkPic_Frame    C_GkPic_Frame

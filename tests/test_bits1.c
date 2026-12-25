@@ -17,8 +17,6 @@
 
 static unsigned char *sGot;     /* no row after the picture: a forbidden page */
 static unsigned char sWant[(HIGH + GUARD) * ROW];
-static unsigned char sBefore[sizeof(sWant)];
-static unsigned int sRoom[GK_PACK1_LONGS(CELL_HIGH)];
 static unsigned char sArt[CELL_HIGH * STEP];
 
 static int Is_Set(const unsigned char *row, int x)
@@ -53,7 +51,6 @@ static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
 {
     GkPic want;
     GkCell1 c;
-    GkPacked1 packed;
     int r;
 
     Noise(sArt, (int)sizeof(sArt));
@@ -64,7 +61,6 @@ static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
     memset(sArt + (CELL_HIGH - r) * STEP, 0, (size_t)(r * STEP));
     Noise(sGot, (int)sizeof(sWant));
     memcpy(sWant, sGot, sizeof(sWant));
-    memcpy(sBefore, sGot, sizeof(sWant));
     got.bits = sGot + sizeof(sWant) - got.h * got.rowBytes;
     want = got;
     want.bits = sWant + sizeof(sWant) - got.h * got.rowBytes;
@@ -75,11 +71,6 @@ static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
     c.h = (short)h;
     GkBits1_Cell(&got, (short)x, (short)y, &c);
     Plain_Cell(&want, x, y, &c);
-    CHECK(memcmp(sGot, sWant, sizeof(sWant)) == 0);
-    if (w > GK_PACK1_W) return;
-    memcpy(sGot, sBefore, sizeof(sWant));
-    GkBits1_Pack(&packed, &c, sRoom);
-    GkBits1_Packed(&got, (short)x, (short)y, &packed);
     CHECK(memcmp(sGot, sWant, sizeof(sWant)) == 0);
 }
 

@@ -5,18 +5,20 @@
  * into a game, with a header music.h that numbers the pieces: MUSIC_TITLE ...
  * Call it from the game's loop alone, never from an interrupt.
  *
- * At GK_AWAY call GkTune_On(0), at GK_BACK GkTune_On(1): on an old Mac the music
- * holds the one sound driver that every program needs.
+ * Every machine does the same with these calls; tests/tune_contract.h is played to
+ * all of them. What Begin_At, Layers, Volume, Spare and On say holds until said
+ * again, and also counts when it is said before GkTune_Open.
  */
 #ifndef GK_TUNE_H
 #define GK_TUNE_H
 
+#define GK_TUNE_MOST 64         /* pieces; more do not build: gk_music() */
+
 /* After GkSound_Open, before GkSound_Close; all the memory is taken here, some
- * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where music takes a quarter of
- * the time as long as it sounds. Have it on the title and the cards, in a lobby
- * only if the player asks for it, and in play only a piece made for that, with
- * GkTune_Spare. With GK_SILENCE nothing of it runs. An old Mac whose sound driver we do not know: GK_TUNE_NONE, and the
- * other calls do nothing. */
+ * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where music takes an eighth of the
+ * time while it sounds, or what GkTune_Spare allows, and fewer voices play. With
+ * GK_SILENCE nothing of it runs. GK_TUNE_NONE: no music here, for want of memory or
+ * on an old Mac whose sound driver we do not know; the other calls do nothing. */
 enum { GK_TUNE_NONE, GK_TUNE_DEAR, GK_TUNE_FREE };
 int  GkTune_Open(void);
 void GkTune_Close(void);
@@ -25,10 +27,11 @@ void GkTune_Close(void);
  * piece that this machine has not: only the first. */
 #define GK_SILENCE (-1)
 void GkTune_Play(short piece, short fade);
-/* Before GkTune_Play: another of the piece's beginnings, any number from 0. */
-void GkTune_Take(short take);
+/* For the next GkTune_Play, not for what sounds: another of the piece's beginnings,
+ * any number from 0. */
+void GkTune_Begin_At(short take);
 /* Which of its layers sound, bit n for layer n; 0 always does. At once if said
- * before GkTune_Play, else where the bar ends. It holds until said again. */
+ * before GkTune_Play, else where the bar ends. */
 void GkTune_Layers(short bits);
 
 /* How much of the machine's time music may take, in thousandths; 125 until said.
@@ -38,14 +41,15 @@ void GkTune_Layers(short bits);
  * voice, 200 two. A PC does its work beforehand and loses none. */
 void GkTune_Spare(short thousandths);
 
-int  GkTune_Playing(void);              /* one sounds, or will after the fade */
-
 /* A few notes for an event, in the harmony that sounds. 0: nothing plays that
- * they would fit, or it is a Mac SE's bank, which has none: play a sound. */
+ * they would fit, music is off, or it is a Mac SE's bank, which has none: play a sound. */
 int  GkTune_Figure(short figure);
-void GkTune_Break(short ticks);         /* silence, while its time goes on */
+void GkTune_Break(short ticks);         /* silence in what sounds, its time goes on */
 
 void GkTune_Volume(short percent);      /* of the sounds'; not on a Mac SE */
-void GkTune_On(int on);                 /* off: silent at once, and it waits */
+/* Off: silent at once, and it waits; a GkTune_Play is kept. Say 0 at GK_AWAY and 1 at
+ * GK_BACK: on an old Mac music holds the one sound driver that every program needs.
+ * If a beep of the system's took that, music is silent until the next Play or On(1). */
+void GkTune_On(int on);
 
 #endif

@@ -1,9 +1,11 @@
 /* gk_app.c -- see gk_app.h. All four games' mac/main.c begins like this;
  * from Deep Ping's 8a3c798. */
+#include <Devices.h>
 #include <Dialogs.h>
 #include <Events.h>
 #include <Fonts.h>
 #include <Gestalt.h>
+#include <LowMem.h>
 #include <Memory.h>
 #include <Menus.h>
 #include <Processes.h>
@@ -16,15 +18,39 @@
 #include "gk_app.h"
 #include "gk_mac.h"
 #include "gk_name.h"
-#include "gk_stack.h"
+#include "gk_screen.h"
 
 static short sApple, sOwn;      /* the Apple menu, and its items that are the game's */
+static short sEdit;             /* the third menu; 0: there is none */
 
-int GkMac_Desk(short menu, short item) { return menu == sApple && item > sOwn; }
+int GkMac_System(short menu, short item)
+{
+    Str255 name;
+    GrafPtr was;
+
+    if (menu == sEdit && item <= 6) return SystemEdit((short)(item - 1));
+    if (menu != sApple || item <= sOwn) return 0;
+    GetMenuItemText(GetMenuHandle(menu), item, name);
+    GetPort(&was);
+    (void)OpenDeskAcc(name);
+    SetPort(was);
+    return 1;
+}
+
+/* A Mac SE gives a program 8 KB, and interrupts, MacTCP's too, use the same. So many
+ * in all, never less than it had, and the heap as large as it can then be */
+static void Make_Stack(long bytes)
+{
+    char *base = (char *)LMGetCurStackBase();
+
+    /* mull-ignore-next: cxx_lt_to_le, to where it is */
+    if (base - (char *)GetApplLimit() < bytes) SetApplLimit(base - bytes);
+    MaxApplZone();
+}
 
 int GkApp_Start(long stack, const short *menus)
 {
-    GkStack_Make(stack);
+    Make_Stack(stack);
     MoreMasters();
     MoreMasters();
     MoreMasters();
@@ -39,10 +65,14 @@ int GkApp_Start(long stack, const short *menus)
     InitCursor();
     if (menus == NULL) return 1;
     sApple = menus[0];
+    sEdit = (short)(sApple && menus[1] ? menus[2] : 0);
     for (; *menus; menus++) {
         MenuHandle m = GetMenu(*menus);
 
-        if (m == NULL) return 0;
+        if (m == NULL) {
+            GkApp_Say("A menu is missing: this copy of the program is damaged.");
+            return 0;
+        }
         if (*menus == sApple) {
             sOwn = CountMenuItems(m);
             AppendResMenu(m, 'DRVR');
@@ -84,6 +114,7 @@ void GkApp_Say(const char *line)
     EventRecord e;
     Rect r;
     short high;
+    int shown;
 
     GetPort(&was);              /* the box's goes away with it */
     if (was == NULL) GetWMgrPort(&was);
@@ -92,7 +123,8 @@ void GkApp_Say(const char *line)
                     (WindowPtr)-1L, false, 0);
     if (box == NULL) return;
     SetPort(box);
-    InitCursor();
+    shown = GkScreen_Pointer(1);
+    SetCursor(&qd.arrow);
     high = Height(line, WIDE - 2 * EDGE);
     SizeWindow(box, WIDE, (short)(high + 2 * EDGE), false);
     MoveWindow(box, (short)((all->right - WIDE) / 2),
@@ -104,6 +136,7 @@ void GkApp_Say(const char *line)
     while (!GetNextEvent(mDownMask | keyDownMask, &e)) SystemTask();
     SetPort(was);
     DisposeWindow(box);
+    (void)GkScreen_Pointer(shown);
 }
 
 void GkApp_Check(short menu, short item, int on)

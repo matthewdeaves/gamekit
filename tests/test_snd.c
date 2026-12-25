@@ -50,23 +50,17 @@ static int Half(int v, int times)
     return v;
 }
 
-static void Two_Loops(void)
+static void Softer(void)
 {
-    signed char a[GK_SND_TICK], b[GK_SND_TICK];
+    signed char in[GK_SND_TICK];
     unsigned char out[GK_SND_TICK + 1];
-    int i, k, wrong = 0;
+    int i, halves, wrong = 0;
 
-    for (k = 0; k < 16; k++) {
-        const int soft_a = k & 3, soft_b = k >> 2;
-
-        for (i = 0; i < GK_SND_TICK; i++) {
-            a[i] = (signed char)(Roll(256) - 128);
-            b[i] = (signed char)(Roll(256) - 128);
-        }
+    for (halves = 0; halves < 8; halves++) {
+        for (i = 0; i < GK_SND_TICK; i++) in[i] = (signed char)(Roll(256) - 128);
         out[GK_SND_TICK] = 77;
-        GkSnd_Add(out, a, (short)soft_a, b, (short)soft_b);
-        for (i = 0; i < GK_SND_TICK; i++)
-            wrong += out[i] != ((128 + Half(a[i], soft_a) + Half(b[i], soft_b)) & 255);
+        GkSnd_Soft(out, in, (short)halves);
+        for (i = 0; i < GK_SND_TICK; i++) wrong += out[i] != 128 + Half(in[i], halves);
         wrong += out[GK_SND_TICK] != 77;
     }
     CHECK(wrong == 0);
@@ -83,5 +77,5 @@ TESTS(Snd)
     CHECK(Length(5, 43) == 1);
     CHECK(Length(5, 42) == -1 && Length(5, 3) == -1 && Length(5, 0) == -1);
     Words();
-    Two_Loops();
+    Softer();
 }

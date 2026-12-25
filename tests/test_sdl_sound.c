@@ -77,6 +77,7 @@ static void Open(void)
     static const unsigned char kRank[SOUNDS] = { 1, 2, 3, 4, 5, 2, 9, 1, 1 };
 
     CHECK(GkSound_Open(1000, kRank, SOUNDS) == 3);
+    CHECK(GkSound_Missing() == 2);
     CHECK(sLoaded == SOUNDS - 2 && sOpen == 1 && !sPaused);
     CHECK(sSpec.freq == 11127 && sSpec.format == AUDIO_S16SYS && sSpec.channels == 1);
     CHECK(sSpec.samples > 0 && sSpec.samples <= 512);   /* a twentieth of a second */
@@ -150,7 +151,6 @@ static void Hums(void)
 {
     static signed char high[GK_SND_TICK], step[GK_SND_TICK];
     static Sint16 out[400];
-    GkHum one = { high, 0 }, other = { high, 1 }, none = { NULL, 0 };
     int i, most = 0, bad = 0;
 
     sNow += 100;
@@ -158,53 +158,28 @@ static void Hums(void)
     GkSound_On(1);
     memset(high, 40, sizeof(high));
     for (i = 0; i < GK_SND_TICK; i++) step[i] = (signed char)(i % 90);
-    GkSound_Hum(one, other);
-    CHECK(Heard(1000) == 60);
+    GkSound_Hum(high, 0);
+    CHECK(Heard(1000) == 40);
     GkSound_Play(3);
-    CHECK(Heard(185) == 80);
-    GkSound_Hum(one, none);
-    CHECK(Heard(10) == 60);
+    CHECK(Heard(185) == 60);
+    GkSound_Hum(high, 1);
+    CHECK(Heard(10) == 40);
     GkSound_On(0);
     CHECK(Heard(175) == 0);
     GkSound_On(1);
-    one.at = step;
-    GkSound_Hum(one, none);
+    CHECK(Heard(185) == 20);            /* by itself */
+    GkSound_Hum(step, 0);
     sSpec.callback(NULL, (Uint8 *)out, sizeof(out));
     for (i = 0; i + 185 < 400; i++) bad += out[i] != out[i + 185];
     for (i = 1; i < 185; i++) bad += out[i] - out[i - 1] != ONE && out[i] != 0;
     for (i = 0; i < 400; i++) if (out[i] > most) most = out[i];
     CHECK(!bad && most == 89 * ONE);
     memset(high, 127, sizeof(high));    /* too loud: no crackle */
-    one.at = high;
-    GkSound_Hum(one, none);
+    GkSound_Hum(high, 0);
     for (sLocks = 0; sLocks < 3;) GkSound_Play(0);
     CHECK(Heard(10) == 32767 / ONE);
-    GkSound_Hum(none, none);
+    GkSound_Hum(NULL, 0);
     CHECK(Heard(10) == 300);
-    sNow += 100;
-}
-
-/* The takes come in no order that one could learn. */
-static void Takes(void)
-{
-    static const int kHeight[3] = { 20, 7, 11 };        /* sounds 3, 4 and 5 */
-    int i, k, one = 0, two = 0, was = 0, bad = 0;
-
-    while (Heard(LONGEST) != 0) {}      /* the end of what played */
-    for (i = 0; i < 60; i++) {
-        int is;
-
-        sNow += 100 + (unsigned long)(i * i % 7);
-        GkSound_Take(3, 3);
-        is = Heard(100);
-        while (Heard(LONGEST) != 0) {}
-        for (k = 0; k < 3 && kHeight[k] != is; k++) {}
-        bad += k == 3;
-        one += (k + 3 - was) % 3 == 1;
-        two += (k + 3 - was) % 3 == 2;
-        was = k;
-    }
-    CHECK(!bad && one > 10 && two > 10 && one + two == 60);
     sNow += 100;
 }
 
@@ -235,6 +210,9 @@ static void Cannot(void)
 {
     static const unsigned char kRank[1] = { 1 };
 
+    CHECK(GkSound_Open(1002, kRank, 1) == 0 && sRuns == 0 && !GkSound_Missing());   /* no data */
+    CHECK(GkSound_Open(1000, kRank, 0) == 3);   /* none asked for: a hum still can be */
+    GkSound_Close();
     sNoDevice = 1;
     CHECK(GkSound_Open(1000, kRank, 1) == 0 && sRuns == 0 && sLoaded == 0);
     GkSound_Play(0);
@@ -246,12 +224,15 @@ static void Cannot(void)
 
 TESTS(Sdl_Sound)
 {
+    GkSound_On(0);                              /* it counts before the first Open too */
     Open();
+    GkSound_Play(0);
+    CHECK(Heard(10) == 0);
+    GkSound_On(1);
     One();
     Voices();
     Off();
     Hums();
-    Takes();
     Closed();
     Cannot();
 }

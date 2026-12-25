@@ -14,13 +14,14 @@ typedef struct {
     GkSnd snd;
     unsigned long ticks;
     short rank;
-    short last;                 /* of the takes that begin here */
 } Sample;
 
 static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
 static short sSamples, sVoices, sOff;
-static GkHum sHum[2];
+static const signed char *sHum;  /* only to be compared: the speaker has a copy */
+static short sHalves;
+static unsigned char sLoop[GK_SND_TICK];
 
 static void Load(Sample *s, short id)
 {
@@ -48,9 +49,17 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
     for (i = 0; i < sSamples; i++) {
         Load(&sSample[i], (short)(first + i));
         sSample[i].rank = rank[i];
-        sSample[i].last = 0;
     }
+    if (count > 0 && GkSound_Missing() == sSamples) GkSound_Close();
     return sVoices;
+}
+
+short GkSound_Missing(void)
+{
+    short i, n = 0;
+
+    for (i = 0; i < sSamples; i++) n = (short)(n + (sSample[i].data == 0));
+    return n;
 }
 
 void GkSound_Play(short sound)
@@ -65,36 +74,19 @@ void GkSound_Play(short sound)
     if (voice >= 0) GkSpeaker_Start(voice, &s->snd);
 }
 
-void GkSound_Take(short first, short takes)
+/* What was asked for last, unless all is off */
+static void Give_Hum(void)
 {
-    Sample *s;
-
-    /* mull-ignore-next: cxx_ge_to_gt, GkSound_Play looks again, and 96 the sanitizer stops */
-    if (first < 0 || first >= sSamples || takes < 1) return;
-    s = &sSample[first];
-    if (takes > 1) s->last = (short)((s->last + 1 + GkTime_Ticks() % (unsigned long)(takes - 1)) % takes);
-    GkSound_Play((short)(first + s->last));
+    GkSpeaker_Hum(sHum && !sOff ? sLoop : NULL);
 }
 
-void GkSound_Hum(GkHum one, GkHum other)
+void GkSound_Hum(const signed char *loop, short halves)
 {
-    static const signed char kNone[GK_SND_TICK];
-    const signed char *a = one.at ? one.at : kNone, *b = other.at ? other.at : kNone;
-    unsigned char loop[GK_SND_TICK];
-
-    if (sVoices == 0 || sOff) return;
-    if (one.at == sHum[0].at && one.soft == sHum[0].soft
-        && other.at == sHum[1].at && other.soft == sHum[1].soft) return;
-    sHum[0] = one;
-    sHum[1] = other;
-    GkSnd_Add(loop, a, one.soft, b, other.soft);
-    GkSpeaker_Hum(one.at || other.at ? loop : NULL);
-}
-
-static void No_Hum(void)
-{
-    sHum[0].at = sHum[1].at = NULL;
-    GkSpeaker_Hum(NULL);
+    if (sVoices == 0 || (loop == sHum && halves == sHalves)) return;
+    sHum = loop;
+    sHalves = halves;
+    if (loop) GkSnd_Soft(sLoop, loop, halves);
+    Give_Hum();
 }
 
 void GkSound_On(int on)
@@ -102,7 +94,7 @@ void GkSound_On(int on)
     short i;
 
     sOff = (short)!on;
-    if (sOff && sVoices) No_Hum();
+    if (sVoices) Give_Hum();
     for (i = 0; sOff && i < sVoices; i++) {
         GkSpeaker_Stop(i);
         sVoice[i].rank = -1;                    /* mull-ignore: cxx_assign_const, below all ranks */
@@ -113,7 +105,8 @@ void GkSound_Close(void)
 {
     short i;
 
-    if (sVoices) No_Hum();
+    sHum = NULL;
+    if (sVoices) Give_Hum();
     GkSpeaker_Close();
     sVoices = 0;
     for (i = 0; i < sSamples; i++) GkData_Free(sSample[i].data);

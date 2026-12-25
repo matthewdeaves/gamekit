@@ -67,7 +67,7 @@ elseif(GAMEKIT_SDL)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
     # makes a game's music from its notes; its shelf needs C11's atomics
     file(GLOB GK_STUDIO CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/studio/*.c)
-    gk_layer(gk_studio FROM ${GK_STUDIO} ON m SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/studio)
+    gk_layer(gk_studio FROM ${GK_STUDIO} ON gk_core m SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/studio)
     set_target_properties(gk_studio PROPERTIES C_STANDARD 11)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/platform/sdl/gk_tune.c
         PROPERTIES COMPILE_OPTIONS -std=c11)

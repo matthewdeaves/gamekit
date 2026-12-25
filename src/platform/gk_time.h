@@ -9,6 +9,7 @@
 
 unsigned long GkTime_Ticks(void);
 unsigned long GkTime_Ms(void);          /* call it at least once a week */
-unsigned long GkTime_Micros(void);      /* steps of a tick on the oldest Macs */
+unsigned long GkTime_Micros(void);      /* steps of a tick on the oldest Macs; a Mac
+                                           begins again after 71 minutes */
 
 #endif

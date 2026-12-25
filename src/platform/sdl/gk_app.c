@@ -10,7 +10,9 @@ int GkApp_Start(long stack, const short *menus)
     (void)menus;
     SDL_SetMainReady();     /* mull-ignore: cxx_remove_void_call, for systems that want main to be SDL's */
     /* a machine without a loudspeaker plays too: gk_sound.c opens that */
-    return SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) == 0;
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) == 0) return 1;
+    GkApp_Say(SDL_GetError());
+    return 0;
 }
 
 void GkApp_End(void)
@@ -20,8 +22,15 @@ void GkApp_End(void)
 
 void GkApp_Say(const char *line)
 {
+    SDL_Window *over = SDL_GetKeyboardFocus();
+    char *text = SDL_strdup(line), *p;
+
     SDL_Log("%s", line);        /* where no window can be */
-    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Sorry", line, NULL);
+    if (!text) return;
+    for (p = text; *p; p++) if (*p == '\r') *p = '\n';
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,
+                                   over ? SDL_GetWindowTitle(over) : "", text, over);
+    SDL_free(text);
 }
 
 void GkApp_Check(short menu, short item, int on)

@@ -135,7 +135,10 @@ short OpenDeskAcc(ConstStr255Param name);
 #define gestalt68000 1
 #define gestalt68020 3
 #define gestalt68040 5
-extern struct { void *thePort; BitMap screenBits; } qd;
+typedef struct { short data[16]; } Cursor;
+extern struct { void *thePort; BitMap screenBits; Cursor arrow; } qd;
+void SetCursor(const Cursor *c);
+Boolean SystemEdit(short what);
 void MoreMasters(void);
 void InitGraf(void *port);
 void InitFonts(void);

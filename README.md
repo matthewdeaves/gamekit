@@ -7,7 +7,7 @@ runs on Linux and modern Macs, where the same calls go to SDL2.
 
 It is not an engine. The game has its own loop and calls GameKit; GameKit never
 calls the game. Everything in it came out of a game, and every function has two
-games that want it.
+users, one of them a game.
 
 ## A game's loop
 
@@ -138,7 +138,7 @@ Each header is one screen long and is the manual of its part.
 | Plain C, `src/core` | |
 |---|---|
 | `gk_pic` | a picture in memory, 1 or 8 bits a pixel; fill, frame |
-| `gk_bits1` | cells with a mask, packed ones for what is drawn often, and copies, in 1 bit |
+| `gk_bits1` | cells with a mask, and copies, in 1 bit |
 | `gk_moves1` | cells that move over a picture: kept and mended, or ready for their place |
 | `gk_font` | text in one 8 x 8 font |
 | `gk_dirty` | what changed, as a few rectangles |
@@ -159,7 +159,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_data`, `gk_file` | what ships with the game; what it keeps |
 | `gk_time` | ticks, milliseconds, microseconds |
 | `gk_report` | what a timing build found, on the screen and in a file |
-| `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the stack, the menu bar, the window for dialogs, what is undone at the end |
+| `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the menu bar, the window for dialogs, what is undone at the end |
 
 The loops of `gk_pic`, `gk_bits1`, `gk_moves1` and `gk_font` are written for a 68000 too, in the files
 `*_68000.S`; the C beside them is what every other machine runs and what the
@@ -177,13 +177,13 @@ and warns when that folder has changes that are in none.
 For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
 looked for, and there is only `gk_core`. For a game's own tests on a PC there is
 `gk_help`, never linked into a game: `tests/help/check.h`, `gk_net.h`, a network
-that loses and delays, and `gk_look.h`, which compares and saves pictures. The
+that loses and delays, `gk_look.h`, which compares and saves pictures, and
+`gk_odds.h`, which plays rounds until it is sure whether a habit beats play. The
 same test on a simulated 68000, with its cycles: `cmake/sim68k.cmake`.
 
 A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
-says what each of our games deletes and calls instead, and lists the changes of
-each version. Crown and Tusk draws its cells and makes its copies with it (its
-0e72aba): the one worked example so far.
+says why one may see or hear nothing, which traps there are, and what changed in each
+version.
 
 Sounds: `gk_sounds(SOUNDS 1000 step.wav bang.wav)` makes the sounds 0 and 1 of
 `GkSound_Open(1000, ...)` out of WAV files with one channel, of any rate, and

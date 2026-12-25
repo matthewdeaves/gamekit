@@ -1,6 +1,5 @@
 /* gk_input.c -- see gk_input.h. From Crown and Tusk mac/main.c 15eb569 and
  * Deep Ping mac/main.c 8a3c798. */
-#include <Devices.h>
 #include <Events.h>
 #include <Menus.h>
 #include <OSUtils.h>
@@ -17,6 +16,13 @@
 #define CODE_SHIFT   0x38       /* the right one too, as the system tells it */
 #define CODE_OPTION  0x3A
 #define CODE_CONTROL 0x3B
+
+/* The arrows of a Mac Plus's keyboard have codes that no later one uses, and the
+ * codes that a game asks for */
+static const unsigned char kPlus[4][2] = {
+    { 0x46, GK_CODE_LEFT }, { 0x42, GK_CODE_RIGHT }, { 0x48, GK_CODE_DOWN }, { 0x4D, GK_CODE_UP }
+};
+static short sAway;             /* another program is in front */
 
 /* ---- What the system says ---- */
 
@@ -43,20 +49,11 @@ static void Begin(GkEvent *out, int shift, int option, unsigned long when)
 
 static int Take_Menu(GkEvent *out, long choice)
 {
-    Str255 name;
-    GrafPtr was;
-
     out->what = GK_MENU;
     out->menu = (short)(choice >> 16);
     out->item = (short)(choice & 0xFFFF);
     HiliteMenu(0);
-    if (out->menu == 0) return 0;
-    if (!GkMac_Desk(out->menu, out->item)) return 1;
-    GetMenuItemText(GetMenuHandle(out->menu), out->item, name);
-    GetPort(&was);
-    (void)OpenDeskAcc(name);
-    SetPort(was);
-    return 0;
+    return out->menu != 0 && !GkMac_System(out->menu, out->item);
 }
 
 static int Take_Key(GkEvent *out, const EventRecord *e)
@@ -73,6 +70,8 @@ static int Take_Key(GkEvent *out, const EventRecord *e)
     out->key = key;
     out->again = (unsigned char)(e->what == autoKey);
     out->code = (unsigned char)((e->message & keyCodeMask) >> 8);
+    for (n = 0; n < 4; n++)             /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+        if (out->code == kPlus[n][0]) out->code = kPlus[n][1];
     if (out->held & GK_OPTION)          /* it changes what a digit types */
         for (n = 0; n < 10; n++)        /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
             if (out->code == kDigit[n]) out->key = (unsigned char)('0' + n);
@@ -87,7 +86,7 @@ static int Take_Click(GkEvent *out, const EventRecord *e)
 
     switch (FindWindow(p, &w)) {
     case inMenuBar:
-        GkScreen_Pointer(1);
+        (void)GkScreen_Pointer(1);
         return Take_Menu(out, MenuSelect(p));
     case inSysWindow:
         SystemClick(e, w);
@@ -120,11 +119,10 @@ static int Take_Update(GkEvent *out, WindowPtr w)
 
 static int Take_Switch(GkEvent *out, unsigned long message)
 {
-    int away = (message & resumeFlag) == 0;
-
     if ((message >> 24 & 0xFF) != suspendResumeMessage) return 0;
-    GkMac_Suspend(away);
-    out->what = (short)(away ? GK_AWAY : GK_BACK);
+    sAway = (message & resumeFlag) == 0;
+    GkMac_Suspend(sAway);
+    out->what = (short)(sAway ? GK_AWAY : GK_BACK);
     return 1;
 }
 
@@ -212,5 +210,16 @@ int GkInput_Next(GkEvent *out, int flags)
 
 void GkInput_Keys(GkKeys keys)
 {
+    short i;
+
+    if (sAway) {
+        memset(keys, 0, sizeof(GkKeys));
+        return;
+    }
     GetKeys(*(KeyMap *)keys);
+    for (i = 0; i < 4; i++) {           /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+        const short code = kPlus[i][1];
+
+        if (GK_IS_DOWN(keys, kPlus[i][0])) keys[code >> 3] |= (unsigned char)(1 << (code & 7));
+    }
 }

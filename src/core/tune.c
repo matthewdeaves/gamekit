@@ -22,6 +22,7 @@
  *       triads: root (0 is C) + 16 if minor, and length in steps
  *       events: note (0 rest, 1 is C1; bit 7: accent) and length in steps
  */
+#include "chord.h"
 #include "tune.h"
 #include "tune_sum.h"
 
@@ -230,7 +231,6 @@ static void Clock(Tune *t)
  * that sounds. */
 static void Next_Of_Figure(Tune *t)
 {
-    static const signed char kUp[2][5] = { { 0, 4, 6, 7, 10 }, { 0, 3, 6, 7, 10 } };
     TuneVoice *v = &t->figure;
     const short code = (short)(v->at[0] - 1);
 
@@ -241,7 +241,7 @@ static void Next_Of_Figure(Tune *t)
     v->left = v->at[1];
     v->at += 2;
     Pitch(t->bank, v, (short)(12 * (code >> 3) - 12 + (t->chord[0] & 15)
-                              + kUp[t->chord[0] >> 4][code & 7]));
+                              + kChord[t->chord[0] >> 4][code & 7]));
     v->on = v->held = 1;
     v->age = 0;
 }

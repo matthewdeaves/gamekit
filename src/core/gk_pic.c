@@ -1,6 +1,7 @@
 /* gk_pic.c -- see gk_pic.h. From Crown and Tusk src/gfx.c a2ccc47, which Deep
  * Ping has too; now four bytes at a time, the edges as well. */
 #include <string.h>
+#include "gk_clip.h"
 #include "gk_pic.h"
 #include "gk_pixels.h"
 
@@ -68,24 +69,8 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
                 short colour)
 {
     unsigned char *p;
-    short room;
 
-    /* cut in this order: the right edge as given may not fit in a short */
-    if (x < 0) {                                /* mull-ignore: cxx_lt_to_le, 0 less */
-        if (w <= 0) return;                     /* mull-ignore: cxx_le_to_lt, below */
-        w = (short)(w + x);
-        x = 0;
-    }
-    if (y < 0) {                                /* mull-ignore: cxx_lt_to_le, 0 less */
-        if (h <= 0) return;                     /* mull-ignore: cxx_le_to_lt, below */
-        h = (short)(h + y);
-        y = 0;
-    }
-    room = (short)(to->w - x);
-    if (w > room) w = room;                     /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    room = (short)(to->h - y);
-    if (h > room) h = room;                     /* mull-ignore: cxx_gt_to_ge, equal is equal */
-    if (w <= 0 || h <= 0) return;       /* mull-ignore: cxx_le_to_lt, of 0 rows nothing is drawn */
+    if (!Clip(&x, &w, to->w) || !Clip(&y, &h, to->h)) return;
     p = to->bits + (long)to->rowBytes * y;
     if (!to->deep) {
         Fill1(p, to->rowBytes, x, w, h, colour == GK_WHITE ? 0 : 0xFF);

@@ -10,6 +10,9 @@
 #include "gk_tune.h"
 #include "gk_tunes.h"
 #include "shelf.h"
+#if SHELF_PIECES < GK_TUNE_MOST
+#error "shelf.h has less room than gk_tune.h promises"
+#endif
 
 #define RATE   22050
 #define TRIADS 24               /* major on each of 12 roots, then minor */
@@ -26,12 +29,16 @@ static atomic_int sFigures;     /* so many of them are made */
 /* What sounds */
 static struct {
     int piece, next;            /* -1: none */
-    int take, layers, heard;    /* heard: until the bar ends */
+    int take;                   /* for `next` */
+    int heard;                  /* the layers until the bar ends */
     long at, bar, toBar, rest;  /* samples */
-    float fade, level, open, volume;    /* fade: a sample's part of it */
+    float fade, level, open;    /* fade: a sample's part of it */
     float gain[STUDIO_LAYERS];
     Samples figure;             /* what is left of it */
 } sNow;
+
+/* What the game said, before GkTune_Open too */
+static struct { int take, layers, off; float volume; } sSaid = { 0, -1, 0, 1 };
 
 static long Samples_Of(double ticks)
 {
@@ -84,12 +91,13 @@ static void Begin(void)
     sNow.piece = sNow.next;
     sNow.next = -1;                     /* mull-ignore: cxx_assign_const, all below 0 are none */
     sNow.fade = 0;
+    sNow.rest = 0;
     if (sNow.piece < 0) return;
     shape = &kGkTunes.shape[sNow.piece];
     sNow.level = 1;
     sNow.at = Take_At(&kGkTunes.piece[sNow.piece], shape->take, sNow.take);
     sNow.bar = sNow.toBar = Samples_Of(shape->bar);
-    sNow.heard = sNow.layers;
+    sNow.heard = sSaid.layers;
     /* mull-ignore-next: cxx_lt_to_le, the sanitizer stops */
     for (i = 0; i < STUDIO_LAYERS; i++) sNow.gain[i] = (float)(sNow.heard >> i & 1);
 }
@@ -119,7 +127,7 @@ static float One(const short *const *layer, long samples)
     sNow.level -= sNow.fade;
     if (--sNow.toBar <= 0) {
         sNow.toBar = sNow.bar;
-        sNow.heard = sNow.layers;
+        sNow.heard = sSaid.layers;
     }
     if (++sNow.at >= samples) {
         sNow.at = 0;
@@ -164,7 +172,7 @@ static void SDLCALL Mix(void *unused, Uint8 *stream, int bytes)
                 sum[i] += *sNow.figure.at++;
                 sNow.figure.n--;
             }
-            sum[i] *= sNow.volume;
+            sum[i] *= sSaid.volume;
             out[i] = (Sint16)SDL_clamp(sum[i], -32767, 32767);
         }
     }
@@ -195,8 +203,7 @@ int GkTune_Open(void)
 
     SDL_zero(sNow);
     sNow.piece = sNow.next = -1;        /* mull-ignore: cxx_assign_const, all below 0 are none */
-    sNow.layers = -1;
-    sNow.open = sNow.volume = 1;
+    sNow.open = 1;
     atomic_store(&sFigures, 0);
     if (!Shelf_Open(&sShelf, kGkTunes.band, kGkTunes.piece, all, RATE)) return GK_TUNE_NONE;
     /* mull-ignore-next: cxx_lt_to_le, nobody looks at the place behind the last */
@@ -207,7 +214,7 @@ int GkTune_Open(void)
         GkTune_Close();
         return GK_TUNE_NONE;
     }
-    SDL_PauseAudioDevice(sDevice, 0);
+    SDL_PauseAudioDevice(sDevice, sSaid.off);
     return GK_TUNE_FREE;
 }
 
@@ -242,24 +249,25 @@ void GkTune_Play(short piece, short fade)
     if (piece >= 0) Shelf_Want(&sShelf, piece, 2);      /* before the others */
     SDL_LockAudioDevice(sDevice);
     sNow.next = piece;
-    if (sNow.piece >= 0 && Shelf_Ready(&sShelf, sNow.piece))
+    sNow.take = sSaid.take;
+    if (!sSaid.off && sNow.piece >= 0 && Shelf_Ready(&sShelf, sNow.piece))
         /* mull-ignore-next: cxx_gt_to_ge,cxx_lt_to_le, 1 / 0 is not less than anything, and equal is equal */
         sNow.fade = n > 0 && 1.0f / n < SOFT ? 1.0f / n : SOFT;
     else Begin();
     SDL_UnlockAudioDevice(sDevice);
 }
 
-void GkTune_Take(short take)
+void GkTune_Begin_At(short take)
 {
     SDL_LockAudioDevice(sDevice);
-    sNow.take = take;
+    sSaid.take = take;
     SDL_UnlockAudioDevice(sDevice);
 }
 
 void GkTune_Layers(short bits)
 {
     SDL_LockAudioDevice(sDevice);
-    sNow.layers = bits | 1;
+    sSaid.layers = bits | 1;
     SDL_UnlockAudioDevice(sDevice);
 }
 
@@ -268,22 +276,12 @@ void GkTune_Spare(short thousandths)
     (void)thousandths;
 }
 
-int GkTune_Playing(void)
-{
-    int is;
-
-    SDL_LockAudioDevice(sDevice);
-    is = sNow.fade > 0 ? sNow.next >= 0 : sNow.piece >= 0;
-    SDL_UnlockAudioDevice(sDevice);
-    return sDevice && is;
-}
-
 int GkTune_Figure(short figure)
 {
     const StudioTriad *t;
     int n, ok = 0;
 
-    if (!sDevice || figure < 0) return 0;
+    if (!sDevice || sSaid.off || figure < 0) return 0;
     SDL_LockAudioDevice(sDevice);
     t = sNow.piece < 0 ? NULL
       : Studio_TriadAt(&kGkTunes.piece[sNow.piece], sNow.at, RATE);
@@ -307,11 +305,12 @@ void GkTune_Break(short ticks)
 void GkTune_Volume(short percent)
 {
     SDL_LockAudioDevice(sDevice);
-    sNow.volume = (float)percent / 100;
+    sSaid.volume = (float)percent / 100;
     SDL_UnlockAudioDevice(sDevice);
 }
 
 void GkTune_On(int on)
 {
+    sSaid.off = !on;
     SDL_PauseAudioDevice(sDevice, !on);
 }

@@ -12,7 +12,6 @@
 #include "gk_tune.h"
 #include "tune.h"
 
-#define TUNES 64                /* more do not build: gk_music() */
 #define BANK  128               /* 'TBNK': + 0 a 68000, + 1 a 68020, + 2 better */
 #define TUNE  1000              /* 'TUNE': + 100 for each step */
 #define A_VOICE 1350            /* microseconds a tick, on a Mac SE */
@@ -21,12 +20,12 @@ typedef struct { short piece, fade, take; } Order;
 typedef struct { unsigned char *data; long size; } Piece;
 
 static const GkMusicOut *sOut;  /* NULL: no music */
-static Piece sPiece[TUNES];
+static Piece sPiece[GK_TUNE_MOST];
 static unsigned char *sBankData;
 static Ptr sWaves;
 static TuneBank sBank;
 static Tune sTune;
-static short sTake, sOff;
+static short sTake, sOff, sPercent = 100;
 
 /* From the game to the interrupt; `given` is set last. */
 static Order sOrder;
@@ -34,7 +33,7 @@ static volatile short sGiven, sFigure, sBreak, sLayers = 255, sSpare = 125;
 /* The interrupt's */
 static Order sNext;
 static short *sHas;             /* of the piece that sounds: see sVoices */
-static short sVoices[TUNES];    /* so many this Mac has the time for */
+static short sVoices[GK_TUNE_MOST];    /* so many this Mac has the time for */
 static unsigned long sSpent;    /* microseconds in this bar */
 static short sTicks;
 static volatile short sWaits;   /* sNext comes after the fade */
@@ -137,7 +136,7 @@ static int Load(short kind)
     if (sWaves == NULL) return 0;
     Tune_Bank(&sBank, sBankData, sWaves);
     sTune.bank = &sBank;
-    for (i = 0; i < TUNES; i++) {
+    for (i = 0; i < GK_TUNE_MOST; i++) {
         sPiece[i].data = GkData_Load(GK_TYPE('T', 'U', 'N', 'E'),
             (short)(TUNE + 100 * kind + i), &sPiece[i].size);
         sVoices[i] = TUNE_VOICES;       /* mull-ignore: cxx_assign_const, no piece has more */
@@ -149,7 +148,7 @@ static void Unload(void)
 {
     short i;
 
-    for (i = 0; i < TUNES; i++) {       /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+    for (i = 0; i < GK_TUNE_MOST; i++) {       /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         GkData_Free(sPiece[i].data);
         sPiece[i].data = NULL;
     }
@@ -174,6 +173,7 @@ int GkTune_Open(void)
         return GK_TUNE_NONE;
     }
     GkLeave_Do(GkTune_Close);
+    sOut->volume(sPercent);
     return kind ? GK_TUNE_FREE : GK_TUNE_DEAR;
 }
 
@@ -192,7 +192,7 @@ void GkTune_Play(short piece, short fade)
 {
     if (sOut == NULL) return;
     /* mull-ignore-next: cxx_assign_const, all below 0 are silence */
-    if (piece >= TUNES || piece < 0 || sPiece[piece].data == NULL) piece = GK_SILENCE;
+    if (piece >= GK_TUNE_MOST || piece < 0 || sPiece[piece].data == NULL) piece = GK_SILENCE;
     if (!sOut->running()) sTune.data = NULL;    /* there is nothing to fade */
     sGiven = 0;                         /* mull-ignore: cxx_assign_const, only an interrupt here could tell */
     sOrder.piece = piece;
@@ -202,7 +202,7 @@ void GkTune_Play(short piece, short fade)
     if (!sOff && piece >= 0 && !sOut->running()) sOut->go(Next);
 }
 
-void GkTune_Take(short take)
+void GkTune_Begin_At(short take)
 {
     sTake = take;
 }
@@ -217,7 +217,8 @@ void GkTune_Spare(short thousandths)
     sSpare = thousandths;
 }
 
-int GkTune_Playing(void)
+/* One sounds, or will after the fade */
+static int Playing(void)
 {
     if (sGiven) return sOrder.piece >= 0;
     if (sWaits) return sNext.piece >= 0;
@@ -238,6 +239,7 @@ void GkTune_Break(short ticks)
 
 void GkTune_Volume(short percent)
 {
+    sPercent = percent;
     if (sOut) sOut->volume(percent);
 }
 
@@ -246,5 +248,5 @@ void GkTune_On(int on)
     sOff = (short)!on;
     if (sOut == NULL) return;
     if (sOff) sOut->halt();
-    else if (GkTune_Playing() && !sOut->running()) sOut->go(Next);
+    else if (Playing() && !sOut->running()) sOut->go(Next);
 }

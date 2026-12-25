@@ -731,6 +731,7 @@ static void No_Colours(void)
     ask.colours = NULL;
     ask.direct = 1;
     CHECK(GkScreen_Open(&ask, &p));
+    CHECK(!GkScreen_Why()[0]);
     CHECK(!p.deep && p.w == GK_SMALL_W && p.h == GK_SMALL_H && !GkScreen_Direct());
     CHECK(sMode == 1 && sBar == BAR);
     sX = 160;
@@ -840,6 +841,15 @@ static void No_Room(void)
     sBar = 23;                          /* a system with a higher menu bar */
     CHECK(!Open(1, &pic) && sLive == 0 && !GkScreen_Direct());
     CHECK(strstr(GkScreen_Why(), "340") != NULL);
+    Switch_On(&kMachine[0]);
+    CHECK(Open(0, &pic) && !GkScreen_Why()[0]); /* what was then is no longer so */
+    GkScreen_Close();
+    Switch_On(&kMachine[3]);            /* a Mac II with System 6 */
+    CHECK(Open(0, &pic) && !pic.deep && strstr(GkScreen_Why(), "32-Bit QuickDraw"));
+    GkScreen_Close();
+    Switch_On(&kMachine[2]);            /* too small, which nothing cures */
+    CHECK(Open(0, &pic) && !pic.deep && !GkScreen_Why()[0]);
+    GkScreen_Close();
 }
 
 /* Black and white once more in the list, as two games have them: still quick */

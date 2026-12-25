@@ -160,68 +160,6 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
 #undef GkBits1_Cell
 #endif
 
-/* ---- Packed cells ---- */
-
-void GkBits1_Pack(GkPacked1 *to, const GkCell1 *cell, unsigned int *room)
-{
-    const unsigned int wide = 0xFFFFFFFFU << (32 - cell->w);
-    const unsigned char *bits = cell->bits, *mask = cell->mask;
-    unsigned int *at8 = room + 2 * cell->h;
-    short r, end = 0;                   /* mull-ignore: cxx_init_const, then empty rows are drawn too */
-
-    to->cell = *cell;
-    to->first = 0;                      /* mull-ignore: cxx_assign_const, stays only where no row has anything */
-    for (r = 0; r < cell->h; r++, bits += cell->step) {
-        unsigned int m = wide, ink;
-
-        if (mask) {
-            m &= GET32(mask);
-            mask += cell->step;
-        }
-        ink = GET32(bits) & m;
-        if (m) {
-            if (end == 0) to->first = r;
-            end = (short)(r + 1);
-        }
-        room[2 * r] = ~m;
-        room[2 * r + 1] = ink;
-        at8[2 * r] = ~(m >> 8);
-        at8[2 * r + 1] = ink >> 8;
-    }
-    to->rows = (short)(end - to->first);
-    to->at0 = room + 2 * to->first;
-    to->at8 = at8 + 2 * to->first;
-}
-
-#ifndef FOR_68000
-static void Packed(const GkPic *to, unsigned char *p, const GkPacked1 *packed, short shift)
-{
-    const unsigned int *pair = shift < 8 ? packed->at0 : packed->at8;
-    const short down = (short)(shift & 7), up = (short)(16 - down);
-    short h;
-
-    for (h = packed->rows; h > 0; h--, pair += 2, p += to->rowBytes) {
-        unsigned int v = (GET32(p) & ~(~pair[0] >> down)) | pair[1] >> down;
-        unsigned int off = ~pair[0] << up & 0xFFFF;
-
-        PUT32(p, v);
-        if (off) PUT16(p + 4, (GET16(p + 4) & ~off) | (pair[1] << up & 0xFFFF));
-    }
-}
-
-void GkBits1_Packed(const GkPic *to, short x, short y, const GkPacked1 *packed)
-{
-    const GkCell1 *cell = &packed->cell;
-    const short at = (short)((x >> 4) * 2);
-
-    /* mull-ignore-next: cxx_lt_to_le,cxx_gt_to_ge, the slower way */
-    if (x < 0 || y < 0 || x + cell->w > to->w || y + cell->h > to->h || at + 6 > to->rowBytes)
-        GkBits1_Cell(to, x, y, cell);
-    else
-        Packed(to, to->bits + (long)(y + packed->first) * to->rowBytes + at, packed, (short)(x & 15));
-}
-#endif
-
 /* ---- Copies ---- */
 
 #ifdef FOR_68000

@@ -30,7 +30,7 @@ typedef struct {
     short what;
     short x, y;                 /* in the picture's pixels */
     unsigned char key;          /* with Option a digit is still that digit */
-    unsigned char code;         /* the key itself, as below */
+    unsigned char code;         /* the key itself, as below, or GK_CODE_NONE */
     unsigned char held, again;  /* again: it is only being held */
     short menu, item;
     unsigned long when;         /* GkTime_Ticks then: a key may have waited */
@@ -47,8 +47,9 @@ typedef struct {
 enum { GK_BUSY = 1, GK_MOUSE = 2 };
 int GkInput_Next(GkEvent *e, int flags);
 
-/* The keys that are down now, a bit for each of a Mac's key codes. Without the
- * system's leave: as fast as it gets. */
+/* The keys that are down now, a bit for each of a Mac's key codes; none while
+ * another program is in front. Without the system's leave: as fast as it gets. The
+ * arrows of a Mac Plus, which have codes of their own there, come as these. */
 typedef unsigned char GkKeys[16];
 void GkInput_Keys(GkKeys keys);
 #define GK_IS_DOWN(keys, code) ((keys)[(code) >> 3] >> ((code) & 7) & 1)
@@ -57,5 +58,6 @@ void GkInput_Keys(GkKeys keys);
 #define GK_CODE_RIGHT 0x7C
 #define GK_CODE_DOWN  0x7D
 #define GK_CODE_UP    0x7E
+#define GK_CODE_NONE  0x7F      /* a PC's key that no Mac has: never down */
 
 #endif

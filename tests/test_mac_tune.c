@@ -53,6 +53,10 @@ OSErr Gestalt(OSType what, long *answer)
 
 static int Loudest(int ticks);          /* of so many: each Mac has its own */
 
+enum { LOOPS = 0, ENDS = 2, ENDS_TICKS = 36, MISSING = 1, FIGURE = 0 };
+static int Open_Tunes(void) { return GkTune_Open() != GK_TUNE_NONE; }
+#include "tune_contract.h"
+
 /* The loudest of the round after the first, whose bars were weighed: 105 without
  * the last voice, the drum, and 64 with the first alone. */
 static int Second_Round(short piece)
@@ -321,7 +325,7 @@ static void Known_Driver_Only(void)
     GkTune_On(0);
     GkTune_On(1);
     GkTune_Volume(50);
-    CHECK(!GkTune_Playing() && !GkTune_Figure(0) && sWrites == 0);
+    CHECK(!GkTune_Figure(0) && sWrites == 0);
 }
 
 static int sSpread;             /* how often the words were written */
@@ -334,7 +338,7 @@ static void Plays(void)
     CHECK(sLoaded == 3 && sRoom == 2 && sTrap != &sExit && sWrites == 0);
     GkTune_Volume(50);                          /* the user's own is not ours */
     GkTune_Play(0, 0);
-    CHECK(GkTune_Playing() && sWrites == 1);
+    CHECK(sWrites == 1);
     CHECK(Tick() == FIRST && sLast == 128 + FIRST);
     CHECK(Tick() == FIRST);
     for (i = 2; i < 24; i++) (void)Tick();
@@ -386,7 +390,6 @@ static int Written(int ticks)
 static void Over(void)
 {
     GkTune_Play(GK_SILENCE, 3);
-    CHECK(!GkTune_Playing());
     CHECK(Written(8) == 5 && Tick() == 0);
     CHECK(sQueue != NULL && sFills == 0);
     CHECK(Written(110) == 0 && sQueue != NULL && sFills == 0);
@@ -396,7 +399,7 @@ static void Over(void)
     CHECK(sWrites == 1);
     GkTune_Play(2, 0);                          /* once, 36 ticks */
     CHECK(Written(36) == 36 && sWrites == 2);
-    CHECK(!GkTune_Playing() && Tick() == 0);
+    CHECK(Tick() == 0);
 }
 
 /* Each sound and each tune finds the driver running, and none waits long. */
@@ -520,7 +523,7 @@ static void Somebody_Else(void)
     for (i = 0; i < 4; i++) (void)Tick();
     CHECK(sQueue == NULL && beep.ioParam.ioResult == 0);
     GkTune_On(1);                               /* and the tune comes back */
-    CHECK(Tick() == FIRST && sTask != sRom.b + 0x1000 + 0x02D0 && GkTune_Playing());
+    CHECK(Tick() == FIRST && sTask != sRom.b + 0x1000 + 0x02D0);
 }
 
 static void Will_Not(void)
@@ -550,7 +553,7 @@ static void Ways_Out(void)
     (void)Tick();
     GkTune_Close();
     CHECK(sTrap == &sExit && sLoaded == 0 && sRoom == 0 && sQueue == NULL);
-    CHECK(sTask == sRom.b + 0x1000 + 0x02D0 && !GkTune_Playing());
+    CHECK(sTask == sRom.b + 0x1000 + 0x02D0);
 }
 
 TESTS(Mac_Tune)
@@ -569,6 +572,7 @@ TESTS(Mac_Tune)
     Somebody_Else();
     Will_Not();
     Ways_Out();
+    Contract();
     Has_No_Time(GK_TUNE_DEAR);
     Bar_By_Bar(GK_TUNE_DEAR);
 }
@@ -699,12 +703,12 @@ static void Plays(void)
 {
     CHECK(GkTune_Open() == GK_TUNE_FREE && sWaiting == 0);
     sSamples = 370;
-    CHECK(sLoaded == 3 && sTrap != &sExit && !GkTune_Playing());
+    CHECK(sLoaded == 3 && sTrap != &sExit);
     GkTune_Play(1, 0);                          /* it is not there */
     GkTune_Play(64, 0);
-    CHECK(!GkTune_Playing() && sWaiting == 0);
+    CHECK(sWaiting == 0);
     GkTune_Play(0, 0);
-    CHECK(GkTune_Playing() && sWaiting == 4);
+    CHECK(sWaiting == 4);
     CHECK(Buffer() == FIRST && Heard(1) == 105 && sWaiting == 4);
     CHECK(Buffer() == 105);
     CHECK(Buffer() == 105 && Buffer() == 41 && Heard(3) == 41);
@@ -715,24 +719,29 @@ static void Plays(void)
     CHECK(sVolume == (128L << 16 | 128));
 }
 
+/* Said while there was no music */
+static void Volume_Before(void)
+{
+    GkTune_Volume(25);
+    CHECK(GkTune_Open() == GK_TUNE_FREE && sVolume == (64L << 16 | 64));
+    GkTune_Close();
+    GkTune_Volume(100);
+}
+
 /* Two buffers of what was made before come first. */
 static void Orders(void)
 {
     GkTune_Play(GK_SILENCE, 100);
     (void)Buffer();                             /* it fades now */
-    CHECK(!GkTune_Playing());
     GkTune_Play(0, 100);
-    CHECK(GkTune_Playing());
     (void)Buffer();
-    CHECK(GkTune_Playing());
-    GkTune_Take(1);
+    GkTune_Begin_At(1);
     GkTune_Play(0, 4);
-    CHECK(GkTune_Playing());
+    GkTune_Begin_At(0);                         /* for the one after it */
     (void)Buffer();
     (void)Buffer();
     CHECK(Buffer() == 0 || Heard(0) != SECOND);
-    CHECK(GkTune_Playing() && Heard(3) == SECOND);      /* the take after the fade */
-    GkTune_Take(0);
+    CHECK(Heard(3) == SECOND);      /* the take after the fade */
     GkTune_Layers(1);
     GkTune_Play(0, 0);
     (void)Buffer();
@@ -783,16 +792,15 @@ static void Ends(void)
 
     GkTune_Play(2, 0);
     for (i = 0; i < 11; i++) CHECK(Buffer() != 999);
-    CHECK(Heard(3) == SECOND && !GkTune_Playing());
+    CHECK(Heard(3) == SECOND);
     CHECK(Buffer() == 999 || Buffer() == 999);
     CHECK(!GkTune_Figure(0));
     GkTune_Play(2, 0);
     while (sWaiting == 4) (void)Buffer();
-    CHECK(sWaiting == 2 && !GkTune_Playing());  /* the last buffer, silent */
+    CHECK(sWaiting == 2);  /* the last buffer, silent */
     GkTune_Play(0, 100);                        /* nothing to fade: at once */
     CHECK(Buffer() == FIRST);
     GkTune_Play(GK_SILENCE, 0);
-    CHECK(!GkTune_Playing());
     for (i = 0; i < 3; i++) (void)Buffer();
     CHECK(Buffer() == 999);
 }
@@ -803,14 +811,14 @@ static void Off(void)
 
     GkTune_On(0);
     GkTune_Play(0, 0);                          /* kept for later */
-    CHECK(GkTune_Playing() && sWaiting == 0);
+    CHECK(sWaiting == 0);
     GkTune_On(1);
     CHECK(sWaiting == 4 && Buffer() == FIRST);
     quiet = sQuiet;
     GkTune_On(1);                               /* it plays already */
     CHECK(sQuiet == quiet);
     GkTune_On(0);
-    CHECK(sWaiting == 0 && sQuiet == quiet + 1 && GkTune_Playing());
+    CHECK(sWaiting == 0 && sQuiet == quiet + 1);
     GkTune_On(1);
     CHECK(Buffer() == 41);                      /* where it was, 12 ticks on */
     GkTune_On(0);
@@ -835,7 +843,7 @@ static void Ways_Out(void)
     CHECK(sLoaded == 0 && sRoom == 0);
     GkTune_Close();
     GkTune_Play(0, 0);
-    CHECK(!GkTune_Playing() && sWaiting == 0);
+    CHECK(sWaiting == 0);
     CHECK(GkTune_Open() == GK_TUNE_FREE);
     GkTune_Close();
     CHECK(sTrap == &sExit && sChannel.open == 0 && sLoaded == 0);
@@ -855,6 +863,8 @@ TESTS(Mac_Tune)
     Ends();
     Off();
     Ways_Out();
+    Volume_Before();
+    Contract();
     Has_No_Time(GK_TUNE_FREE);
     Bar_By_Bar(GK_TUNE_FREE);
 }

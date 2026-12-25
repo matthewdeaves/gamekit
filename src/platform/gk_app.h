@@ -5,16 +5,18 @@
 #ifndef GK_APP_H
 #define GK_APP_H
 
-/* First of all in main. On a Mac: a stack of so many bytes (gk_stack.h), the
+/* First of all in main. On a Mac: a stack of so many bytes in all, the
  * Toolbox, and the menus with these resource ids, a 0 after the last and the
  * Apple menu first; 0: no menus. The items the Apple menu has in the resource are
- * the game's, each a GK_MENU; desk accessories come below. 0: the program cannot
- * run. */
+ * the game's, each a GK_MENU; desk accessories come below. A third menu is Edit
+ * (Undo, a line, Cut, Copy, Paste, Clear): a desk accessory in front gets its items.
+ * 0: the program cannot run, and the player has been told why. */
 int  GkApp_Start(long stack, const short *menus);
 void GkApp_End(void);
 
 /* A text in a box of its own, as high as it needs, until a key or a click: why
- * the game cannot go on, or About. \r begins a new line. */
+ * the game cannot go on, or About. \r begins a new line. The pointer is
+ * then as it was, and a picture without a buffer gets a GK_REDRAW. */
 void GkApp_Say(const char *line);
 
 /* Ticks or clears an item. Elsewhere there are no menus. */

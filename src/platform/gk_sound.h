@@ -11,25 +11,28 @@
 
 #define GK_SOUND_MOST 96
 
-/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks. How
- * many can be heard at once; 0: this machine cannot play, or lacks the memory,
- * and the other calls do nothing. */
+/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks. All are
+ * loaded here: 11 KB for each second. How many can be heard at once; 0: this machine
+ * cannot play, or has the memory for none, and the other calls do nothing. */
 short GkSound_Open(short first, const unsigned char *rank, short count);
+/* After it: so many are silent, for want of memory or of their data. */
+short GkSound_Missing(void);
 void GkSound_Close(void);
 
 /* Of several at once play those that matter most first. */
 void GkSound_Play(short sound);
-/* One of `takes` sounds from `first` on, never the same twice running: for what
- * is heard often. */
-void GkSound_Take(short first, short takes);
-/* What goes on and on, a motor: two loops added, of GK_SND_TICK signed samples at
- * GK_SND_RATE, each halved so often; NULL: none. They stay until the next call,
- * which may come in every picture: only a change costs time. Off at GK_AWAY and on
- * at GK_BACK (GkSound_On) brings one back after another program had the speaker. On a Mac SE a sound
- * takes their place while it lasts, and so does music. A pitch that goes evenly
- * into a tick, 60.15 Hz times 1, 2, 3 ..., has no seam. */
-typedef struct { const signed char *at; short soft; } GkHum;
-void GkSound_Hum(GkHum one, GkHum other);
-void GkSound_On(int on);                /* off: silent at once */
+/* What goes on and on, a motor: a loop of GK_SND_TICK signed samples at GK_SND_RATE,
+ * halved so often; NULL: none. It is copied, and stays until the next call, which may
+ * come in every picture: only another loop or number costs time. It takes no voice
+ * from the sounds. On a Mac SE, which has one, a sound takes its place while it lasts,
+ * and so does music. A pitch that goes evenly into a tick, 60.15 Hz times 1, 2, 3 ...,
+ * has no seam. */
+void GkSound_Hum(const signed char *loop, short halves);
+
+/* Off: silent at once. On: the hum is there again, also one that was given while it
+ * was off. Say 0 at GK_AWAY and 1 at GK_BACK: other programs need the speaker of an
+ * old Mac. After a beep of the system's there the hum is silent until the next change
+ * or On(1). It counts before GkSound_Open too. */
+void GkSound_On(int on);
 
 #endif

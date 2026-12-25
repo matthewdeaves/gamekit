@@ -7,8 +7,6 @@
 #include "gk_time.h"
 #include "toolbox.h"
 
-struct Menu { short id; };
-
 #define APPLE 128
 #define LEFT 10                 /* of the picture on the screen */
 #define TOP 30
@@ -22,8 +20,7 @@ static int sLooked;             /* for what covers the picture */
 static int sDown[2];            /* keys that are held, besides Left; 0: none */
 static int sBars, sBusy;        /* how often the menu bar was thought of */
 static struct Window sTheirs;   /* a desk accessory's */
-static WindowPtr sPort = &sOurs;
-static int sLit, sPorts, sShown, sBegun, sEnded;
+static int sLit, sShown, sBegun, sEnded;
 static int sRound;              /* the queue ends where it began */
 static UInt32 sSlept;
 static unsigned long sNow = 1000;
@@ -36,7 +33,7 @@ static long sChoice;
 
 unsigned long GkTime_Ticks(void) { return sNow; }
 WindowPtr GkMac_Window(void) { return sOpen; }
-int GkMac_Desk(short menu, short item) { return menu == APPLE && item > 2; }
+int GkMac_System(short menu, short item) { return menu == APPLE && item > 2 ? ++sOpened : 0; }
 void GkMac_Bar(int busy) { sBars++; sBusy = busy; }
 void GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; }
 void GkMac_Suspend(int away) { sAway = away; }
@@ -44,7 +41,7 @@ void GkMac_ToPicture(Point *p) { CHECK(sOpen); p->h -= LEFT; p->v -= TOP; }
 void GkMac_Mouse(Point *p) { *p = sMouse; GkMac_ToPicture(p); }
 int GkScreen_Direct(void) { return sDirect; }
 int GkScreen_Covered(void) { sLooked++; return sCovered; }
-void GkScreen_Pointer(int show) { CHECK(show); sShown++; }
+int GkScreen_Pointer(int show) { CHECK(show); sShown++; return 1; }
 
 /* ---- The Toolbox ---- */
 
@@ -85,8 +82,6 @@ void GetKeys(KeyMap map)
     for (i = 0; i < 2; i++) if (sDown[i]) k[sDown[i] >> 3] |= 1 << (sDown[i] & 7);
 }
 Boolean Button(void) { return sButton; }
-void SetPort(GrafPtr w) { CHECK(w == &sOurs); sPort = w; sPorts++; }
-void GetPort(GrafPtr *w) { *w = sPort; }
 short FindWindow(Point p, WindowPtr *w) { (void)p; *w = sHit; return sPart; }
 WindowPtr FrontWindow(void) { return sFront; }
 void SelectWindow(WindowPtr w) { sFront = w; }
@@ -96,15 +91,6 @@ void EndUpdate(WindowPtr w) { (void)w; sEnded++; }
 long MenuSelect(Point p) { (void)p; return sChoice; }
 long MenuKey(char c) { return c == 'q' ? (129L << 16 | 5) : 0; }
 void HiliteMenu(short id) { CHECK(id == 0); sLit++; }
-MenuHandle GetMenuHandle(short id) { static struct Menu m; m.id = id; return &m; }
-void GetMenuItemText(MenuHandle m, short item, Str255 name)
-{
-    CHECK(m->id == APPLE);
-    name[0] = 1;
-    name[1] = (unsigned char)item;
-}
-short OpenDeskAcc(ConstStr255Param name) { sOpened = name[1]; sPort = &sTheirs; return 0; }
-
 /* ---- */
 
 static void Post(short what, unsigned long message, unsigned short modifiers)
@@ -144,6 +130,28 @@ static void Keys(void)
     CHECK(Key(&e, 'A', 0, shiftKey) && e.held == GK_SHIFT);
     CHECK(Key(&e, 0x1C, 0x7B, 0) && e.key == GK_LEFT && e.code == GK_CODE_LEFT);
     CHECK(Key(&e, '`', 50, 0) && e.key == GK_ESC);
+}
+
+/* The arrows of a Mac Plus are the arrows. */
+static void Plus(void)
+{
+    static const struct { short key, theirs, code; } kArrow[4] = {
+        { GK_LEFT, 0x46, GK_CODE_LEFT }, { GK_RIGHT, 0x42, GK_CODE_RIGHT },
+        { GK_UP, 0x4D, GK_CODE_UP }, { GK_DOWN, 0x48, GK_CODE_DOWN }
+    };
+    GkKeys keys;
+    GkEvent e;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        Post(keyDown, (unsigned long)(kArrow[i].theirs << 8 | kArrow[i].key), 0);
+        CHECK(One(&e, 0) && e.key == kArrow[i].key && e.code == kArrow[i].code);
+        sDown[0] = kArrow[i].theirs;
+        GkInput_Keys(keys);
+        CHECK(GK_IS_DOWN(keys, kArrow[i].code));
+        CHECK(GK_IS_DOWN(keys, GK_CODE_UP) == (kArrow[i].key == GK_UP));
+    }
+    sDown[0] = 0;
 }
 
 /* Option changes what a digit types, not which it is. */
@@ -191,11 +199,11 @@ static void Apple_Menu(void)
     CHECK(One(&e, 0) && e.menu == APPLE && e.item == 2 && !sOpened);    /* the game's too */
     sChoice = (long)APPLE << 16 | 4;
     Post(mouseDown, 0, 0);
-    CHECK(!One(&e, 0) && sOpened == 4 && sPort == &sOurs);
+    CHECK(!One(&e, 0) && sOpened == 1);
     sChoice = 129L << 16 | 4;
     Post(mouseDown, 0, 0);
     CHECK(One(&e, 0) && e.menu == 129 && e.item == 4);
-    CHECK(sLit == 6 && sPorts == 1 && sShown == 4);     /* a pointer to choose with */
+    CHECK(sLit == 6 && sShown == 4);     /* a pointer to choose with */
 }
 
 static void Menu_Bar(void)
@@ -292,6 +300,7 @@ static void No_Picture(void)
 static void Windows_And_Programs(void)
 {
     GkEvent e;
+    GkKeys keys;
 
     Post(updateEvt, (unsigned long)&sOurs, 0);
     CHECK(!One(&e, 0) && sUpdates == 1);
@@ -302,8 +311,12 @@ static void Windows_And_Programs(void)
     CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3);
     Post(osEvt, 1UL << 24, 0);
     CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
+    GkInput_Keys(keys);
+    CHECK(!GK_IS_DOWN(keys, GK_CODE_LEFT));     /* that one is another program's */
     Post(osEvt, 1UL << 24 | resumeFlag, 0);
     CHECK(One(&e, 0) && e.what == GK_BACK && !sAway);
+    GkInput_Keys(keys);
+    CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT));
     Post(osEvt, 0xFAUL << 24, 0);
     CHECK(!One(&e, 0));
 }
@@ -343,6 +356,7 @@ TESTS(Mac_Input)
     GkKeys keys;
 
     Keys();
+    Plus();
     Digits_And_Held();
     Menus();
     Apple_Menu();

@@ -45,13 +45,34 @@ int SDL_WaitEventTimeout(SDL_Event *e, int ms)
     return real(e, ms);
 }
 
-static const char *sSaid;
+static char sSaid[200], sOver[20];      /* what the box says, and its title */
 
 int SDL_ShowSimpleMessageBox(Uint32 kind, const char *title, const char *line, SDL_Window *w)
 {
-    CHECK(kind == SDL_MESSAGEBOX_ERROR && title[0] && !w);
-    sSaid = line;
+    CHECK(kind == SDL_MESSAGEBOX_INFORMATION && (title[0] != 0) == (w != NULL));
+    SDL_strlcpy(sOver, title, sizeof(sOver));
+    SDL_strlcpy(sSaid, line, sizeof(sSaid));
     return 0;
+}
+
+/* A save is on the disk itself before it takes the old one's place. */
+static int sSynced, sNoSync;
+
+int fsync(int f)
+{
+    CHECK(f > 2);
+    sSynced = !sNoSync;
+    return sSynced - 1;
+}
+
+int rename(const char *from, const char *to)
+{
+    int (*real)(const char *, const char *);
+
+    *(void **)&real = dlsym(RTLD_NEXT, "rename");
+    CHECK(sSynced);
+    sSynced = 0;
+    return real(from, to);
 }
 
 static int sLogged;
@@ -173,14 +194,17 @@ static void Window_And_Pointer(void)
 {
     SDL_Window *w = Ours();
 
-    GkScreen_Pointer(0);
+    CHECK(GkScreen_Pointer(0) == 1);
     CHECK(SDL_ShowCursor(SDL_QUERY) == SDL_DISABLE);
-    GkScreen_Pointer(1);
+    CHECK(GkScreen_Pointer(1) == 0);
     CHECK(SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE);
     SDL_HideWindow(w);
     CHECK(GkScreen_Covered());
     SDL_ShowWindow(w);
     CHECK(!GkScreen_Covered());
+    SDL_RaiseWindow(w);
+    GkApp_Say("The game\r2026");
+    CHECK(!strcmp(sSaid, "The game\n2026") && !strcmp(sOver, "Test"));
 }
 
 /* ---- Input ---- */
@@ -492,6 +516,10 @@ static void Resized(void)
     CHECK((got[51] & 0xFFFFFF) != 0 && (got[wide - 52] & 0xFFFFFF) != 0);
     CHECK((got[wide - 49] & 0xFFFFFF) == 0 && (got[wide - 1] & 0xFFFFFF) == 0);
     SDL_RenderSetLogicalSize(r, sPic.w, sPic.h);
+    SDL_SetWindowSize(w, sPic.w * 3 / 2, sPic.h * 3 / 2);       /* no half dots: once */
+    while (Next(&e, GK_BUSY)) {}
+    Push_Button(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, sPic.w / 4 + 30, sPic.h / 4 + 40);
+    CHECK(Next(&e, GK_BUSY) && e.x == 30 && e.y == 40);
     SDL_SetWindowSize(w, sPic.w, sPic.h);
     while (Next(&e, GK_BUSY)) {}
 }
@@ -523,6 +551,9 @@ static void Files(void)
     CHECK(GkFile_Read("Settings", b, 8) == 3 && !memcmp(b, "xyz", 3));
     CHECK(GkFile_Read("Settings", b, 2) == 2);
     CHECK(GkFile_Read("None", b, 8) == 0);
+    sNoSync = 1;
+    CHECK(!GkFile_Write("Settings", "lost", 4) && GkFile_Read("Settings", b, 8) == 3);
+    sNoSync = 0;
 }
 
 /* It is written beside the old one, never into it. */
@@ -590,6 +621,47 @@ static void Full_Disk(void)
     for (i = 0; i < 100; i++) (void)GkFile_Text("text", "a", 1, 0);
     CHECK(GkFile_Read("Settings", b, 8) == 3);
     setrlimit(RLIMIT_NOFILE, &was);
+}
+
+/* All keys that a Mac's keyboard has more than letters: on the keypad and the
+ * right hand's Shift. One that no Mac has is not A. */
+static void Other_Keys(void)
+{
+    static const struct { short scan, code; } kKey[] = {
+        { SDL_SCANCODE_KP_0, 0x52 }, { SDL_SCANCODE_KP_7, 0x59 }, { SDL_SCANCODE_KP_8, 0x5B },
+        { SDL_SCANCODE_KP_9, 0x5C }, { SDL_SCANCODE_KP_PLUS, 0x45 }, { SDL_SCANCODE_KP_ENTER, 0x4C },
+        { SDL_SCANCODE_KP_MINUS, 0x4E }, { SDL_SCANCODE_KP_MULTIPLY, 0x43 },
+        { SDL_SCANCODE_KP_PERIOD, 0x41 }, { SDL_SCANCODE_F5, 0x60 }, { SDL_SCANCODE_F15, 0x71 },
+        { SDL_SCANCODE_F1, 0x7A }, { SDL_SCANCODE_LEFT, GK_CODE_LEFT }, { SDL_SCANCODE_UP, GK_CODE_UP },
+        { SDL_SCANCODE_LSHIFT, 0x38 }, { SDL_SCANCODE_RSHIFT, 0x38 }, { SDL_SCANCODE_RALT, 0x3A },
+        { SDL_SCANCODE_RCTRL, 0x3B }, { SDL_SCANCODE_LCTRL, 0x3B }
+    };
+    Uint8 *down = (Uint8 *)(size_t)SDL_GetKeyboardState(NULL);
+    GkEvent e;
+    GkKeys keys;
+    int i, k, on;
+
+    for (i = 0; i < (int)(sizeof(kKey) / sizeof(kKey[0])); i++) {
+        down[kKey[i].scan] = 1;
+        GkInput_Keys(keys);
+        for (k = on = 0; k < 128; k++) on += GK_IS_DOWN(keys, k);
+        CHECK(on == 1 && GK_IS_DOWN(keys, kKey[i].code));
+        down[kKey[i].scan] = 0;
+    }
+    Push_Key(SDL_SCANCODE_KP_5, 0, 0);
+    Push_Text("5");
+    CHECK(Next(&e, GK_BUSY) && e.key == '5' && e.code == 0x57);
+    Push_Key(SDL_SCANCODE_INTERNATIONAL1, 0, 0);
+    Push_Text("u");
+    CHECK(Next(&e, GK_BUSY) && e.key == 'u' && e.code == GK_CODE_NONE);
+    Push_Key(SDL_SCANCODE_UNKNOWN, 0, 0);
+    Push_Text("u");
+    CHECK(Next(&e, GK_BUSY) && e.key == 'u' && e.code == GK_CODE_NONE);
+    down[SDL_SCANCODE_INTERNATIONAL1] = down[SDL_SCANCODE_UNKNOWN] = 1;
+    GkInput_Keys(keys);
+    for (k = on = 0; k < 128; k++) on += GK_IS_DOWN(keys, k);
+    CHECK(on == 0);
+    down[SDL_SCANCODE_INTERNATIONAL1] = down[SDL_SCANCODE_UNKNOWN] = 0;
 }
 
 /* In the folder the program was started in, which ctest makes the test's */
@@ -695,12 +767,33 @@ static void No_Window(void)
         SDL_LogSetOutputFunction(Log, &sLogged);
         GkApp_Say(GkScreen_Why());
         SDL_LogSetOutputFunction(NULL, NULL);
-        CHECK(sSaid && sSaid[0] && sLogged == i + 1);
+        CHECK(sSaid[0] && sLogged == i + 1);
         if (i == 2) CHECK(SDL_GetNumAllocations() == was);
         was = SDL_GetNumAllocations();
     }
+    sSaid[0] = 0;
+    CHECK(!GkApp_Start(32768L, 0) && sSaid[0] && !sOver[0]);    /* it says so by itself */
     setenv("SDL_VIDEODRIVER", driver, 1);
     CHECK(SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && Open(0, &sPic));
+}
+
+static void *SDLCALL Nothing(size_t n, size_t size) { (void)n; (void)size; return NULL; }
+
+/* No memory: SDL has not failed, so that nobody else has the words for it. */
+static void No_Room(void)
+{
+    SDL_malloc_func m;
+    SDL_calloc_func c;
+    SDL_realloc_func r;
+    SDL_free_func f;
+
+    GkScreen_Close();
+    SDL_ClearError();
+    SDL_GetMemoryFunctions(&m, &c, &r, &f);
+    SDL_SetMemoryFunctions(m, Nothing, r, f);
+    CHECK(!Open(0, &sPic) && strstr(GkScreen_Why(), "memory"));
+    SDL_SetMemoryFunctions(m, c, r, f);
+    CHECK(Open(0, &sPic) && !GkScreen_Why()[0]);
 }
 
 TESTS(Sdl)
@@ -723,6 +816,7 @@ TESTS(Sdl)
     Codes();
     More_Keys();
     Own_Keys();
+    Other_Keys();
     Mouse();
     Window();
     Held();
@@ -737,6 +831,7 @@ TESTS(Sdl)
     Time();
     Again();
     No_Window();
+    No_Room();
     GkScreen_Close();
     CHECK(Ours() == NULL);
     GkApp_End();

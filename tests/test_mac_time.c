@@ -1,6 +1,5 @@
-/* test_mac_time.c -- The Mac's clock and stack over a pretended Toolbox. */
+/* test_mac_time.c -- The Mac's clock over a pretended Toolbox. */
 #include "check.h"
-#include "gk_stack.h"
 #include "gk_time.h"
 #include "toolbox.h"
 
@@ -61,58 +60,6 @@ static void Microtime(int old)
     CHECK(GkTime_Micros() - from == (old ? 33252UL : 123UL));
 }
 
-/* ---- The stack: the real one, with a floor pretended some way down ---- */
-
-#define DEEP 40000L
-
-static char *sLimit, *sBase;
-static int sZone;
-
-Ptr  GetApplLimit(void) { return sLimit; }
-void SetApplLimit(void *limit) { CHECK(!sZone); sLimit = (char *)limit; }
-void MaxApplZone(void) { sZone = 1; }
-Ptr  LMGetCurStackBase(void) { return sBase; }
-
-static __attribute__((noinline)) int Go_Down(int bytes)
-{
-    volatile char used[6000];
-
-    used[0] = 1;
-    while (--bytes > 0) used[bytes] = 1;
-    return used[0];
-}
-
-static __attribute__((noinline)) void Depth(void)
-{
-    long written, all, before;
-
-    CHECK(GkStack_Size() == DEEP - 16);
-    GkStack_Fill();
-    before = GkStack_Used(&written);
-    CHECK(before < 5000 && written <= before);
-    (void)Go_Down(6000);
-    all = GkStack_Used(&written);
-    CHECK(all >= 6000 && all < 15000);
-    CHECK(written >= 6000 && written <= all);
-    sLimit[20] ^= 1;                    /* one byte, all the way down */
-    CHECK(GkStack_Used(&written) == GkStack_Size() - 4 + (long)((unsigned long)sLimit & 3));
-    CHECK(written < 15000);
-}
-
-static __attribute__((noinline)) void Stack(void)
-{
-    char here[512];                     /* the base lies in a caller's frame */
-
-    sBase = (char *)(((unsigned long)here + 511) & ~255UL);
-    sLimit = sBase - 100;
-    GkStack_Make(DEEP);
-    CHECK(sZone && sBase - sLimit == DEEP);
-    Depth();
-    sZone = 0;
-    GkStack_Make(DEEP / 2);             /* never less than it had */
-    CHECK(sZone && sBase - sLimit == DEEP);
-}
-
 TESTS(Mac_Time)
 {
     Milliseconds();
@@ -121,5 +68,4 @@ TESTS(Mac_Time)
 #else
     Microtime(0);
 #endif
-    Stack();
 }

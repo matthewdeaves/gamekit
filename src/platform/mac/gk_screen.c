@@ -33,7 +33,7 @@ static BitMap sBits;
 static unsigned char *sGlass;
 static RgnHandle sWhole;        /* what is seen of the window with none before it */
 
-static const char *sWhy;
+static const char *sWhy = "", *sHint;
 static CTabHandle sColours;
 static PaletteHandle sPalette;
 static short sOthers;           /* colours the screen has not got yet */
@@ -170,6 +170,8 @@ static void Choose(Rect *all, int colours)
     sColourQD = (short)(Gestalt(gestaltQuickdrawVersion, &version) == noErr
                         && version >= gestalt8BitQD);
     sPic.deep = (short)(colours && Is_Big(version));
+    sHint = colours && sColourQD && version < gestalt32BitQD
+          ? "Black and white: colours need System 7, or Apple's 32-Bit QuickDraw." : "";
     if (sPic.deep) (void)GkFull_Enter();
     *all = sColourQD ? (**GetMainDevice()).gdRect : qd.screenBits.bounds;
     if (!sPic.deep) all->top = (short)(all->top + GetMBarHeight());
@@ -205,7 +207,10 @@ static int Open_All(const GkScreenAsk *ask, GkPic *out)
 
 int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
 {
-    if (Open_All(ask, out)) return 1;
+    if (Open_All(ask, out)) {
+        sWhy = sHint;
+        return 1;
+    }
     GkScreen_Close();                   /* the menu bar, and what there was */
     return 0;
 }
@@ -216,7 +221,7 @@ void GkScreen_Close(void)
 {
     GrafPtr none;
 
-    GkScreen_Pointer(1);
+    (void)GkScreen_Pointer(1);
     if (sWindow) {
         GetWMgrPort(&none);             /* ours goes away with it */
         SetPort(none);
@@ -405,12 +410,15 @@ int GkScreen_Covered(void)
     return sGlass != NULL && !EqualRgn(sWindow->visRgn, sWhole);
 }
 
-void GkScreen_Pointer(int show)
+int GkScreen_Pointer(int show)
 {
-    if (show == !sHidden) return;
+    const int was = !sHidden;
+
+    if (show == was) return was;
     if (show) ShowCursor();
     else HideCursor();
     sHidden = (short)!show;
+    return was;
 }
 
 void GkMac_ToPicture(Point *p)
@@ -473,5 +481,5 @@ void GkMac_Suspend(int away)
 {
     sAway = (short)away;
     GkFull_MenuBar(away);
-    if (away) GkScreen_Pointer(1);
+    if (away) (void)GkScreen_Pointer(1);
 }

@@ -5,7 +5,7 @@
 #include "gk_sdl.h"
 #include "gk_time.h"
 
-/* A Mac's key codes 0 to 0x3A, and SDL's for them */
+/* A Mac's key codes 0 to 0x7E, and SDL's for them; 0: none */
 static const unsigned char kCode[] = {
     SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_F,
     SDL_SCANCODE_H, SDL_SCANCODE_G, SDL_SCANCODE_Z, SDL_SCANCODE_X,
@@ -22,26 +22,49 @@ static const unsigned char kCode[] = {
     SDL_SCANCODE_PERIOD, SDL_SCANCODE_TAB, SDL_SCANCODE_SPACE,
     SDL_SCANCODE_GRAVE, SDL_SCANCODE_BACKSPACE, 0, SDL_SCANCODE_ESCAPE, 0,
     SDL_SCANCODE_LGUI, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_CAPSLOCK,
-    SDL_SCANCODE_LALT
+    SDL_SCANCODE_LALT, SDL_SCANCODE_LCTRL, 0, 0, 0, 0,
+    0, SDL_SCANCODE_KP_PERIOD, 0, SDL_SCANCODE_KP_MULTIPLY,             /* 0x40 */
+    0, SDL_SCANCODE_KP_PLUS, 0, SDL_SCANCODE_NUMLOCKCLEAR, 0, 0, 0,
+    SDL_SCANCODE_KP_DIVIDE, SDL_SCANCODE_KP_ENTER, 0, SDL_SCANCODE_KP_MINUS, 0,
+    0, SDL_SCANCODE_KP_EQUALS, SDL_SCANCODE_KP_0, SDL_SCANCODE_KP_1,    /* 0x50 */
+    SDL_SCANCODE_KP_2, SDL_SCANCODE_KP_3, SDL_SCANCODE_KP_4, SDL_SCANCODE_KP_5,
+    SDL_SCANCODE_KP_6, SDL_SCANCODE_KP_7, 0, SDL_SCANCODE_KP_8,
+    SDL_SCANCODE_KP_9, 0, 0, 0,
+    SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F3, /* 0x60 */
+    SDL_SCANCODE_F8, SDL_SCANCODE_F9, 0, SDL_SCANCODE_F11,
+    0, SDL_SCANCODE_F13, 0, SDL_SCANCODE_F14,
+    0, SDL_SCANCODE_F10, 0, SDL_SCANCODE_F12,
+    0, SDL_SCANCODE_F15, SDL_SCANCODE_INSERT, SDL_SCANCODE_HOME,        /* 0x70 */
+    SDL_SCANCODE_PAGEUP, SDL_SCANCODE_DELETE, SDL_SCANCODE_F4, SDL_SCANCODE_END,
+    SDL_SCANCODE_F2, SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_F1, SDL_SCANCODE_LEFT,
+    SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN, SDL_SCANCODE_UP
 };
 #define CODES ((int)sizeof(kCode))
 
-/* The keys that type no letter, and the arrows' codes on a Mac */
-static const struct { unsigned char scan, key, code; } kOther[] = {
-    { SDL_SCANCODE_RETURN, GK_RETURN, 0x24 },
-    { SDL_SCANCODE_KP_ENTER, GK_ENTER, 0x4C },
-    { SDL_SCANCODE_ESCAPE, GK_ESC, 0x35 },
-    { SDL_SCANCODE_BACKSPACE, GK_DELETE, 0x33 },
-    { SDL_SCANCODE_TAB, GK_TAB, 0x30 },
-    { SDL_SCANCODE_LEFT, GK_LEFT, GK_CODE_LEFT },
-    { SDL_SCANCODE_RIGHT, GK_RIGHT, GK_CODE_RIGHT },
-    { SDL_SCANCODE_UP, GK_UP, GK_CODE_UP },
-    { SDL_SCANCODE_DOWN, GK_DOWN, GK_CODE_DOWN }
+/* The keys that type no letter */
+static const struct { unsigned char scan, key; } kOther[] = {
+    { SDL_SCANCODE_RETURN, GK_RETURN }, { SDL_SCANCODE_KP_ENTER, GK_ENTER },
+    { SDL_SCANCODE_ESCAPE, GK_ESC }, { SDL_SCANCODE_BACKSPACE, GK_DELETE },
+    { SDL_SCANCODE_TAB, GK_TAB }, { SDL_SCANCODE_LEFT, GK_LEFT },
+    { SDL_SCANCODE_RIGHT, GK_RIGHT }, { SDL_SCANCODE_UP, GK_UP },
+    { SDL_SCANCODE_DOWN, GK_DOWN }
 };
 #define OTHERS ((int)(sizeof(kOther) / sizeof(kOther[0])))
 
 /* The key whose letter comes next, and whether it is only being held */
-static unsigned char sTyping, sAgain;
+static unsigned char sTyping = GK_CODE_NONE, sAgain;
+
+/* The right one of Shift, Control and Option is the left one, as a Mac tells it. */
+static unsigned char Code_Of(int scan)
+{
+    int i;
+
+    /* mull-ignore-next: cxx_le_to_lt, the last is the Command key, which no game sees */
+    if (scan >= SDL_SCANCODE_RCTRL && scan <= SDL_SCANCODE_RGUI)
+        scan -= SDL_SCANCODE_RCTRL - SDL_SCANCODE_LCTRL;
+    for (i = 0; scan && i < CODES; i++) if (kCode[i] == scan) return (unsigned char)i;
+    return GK_CODE_NONE;
+}
 
 static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
 {
@@ -58,15 +81,12 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
     }
     out->what = GK_KEY;
     out->again = sAgain;
+    out->code = Code_Of(e->keysym.scancode);
     for (i = 0; i < OTHERS; i++) {      /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         if (e->keysym.scancode != kOther[i].scan) continue;
         out->key = kOther[i].key;
-        out->code = kOther[i].code;
         return 1;
     }
-    /* mull-ignore-next: cxx_lt_to_le,cxx_assign_const, code 0 is there already */
-    for (i = 0; i < CODES; i++)
-        if (kCode[i] == e->keysym.scancode) out->code = (unsigned char)i;
     sTyping = out->code;
     out->key = (unsigned char)key;      /* with these keys no text comes */
     return (out->held & GK_OPTION) && key >= ' ' && key <= '~';
@@ -166,21 +186,16 @@ int GkInput_Next(GkEvent *out, int flags)
     return 0;
 }
 
-static void Set(GkKeys keys, int code)
-{
-    /* mull-ignore-next: cxx_rshift_to_lshift, the sanitizer stops */
-    keys[code >> 3] |= (unsigned char)(1 << (code & 7));
-}
-
+/* SDL itself lets go of all keys when another program comes in front. */
 void GkInput_Keys(GkKeys keys)
 {
     const Uint8 *down = SDL_GetKeyboardState(NULL);
-    int i;
+    int scan;
 
     SDL_memset(keys, 0, sizeof(GkKeys));
-    for (i = 0; i < CODES; i++)         /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
-        if (kCode[i] && down[kCode[i]]) Set(keys, i);
-    /* mull-ignore-next: cxx_lt_to_le,cxx_assign_const, the first, Return, is in both */
-    for (i = 0; i < OTHERS; i++)
-        if (down[kOther[i].scan]) Set(keys, kOther[i].code);
+    for (scan = 0; scan <= SDL_SCANCODE_RGUI; scan++) {
+        const int code = down[scan] ? Code_Of(scan) : GK_CODE_NONE;
+
+        if (code != GK_CODE_NONE) keys[code >> 3] |= (unsigned char)(1 << (code & 7));
+    }
 }

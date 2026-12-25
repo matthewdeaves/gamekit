@@ -115,6 +115,7 @@ static void Draw_Page(void)
         "M: music  L: its layer  F: a figure  E: its end"
     };
     char line[LETTERS + 1] = "GameKit demo: ", name[24];
+    const char *why = GkScreen_Why();
     short i;
 
     GkPic_Fill(&sPic, 0, 0, sPic.w, FIELD, GK_WHITE);
@@ -130,7 +131,7 @@ static void Draw_Page(void)
     Add(line, GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
     Write_Line(LINE_WHO, line);
     Write_Line(LINE_KEYS, "Space: bell  H: hum  S: sound  B: bench  D: buffer  C: evening");
-    Write_Line(LINE_MUSIC, kMusic[sTunes]);
+    Write_Line(LINE_MUSIC, why[0] ? why : kMusic[sTunes]);
     for (i = 0; i < EVENTS; i++) Write_Line((short)(LINE_EVENTS + i), sEvent[i]);
     sRedraw = 0;
 }
@@ -221,18 +222,16 @@ static void Frame_And_Bell(void)
 static void Motor(short gear)
 {
     static signed char turns[3][GK_SND_TICK];
-    GkHum hum = { NULL, 1 }, none = { NULL, 0 };
+    signed char *at = NULL;
     short i;
 
     if (gear > 0) {
-        signed char *at = turns[gear - 1];
-
+        at = turns[gear - 1];
         /* made once; begun anew at each turn, so that every one is alike */
         for (i = (short)(at[0] ? GK_SND_TICK : 0); i < GK_SND_TICK; i++)
             at[i] = (signed char)(60 - 120L * (i * (gear + 1) % GK_SND_TICK) / GK_SND_TICK);
-        hum.at = at;
     }
-    GkSound_Hum(hum, none);
+    GkSound_Hum(at, 1);
 }
 
 static void Shift_Gear(void)
@@ -435,7 +434,10 @@ static void Take(const GkEvent *e)
     if (e->what == GK_BACK || e->what == GK_REDRAW) sRedraw = 1;
     if (e->what == GK_BACK || e->what == GK_MENU)   /* shown for the other */
         GkScreen_Pointer(!GkScreen_Direct());
-    if (e->what == GK_AWAY || e->what == GK_BACK) GkTune_On(e->what == GK_BACK);
+    if (e->what == GK_AWAY || e->what == GK_BACK) {
+        GkTune_On(e->what == GK_BACK);
+        GkSound_On(e->what == GK_BACK && sSound);
+    }
     if (e->what == GK_QUIT) sQuit = 1;
 }
 
@@ -472,7 +474,7 @@ int main(int argc, char **argv)
     Make_Ball();
     Start_Cells();
     sQuit = !Open();
-    (void)GkSound_Open(1000, kRank, 1);
+    if (GkSound_Open(1000, kRank, 1) && GkSound_Missing()) strcpy(sEvent[0], "a sound is missing");
     sTunes = GkTune_Open();
     GkTune_Spare(ON_A_PAGE);
     while (!sQuit) {

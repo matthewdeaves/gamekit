@@ -8,9 +8,6 @@ if(SANITIZE)
             target_link_options(${layer} PUBLIC -fsanitize=address,undefined)
         endif()
     endforeach()
-    # its business is to read all of the stack, the sanitizer's marks too
-    set_source_files_properties(src/platform/mac/gk_stack.c PROPERTIES
-        COMPILE_OPTIONS -fno-sanitize=address)
 endif()
 
 #   gk_test(NAME [FROM more files...] [ON library...] [SEES folder...] [WITH definition...])
@@ -47,8 +44,8 @@ function(gk_mac_test name)
     gk_test(${name} SOURCE ${A_SOURCE} FROM ${A_FROM} WITH ${A_WITH}
         SEES tests/fake_mac src/platform src/platform/mac)
 endfunction()
-gk_mac_test(mac_time SOURCE mac_time FROM gk_time.c gk_stack.c)
-gk_mac_test(old_mac_time SOURCE mac_time FROM gk_time.c gk_stack.c WITH OLD_MAC)
+gk_mac_test(mac_time SOURCE mac_time FROM gk_time.c)
+gk_mac_test(old_mac_time SOURCE mac_time FROM gk_time.c WITH OLD_MAC)
 gk_mac_test(mac_app FROM gk_app.c)
 gk_mac_test(old_mac_app SOURCE mac_app FROM gk_app.c WITH OLD_MAC)
 gk_mac_test(mac_input FROM gk_input.c)
@@ -63,9 +60,6 @@ gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se.c gk_leave.c gk_sp
     WITH OLD_MAC)
 gk_mac_test(mac_screen FROM gk_screen.c gk_full.c gk_leave.c WITH __ppc__)
 gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c gk_leave.c WITH OLD_MAC)
-# the sanitizer would else put locals on a stack of its own
-set_tests_properties(mac_time old_mac_time PROPERTIES
-    ENVIRONMENT ASAN_OPTIONS=detect_stack_use_after_return=0)
 
 # The SDL platform, with either picture
 if(TARGET gk_platform)
