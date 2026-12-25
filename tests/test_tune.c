@@ -104,6 +104,11 @@ static void Every_Length(unsigned char *edge)
     }
 }
 
+#ifdef __SANITIZE_ADDRESS__
+#define STEP 1                  /* there it says something: every byte in every way */
+#else
+#define STEP (FEWER > 1 ? 211 : 13)
+#endif
 /* Any byte wrong in any way: refused, or it plays and reads nothing that is not its. */
 static void Every_Byte(unsigned char *edge)
 {
@@ -114,7 +119,7 @@ static void Every_Byte(unsigned char *edge)
     Tune t;
     long n, all = 0, played = 0;
 
-    for (n = 0; n < 256L * (long)(sizeof(kBankHead) + sizeof(kTune)); n += FEWER > 1 ? 211 : 1) {
+    for (n = 0; n < 256L * (long)(sizeof(kBankHead) + sizeof(kTune)); n += STEP) {
         const int at = (int)(n >> 8), head = (int)sizeof(kBankHead);
         int i;
 
