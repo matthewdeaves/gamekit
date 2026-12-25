@@ -34,6 +34,6 @@ if(NOT first STREQUAL same OR first STREQUAL tune OR tune STREQUAL order)
 endif()
 file(REMOVE ${DIR}/music/modern/music.h)
 configure(failed why)
-if(NOT failed OR NOT why MATCHES "modern/music.h is missing")
+if(NOT failed OR NOT why MATCHES "modern/music.h[ \n]+is[ \n]+missing")     # CMake breaks the line anywhere
     message(FATAL_ERROR "without music.h: ${failed} ${why}")
 endif()
