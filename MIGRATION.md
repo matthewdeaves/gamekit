@@ -131,6 +131,8 @@ After 1841b8d (25 December 2026); a game that takes it looks for these names:
 - New for tests: `tests/help/gk_odds.h`, one player with a habit in every seat, and as many
   rounds as it takes to be sure (Deep Ping's `test_balance.c`, Battle Clans'
   `tools/habits.c`, Tiny Thunder's habits).
+- On the same Mac a list with black several times in it was translated dot by dot, until
+  the first `GkScreen_Colours`: a frame of the demo 848 ms, now 44. Nothing to do.
 - A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour. A game that
   calls `GetGWorldPixMap` itself takes `portPixMap` of the world instead.
 - A first save that was cut off is no save: before, a Mac read the part of it.

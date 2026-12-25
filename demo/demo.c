@@ -450,6 +450,7 @@ static void Make_Colours(void)
 
     for (i = 4; i < 255; i++) sColours[i][1] = (unsigned char)i;
     memcpy(sColours, kFirst, sizeof(kFirst));
+    sColours[30][1] = sColours[31][1] = 0;      /* black again, as in our games' lists */
     for (i = 1; i < 256; i++) {
         sEvening[i][0] = (unsigned char)(sColours[i][0] / 3);
         sEvening[i][1] = (unsigned char)(sColours[i][1] / 3);

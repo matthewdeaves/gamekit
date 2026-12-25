@@ -252,8 +252,9 @@ void GkScreen_Close(void)
 
 /* ---- Showing ---- */
 
-/* The 8-bit screen holds exactly our colours: no translation is needed. Its
- * seed then, or 0. */
+/* The 8-bit screen holds our colours: no translation is needed. Its seed then, or
+ * 0. The upper 8 bits decide, more it cannot show: System 6 makes a 0 of the 1 that
+ * Set_Colours gives a second black, and all was translated, ten times as slow. */
 static long Same_Colours(void)
 {
     static long seen;
@@ -271,7 +272,7 @@ static long Same_Colours(void)
             const RGBColor *a = &(**dev).ctTable[i].rgb;
             const RGBColor *b = &(**sColours).ctTable[i].rgb;
 
-            same = a->red == b->red && a->green == b->green && a->blue == b->blue;
+            same = ((a->red ^ b->red) | (a->green ^ b->green) | (a->blue ^ b->blue)) < 256;
         }
     }
     return same ? seen : 0;
