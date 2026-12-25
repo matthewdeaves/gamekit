@@ -98,6 +98,29 @@ static void Has_No_Time(int kind)
     GkTune_Close();
 }
 
+/* Each bar is weighed by itself: not with the quick ones before it, and not with
+ * what was left of the tune before. */
+static void Bar_By_Bar(int kind)
+{
+    CHECK(GkTune_Open() == kind);
+    GkTune_Spare(125);
+    sCost = 1;
+    CHECK(Second_Round(0) == FIRST);
+    sCost = 2700;
+    (void)Loudest(24);
+    sCost = 1;
+    CHECK(Second_Round(0) < FIRST);
+    GkTune_Close();
+    if (kind == GK_TUNE_FREE) return;           /* it makes more than a bar at once */
+    CHECK(GkTune_Open() == kind);
+    GkTune_Play(0, 0);
+    sCost = 60000;
+    (void)Loudest(3);                           /* not to the end of a bar */
+    sCost = 1;
+    CHECK(Second_Round(0) == FIRST);
+    GkTune_Close();
+}
+
 /* ---- The bank, and tunes 0 and 2; 2 does not begin again ---- */
 
 static short sStep;             /* 0, 100 or 200: which kind of Mac is expected */
@@ -547,6 +570,7 @@ TESTS(Mac_Tune)
     Will_Not();
     Ways_Out();
     Has_No_Time(GK_TUNE_DEAR);
+    Bar_By_Bar(GK_TUNE_DEAR);
 }
 #else
 /* ---- Sound Manager 3 ---- */
@@ -832,5 +856,6 @@ TESTS(Mac_Tune)
     Off();
     Ways_Out();
     Has_No_Time(GK_TUNE_FREE);
+    Bar_By_Bar(GK_TUNE_FREE);
 }
 #endif
