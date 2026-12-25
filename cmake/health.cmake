@@ -4,7 +4,7 @@
 # call that we know to be broken; no function that nothing calls, tests included; no
 # finding of cppcheck (what only the 68000 assembler calls is left out), clang-tidy or shellcheck; no clone,
 # a .c against a .h too. The composer's program calls Studio_Sum and
-# Studio_DrumSamples as well.
+# Studio_DrumSamples as well, and the system's header names what test_mac_screen.c alone calls.
 set(mac -Itests/fake_mac -Isrc/platform/mac -Wno-multichar)
 file(GLOB plain RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/core/*.c src/platform/*.c
     src/platform/mac/*.c tests/help/*.c tools/*.c tools/sim68k/*.c)
@@ -39,7 +39,8 @@ add_custom_target(health DEPENDS ${tidied}
     COMMAND lizard -C 15 -L 80 -a 7 --warnings_only src tests demo tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction -U__mc68000__ -itests/twins.c
         --check-level=exhaustive --suppress=unusedFunction:tests/cycles.c
-        --suppress=staticFunction:src/studio/studio.c --std=c89 -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests tools
+        --suppress=staticFunction:src/studio/studio.c --suppress=staticFunction:tests/test_mac_screen.c
+        --std=c89 -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=warning,performance,portability
         --check-level=exhaustive --suppress=missingIncludeSystem --std=c89
         -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests demo tools
