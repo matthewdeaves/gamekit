@@ -266,6 +266,8 @@ void ActivatePalette(WindowPtr w)
         /* the system's own black and white are enough for it */
         if ((black && i < 255) || (white && i > 0)) continue;
         sTubeColours.ctTable[i].rgb = *c;
+        /* System 6 has the last word on what is nearly black */
+        if (sMac->quickdraw <= 0x220 && c->red == 1) sTubeColours.ctTable[i].rgb.red = 0;
     }
     sTubeColours.ctSeed = GetCTSeed();
 }
@@ -872,7 +874,8 @@ static void Black_Twice(void)
     GkScreen_Show();
     CHECK(!sSlow);
     CHECK(sPalette.ctTable[0].rgb.red == 65535 && sPalette.ctTable[255].rgb.red == 0);
-    CHECK(sTubeColours.ctTable[1].rgb.red == 1 && sTubeColours.ctTable[1].rgb.green == 0);
+    CHECK(sPalette.ctTable[1].rgb.red == 1 && sPalette.ctTable[1].rgb.green == 0);
+    CHECK(sTubeColours.ctTable[1].rgb.red == 0);
     CHECK(sTubeColours.ctTable[254].rgb.red == 65534 && sTubeColours.ctTable[254].rgb.green == 65535);
     GkScreen_Close();
 }
@@ -892,12 +895,12 @@ static void Other_Colours(void)
     GkScreen_Show();
     CHECK(sSlow == 0 && (**sPixels.pmTable).ctSeed == seed);
     for (i = 0; i < 2; i++) {           /* the last, then the first of them */
-        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 1;
+        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 0x100;
         sTubeColours.ctSeed++;
         GkScreen_Touched(0, 0, 16, 16);
         GkScreen_Show();
         CHECK(sSlow == i + 1);
-        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 1;
+        sTubeColours.ctTable[i ? 0 : 255].rgb.blue ^= 0x100;
     }
     GkScreen_Close();
 }

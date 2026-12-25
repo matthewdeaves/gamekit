@@ -310,6 +310,8 @@ call here says so in this list.
 
 **0.1.0**, not released:
 
+- On the same Mac a list with black several times in it was translated dot by dot, until
+  the first `GkScreen_Colours`: a frame of the demo 848 ms, now 44. Nothing to do.
 - A Mac II with System 6 and 32-Bit QuickDraw no longer crashes in colour. A game that
   calls `GetGWorldPixMap` itself takes `portPixMap` of the world instead.
 - `GkSound_Open` returns the number of voices, and copies the ranks.
