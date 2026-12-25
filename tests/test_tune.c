@@ -50,7 +50,7 @@ static void Banks(void)
 
 static void Refused(void)
 {
-    static const unsigned char kWrong[5][2] = { { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 3, 2 }, { 4, 9 } };
+    static const unsigned char kWrong[6][2] = { { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 4 }, { 3, 2 }, { 4, 9 } };
     unsigned char bad[sizeof(kTune)];
     Tune t;
     int i;
@@ -60,7 +60,7 @@ static void Refused(void)
     CHECK(!Tune_Tick(&t, 0) && !Tune_Figure(&t, 0));
     Tune_Take(&t, 1);                   /* neither has anything to do */
     Tune_Break(&t, 5);
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 6; i++) {
         memcpy(bad, kTune, sizeof(bad));
         bad[kWrong[i][0]] = kWrong[i][1];
         CHECK(!Tune_Start(&t, &sBank, bad, sizeof(bad)));
@@ -320,6 +320,60 @@ static int Start_Own(Tune *t, const unsigned char *events, int size)
     return Tune_Start(t, &sBank, sOwn, sizeof(sOwn));
 }
 
+/* A 3 has two bits of each length for how a note is touched. */
+static int Start_Touched(Tune *t, const unsigned char *events, int size)
+{
+    (void)Start_Own(t, events, size);
+    sOwn[2] = 3;
+    return Tune_Start(t, &sBank, sOwn, sizeof(sOwn));
+}
+
+static void Touches(void)
+{
+    static const unsigned char kEvents[10] = {
+        KEY | LOUD, 1, KEY, 1, KEY, SOFT | 1, KEY | LOUD, SOFT | 1, 0, 4
+    };
+    static const unsigned char kLong[2] = { KEY | LOUD, 63 };
+    Tune t;
+    int i;
+
+    CHECK(Start_Touched(&t, kEvents, 10));
+    for (i = 0; i < 4; i++) CHECK(Next(&t) == 64);
+    for (i = 0; i < 2; i++) CHECK(Next(&t) == 51);
+    for (i = 0; i < 4; i++) CHECK(Next(&t) == 32);
+    for (i = 0; i < 2; i++) CHECK(Next(&t) == 20);
+    CHECK(Next(&t) == 0);
+    CHECK(Start_Touched(&t, kLong, 2));
+    Skip(&t, 1);
+    CHECK(t.voice[0].left == 31 * 6 + 4 - 1);
+    /* in a 2 they are length */
+    CHECK(Start_Own(&t, kEvents + 4, 2));
+    CHECK(Next(&t) == 51 && t.voice[0].left == 64 * 6 + 4 - 1);
+}
+
+/* Let go at half its length, and by its instrument if it is not short */
+static void Short_Notes(void)
+{
+    static const unsigned char kEvents[4] = { KEY | LOUD, SHORT | 4, KEY | LOUD, 4 };
+    Tune t;
+    int i;
+
+    CHECK(Start_Touched(&t, kEvents, 4));
+    for (i = 0; i < 6; i++) CHECK(Next(&t) == 64);
+    for (i = 6; i < 12; i++) CHECK(Next(&t) == 0);
+    for (i = 0; i < 12; i++) CHECK(Next(&t) == 64);
+    /* a drum has neither, and keeps its time */
+    sOwn[12] = 255;
+    sOwn[sizeof(kTune)] = 1 | LOUD;
+    CHECK(Tune_Start(&t, &sBank, sOwn, sizeof(sOwn)));
+    CHECK(Next(&t) == 10 && t.voice[0].left == 11);
+    /* nor has a figure, whatever its instrument played before */
+    CHECK(Start_Touched(&t, kEvents, 2));
+    (void)Tune_Figure(&t, 0);
+    Skip(&t, 1);
+    CHECK(t.figure.gate == 2);
+}
+
 /* An odd number of steps begins with the even one of 4 ticks, or the odd of 2. */
 static void Swings(void)
 {
@@ -438,6 +492,8 @@ static void Not_Ours(void)
     memcpy(tune, kTune, sizeof(tune));
     tune[9] = (unsigned char)(tune[6] + 1);
     CHECK(!Tune_Start(&t, &sBank, tune, (long)sizeof(tune)));
+    tune[2] = 3;
+    CHECK(!Tune_Start(&t, &sBank, tune, (long)sizeof(tune)));
 }
 
 /* As many voices as there can be, and a figure */
@@ -540,6 +596,8 @@ TESTS(Test_Tune)
     Shapes();
     Swayed();
     Muted();
+    Touches();
+    Short_Notes();
     Swings();
     Swings_On();
     High();

@@ -12,7 +12,7 @@
  *           octave * 8 + root, third, sharp fourth, fifth or seventh (0 to
  *           4), and ticks; 0 ends it
  *       waves * 256 signed bytes, then the drums' samples, signed
- * tune: 'T' 'U' 2, samples a tick / 185, voices, loops, sections in order,
+ * tune: 'T' 'U' 2 or 3, samples a tick / 185, voices, loops, sections in order,
  *       ticks of an even step, of an odd one, sections a take, ticks a bar,
  *       the voice that gives way to a figure (255: none)
  *       voices * 2: instrument (255 drums), layer * 16 + levels taken off
@@ -20,7 +20,9 @@
  *       sections * (4 + 2 * voices): length in ticks, where the triads are,
  *           where each voice's events are (0: none)
  *       triads: root (0 is C) + 16 if minor, and length in steps
- *       events: note (0 rest, 1 is C1; bit 7: accent) and length in steps
+ *       events: note (0 rest, 1 is C1; bit 7: accent) and length in steps.
+ *           In a 3 the length has 6 bits; bit 7: soft, bit 6: short, which
+ *           is let go at half its length
  */
 #include <string.h>
 #include "chord.h"
@@ -42,6 +44,8 @@ static const unsigned long kStep[12] = {
 static const short kLevel[TUNE_LEVELS] = {
     8, 10, 13, 16, 20, 26, 32, 41, 51, 64, 81, 102, 128, 162, 203, 256
 };
+/* Levels taken off a note: plain, accent, soft, and both: a ghost */
+static const unsigned char kTouch[4] = { 1, 0, 3, 5 };
 static const signed char kSway[16] = {
     0, 3, 6, 7, 8, 7, 6, 3, 0, -3, -6, -7, -8, -7, -6, -3
 };
@@ -131,10 +135,16 @@ static int Heard(const Tune *t, const TuneVoice *v)
 /* The next event of a voice. */
 static void Event(const Tune *t, TuneVoice *v)
 {
-    const short note = (short)((v->at[0] & 127) - 1), steps = v->at[1];
+    const short note = (short)((v->at[0] & 127) - 1);
+    short steps = v->at[1], touch = (short)(v->at[0] >> 7), brief = 0;
     const short even = t->data[7], odd = t->data[8];
 
-    v->soft = (short)(1 - (v->at[0] >> 7));
+    if (t->data[2] == 3) {
+        touch = (short)(touch | (steps >> 6 & 2));
+        brief = (short)(steps & 64);
+        steps &= 63;
+    }
+    v->soft = kTouch[touch];
     v->left = (short)((steps >> 1) * (even + odd));
     if (steps & 1) v->left = (short)(v->left + (v->odd ? odd : even));
     v->odd ^= (unsigned char)(steps & 1);
@@ -149,6 +159,7 @@ static void Event(const Tune *t, TuneVoice *v)
         v->hits = (short)Get16(d + 2);
         return;
     }
+    v->gate = (short)(brief ? v->left >> 1 : v->instr[GATE]);
     Pitch(t->bank, v, note);
     v->on = v->held = 1;
     v->age = 0;
@@ -160,7 +171,7 @@ static void Shape(TuneVoice *v)
     const unsigned char *in = v->instr;
 
     v->left--;
-    if (v->left < in[GATE]) v->held = 0;
+    if (v->left < v->gate) v->held = 0;
     if (!v->held) {
         v->level = (short)(v->level - (in[RELEASE] << 4));
         if (v->level < 0) v->on = 0;
@@ -238,6 +249,7 @@ static void Next_Of_Figure(Tune *t)
         return;
     }
     v->left = v->at[1];
+    v->gate = v->instr[GATE];
     v->at += 2;
     Pitch(t->bank, v, (short)(12 * (code >> 3) - 12 + (t->chord[0] & 15)
                               + kChord[t->chord[0] >> 4][code & 7]));
@@ -401,7 +413,7 @@ int Tune_Start(Tune *t, const TuneBank *b, const unsigned char *tune, long size)
     t->data = 0;
     t->bank = b;
     /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
-    if (size < HEAD || tune[0] != 'T' || tune[1] != 'U' || tune[2] != 2
+    if (size < HEAD || tune[0] != 'T' || tune[1] != 'U' || (tune[2] | 1) != 3
         || tune[3] * TUNE_SLOW != b->samples || tune[4] > TUNE_VOICES
         || tune[9] > tune[6]) return 0;
     t->data = tune;

@@ -2,6 +2,7 @@
  * 68000 without the wait for video. A build compares it with cycles.txt, so
  * that a change of either is seen in the commit that makes it.
  */
+#include <string.h>
 #include "ask.h"
 #include "gk_bits1.h"
 #include "gk_clock.h"
@@ -190,7 +191,7 @@ static void To_The_Words(Tune *t, unsigned char *words)
 /* All of this, 60 times a second, is what music takes of a Mac SE. */
 static void Music(void)
 {
-    static unsigned char room[2 * 16 * 256], out[TUNE_SLOW], words[740];
+    static unsigned char room[2 * 16 * 256], out[TUNE_SLOW], words[740], touched[sizeof(kTune)];
     TuneBank bank;
     Tune t;
     int i;
@@ -201,6 +202,13 @@ static void Music(void)
     COST("music, a tick of 2 voices and a drum", (void)Tune_Tick(&t, out));
     for (i = 0; i < 23; i++) (void)Tune_Tick(&t, 0);
     COST("music, a tick of 1 voice", (void)Tune_Tick(&t, out));
+    (void)Tune_Start(&t, &bank, kTune, sizeof(kTune));
+    COST("music, unheard, 3 notes begin", (void)Tune_Tick(&t, 0));
+    memcpy(touched, kTune, sizeof(touched));
+    touched[2] = 3;
+    (void)Tune_Start(&t, &bank, touched, sizeof(touched));
+    COST("music, the same in format 3", (void)Tune_Tick(&t, 0));
+    for (i = 0; i < 24; i++) (void)Tune_Tick(&t, 0);
     bank.words = 1;
     COST("music, a tick of 1 voice, to the hardware", To_The_Words(&t, words));
     COST("music, a tick unheard", (void)Tune_Tick(&t, 0));

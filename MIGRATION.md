@@ -138,6 +138,8 @@ After 1841b8d (25 December 2026); a game that takes it looks for these names:
 - A game that gave other colours while another program was in front, and drew before it
   had its own again, had wrong ones or a slow screen. f323945, the pin before this one,
   still does so: it is known, and not worth a cure there.
+- A tune may be of format 3, with soft and short notes; those of 2 sound as before. On
+  a PC `music.c` says how a note is touched; the old files fit. Nothing to do.
 - A PC build of type Debug stops at a volume outside 0 to 100 or a break below 0.
 - `GkFile_Write` leaves a locked file and no copy beside it, and gives 0.
 - Windows was never built or tried, so nothing pretends to know it any more.

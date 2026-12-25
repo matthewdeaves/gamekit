@@ -11,6 +11,8 @@
 #define HITS 200                /* samples of the drum */
 #define KEY  37                 /* C4 */
 #define LOUD 128                /* accent: not one level less */
+#define SOFT 128                /* in a 3, of the length: three levels less */
+#define SHORT 64                /* and let go at half of it */
 
 static const unsigned char kBankHead[] = {
     'T', 'B', 2, 1, 2, 2, 1, 1,         /* instruments, waves, drums, figures */

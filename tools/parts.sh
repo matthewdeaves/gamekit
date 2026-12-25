@@ -21,7 +21,7 @@ all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*)
 {
     part "the plain part and the Mac" 3450 \
         $(echo $all $music | tr ' ' '\n' | sort | uniq -u | grep -v '^src/studio\|font8x8')
-    part "music" 2200 $music
+    part "music" 2240 $music
     part "SDL2" 1000 src/platform/sdl/*
     part "for a 68000" 1200 src/core/*.S
 }

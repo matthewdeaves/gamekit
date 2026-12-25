@@ -50,12 +50,14 @@ tidy a name: 936
 clock, a step not due: 212
 clock, the part of a step: 630
 clock, a step due: 1164
-music, a tick of 2 voices and a drum: 22860
-music, a tick of 1 voice: 13396
-music, a tick of 1 voice, to the hardware: 14302
-music, a tick unheard: 1628
+music, a tick of 2 voices and a drum: 23078
+music, a tick of 1 voice: 13406
+music, unheard, 3 notes begin: 5604
+music, the same in format 3: 5790
+music, a tick of 1 voice, to the hardware: 14240
+music, a tick unheard: 1562
 another hum, halved once: 5582
-music, a tick to the hardware: 6468
-music, the demo's, a tick on average: 22337
-music, the demo's, the dearest tick: 38136
+music, a tick to the hardware: 6460
+music, the demo's, a tick on average: 22188
+music, the demo's, the dearest tick: 38382
 an effect, a tick: 6444
