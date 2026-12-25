@@ -36,6 +36,8 @@ static const Machine kMachine[] = {
     { "thousands of colours", 832, 624, 16, 0x230, 0x20000, 1, 1, 1, 640, GK_FULL_SWITCHED },
     { "would ask", 832, 624, 8, 0x230, 0x20000, 1, 0, 1, 832, GK_FULL_NONE }
 };
+static const Machine kThousands = { "640 x 480, thousands", 640, 480, 16, 0x230, 0, 1, 0, 1, 640, GK_FULL_SMALL };
+static const Machine kSixteen = { "640 x 480, 16 colours", 640, 480, 4, 0x230, 0, 1, 0, 1, 640, GK_FULL_SMALL };
 #define MACHINES ((int)(sizeof(kMachine) / sizeof(kMachine[0])))
 
 __typeof__(qd) qd;
@@ -779,7 +781,6 @@ static void Colours(void)
  * colours nothing is copied for it, else all is. */
 static void Other_List(void)
 {
-    static const Machine kThousands = { "640 x 480, thousands", 640, 480, 16, 0x230, 0, 1, 0, 1, 640, GK_FULL_SMALL };
     GkPic pic;
     long seed;
     int i, bad = 0;
@@ -899,6 +900,30 @@ static void No_Room(void)
     GkScreen_Close();
     Switch_On(&kMachine[2]);            /* too small, which nothing cures */
     CHECK(Open(0, &pic) && !pic.deep && !GkScreen_Why()[0]);
+    GkScreen_Close();
+}
+
+/* What the player can do for the colours */
+static void Hints(void)
+{
+    GkPic pic;
+
+    Switch_On(&kMachine[5]);
+    CHECK(Open(0, &pic) && !pic.deep && strstr(GkScreen_Why(), "256 colours: now"));
+    GkScreen_Close();
+    Switch_On(&kSixteen);
+    CHECK(Open(0, &pic) && pic.deep && strstr(GkScreen_Why(), "256 colours: now"));
+    GkScreen_Close();
+    Switch_On(&kThousands);
+    CHECK(Open(0, &pic) && pic.deep);
+#ifdef __ppc__
+    CHECK(!GkScreen_Why()[0]);
+#else
+    CHECK(strstr(GkScreen_Why(), "256 colours: that"));
+#endif
+    GkScreen_Close();
+    Switch_On(&kMachine[8]);            /* it was set to 256 */
+    CHECK(Open(0, &pic) && !GkScreen_Why()[0]);
     GkScreen_Close();
 }
 
@@ -1117,6 +1142,7 @@ TESTS(Mac_Screen)
     Other_List();
     No_Colours();
     No_Room();
+    Hints();
     Same_Seed();
     Any_Yes();
     Long_Title();

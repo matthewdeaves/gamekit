@@ -19,8 +19,9 @@ typedef struct {
 static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
 static short sSamples, sMissing, sVoices, sOff;
-static const signed char *sHum;  /* only to be compared: the speaker has a copy */
-static short sHalves;
+static short sHum, sHalves;     /* whether one was asked for, and how soft */
+#define LOOKS ((GK_SND_TICK + 7) / 8)
+static signed char sLooks[LOOKS];       /* every eighth sample of it */
 static unsigned char sLoop[GK_SND_TICK];
 
 static void Load(Sample *s, short id)
@@ -52,7 +53,8 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
         sSample[i].rank = rank[i];
         sMissing = (short)(sMissing + (sSample[i].data == 0));
     }
-    if (count > 0 && sMissing == sSamples) GkSound_Close();
+    sMissing = (short)(sMissing + count - sSamples);
+    if (count > 0 && sMissing == count) GkSound_Close();
     return sVoices;
 }
 
@@ -78,8 +80,17 @@ static void Give_Hum(void)
 
 void GkSound_Hum(const signed char *loop, short halves)
 {
-    if (sVoices == 0 || (loop == sHum && halves == sHalves)) return;
-    sHum = loop;
+    const signed char *at = loop;
+    int other = sHum != (loop != NULL) || halves != sHalves;
+    short i;
+
+    if (sVoices == 0) return;
+    for (i = 0; loop && i < LOOKS; i++, at += 8) {
+        other |= sLooks[i] ^ *at;
+        sLooks[i] = *at;
+    }
+    if (!other) return;
+    sHum = loop != NULL;
     sHalves = halves;
     if (loop) GkSnd_Soft(sLoop, loop, halves);
     Give_Hum();
@@ -101,7 +112,7 @@ void GkSound_Close(void)
 {
     short i;
 
-    sHum = NULL;
+    sHum = 0;
     if (sVoices) Give_Hum();
     GkSpeaker_Close();
     sVoices = 0;

@@ -6,7 +6,8 @@
 #ifndef GK_FULL_H
 #define GK_FULL_H
 
-/* What became of 640 x 480 in 256 colours */
+/* What became of 640 x 480 in 256 colours: the monitor has no more than that size (0),
+ * was switched, stays larger, or refused and stays as it was */
 enum { GK_FULL_SMALL, GK_FULL_SWITCHED, GK_FULL_NONE, GK_FULL_FAILED };
 
 /* On a colour screen: takes that size if the monitor surely shows it, hides

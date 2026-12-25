@@ -28,11 +28,12 @@ typedef struct {
  * has Apple's 32-Bit QuickDraw: a Mac II is black and white there. */
 int  GkScreen_Open(const GkScreenAsk *ask, GkPic *out);
 /* After a 0, why: a line for the player. After a 1 "", or what he could do to have
- * colours: for a title or a page of settings. */
+ * colours, or to have them faster: for a title or a page of settings. A monitor left
+ * at thousands of colours costs a Mac II 336 ms a frame, not 45 (demo/bench-se.txt). */
 const char *GkScreen_Why(void);
 void GkScreen_Close(void);              /* the screen is as it was */
 
-int  GkScreen_Direct(void);             /* it was asked for, and is so */
+int  GkScreen_Direct(void);             /* 1: it was asked for, and is so */
 void GkScreen_Touched(short x, short y, short w, short h);
 void GkScreen_Show(void);               /* what was touched since the last */
 
@@ -42,7 +43,7 @@ void GkScreen_Show(void);               /* what was touched since the last */
  * white. */
 void GkScreen_Colours(const unsigned char (*colours)[3]);
 
-/* Something else is in front: do not draw. 0.4 ms on a Mac SE: once a pass. */
+/* 1: something else is in front: do not draw. 0.4 ms on a Mac SE: once a pass. */
 int  GkScreen_Covered(void);
 /* The mouse's. A click on the menu bar or another program shows it again: a
  * game that hides it says so in every pass, which costs nothing if it is so.

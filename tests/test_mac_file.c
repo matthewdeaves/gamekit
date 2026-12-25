@@ -179,6 +179,7 @@ static void Beside_The_Program(void)
     char b[20];
     File *f;
 
+    CHECK(!GkFile_Write("Test File", "0", 1) && GkFile_Read("Test File", b, 20) == 0 && Files() == 0);
     GkFile_Open("Test", GK_TYPE('T', 'e', 's', 't'));
     CHECK(GkFile_Read("Test File", b, 20) == 0);
     CHECK(GkFile_Write("Test File", "0123456789", 10));

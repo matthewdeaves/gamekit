@@ -45,6 +45,7 @@ static void Send(short n)
 }
 
 /* At interrupt level: buffer param1 was played. */
+/* cppcheck-suppress constParameterCallback ; the system's type */
 static pascal void Played(SndChannelPtr channel, SndCommand *c)
 {
     const short n = c->param1;

@@ -1,7 +1,7 @@
 /*
  * gk_input.h -- What the player and the system did, one event at a time, and
  * which keys are down. Call it from the game's loop alone, while gk_screen is
- * open: a click is a place in its picture.
+ * open: a click is a place in its picture, or outside it where the screen is larger.
  */
 #ifndef GK_INPUT_H
 #define GK_INPUT_H
@@ -9,7 +9,7 @@
 enum {
     GK_KEY = 1,                 /* key, code, held, again */
     GK_PRESS, GK_RELEASE,       /* the mouse's button: x, y, held */
-    GK_MOVE,                    /* x, y; y < 0 may be the menu bar */
+    GK_MOVE,                    /* x, y */
     GK_MENU,                    /* menu, item; also by a key with Command */
     GK_AWAY, GK_BACK,           /* another program came in front, and went */
     GK_REDRAW,                  /* the picture is lost: draw all of it */
@@ -28,7 +28,9 @@ enum { GK_SHIFT = 1, GK_OPTION = 2 };   /* `held`; Control counts as Option */
 
 typedef struct {
     short what;
-    short x, y;                 /* in the picture's pixels */
+    short x, y;                 /* in the picture's pixels; of a press, a release and a
+                                   move also below 0 or past w and h: look before
+                                   they become an index. y < 0 may be the menu bar */
     unsigned char key;          /* with Option a digit is still that digit */
     unsigned char code;         /* the key itself, as below, or GK_CODE_NONE */
     unsigned char held, again;  /* again: it is only being held */
@@ -36,7 +38,7 @@ typedef struct {
     unsigned long when;         /* GkTime_Ticks then: a key may have waited */
 } GkEvent;
 
-/* Call it until it is 0, in every pass of the game's loop.
+/* Call it until it is 0, nothing more happened, in every pass of the game's loop.
  * GK_BUSY, in play: no repeated keys, and a Mac's system is asked only when a
  * key or a click waits, or twice a second: each time gives other programs some
  * 20 ms on a Mac SE. Without it a pass may wait for a tick, and then a program

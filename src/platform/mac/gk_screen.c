@@ -154,15 +154,27 @@ static void Find_Whole(void)
     OffsetRgn(sWhole, at.h, at.v);
 }
 
-/* Room for the large picture, in colours */
-static int Is_Big(long quickdraw)
+/* Bits a pixel of a monitor that has room for the large picture, else 0 */
+static short Big_Depth(void)
 {
-    GDHandle main;
+    const GDHandle main = GetMainDevice();      /* its top left is 0, 0 */
 
-    if (!sColourQD || quickdraw < gestalt32BitQD) return 0;
-    main = GetMainDevice();             /* its top left is 0, 0 */
-    return (**(**main).gdPMap).pixelSize > 1
-        && (**main).gdRect.right >= GK_BIG_W && (**main).gdRect.bottom >= GK_BIG_H;
+    if ((**main).gdRect.right < GK_BIG_W || (**main).gdRect.bottom < GK_BIG_H) return 0;
+    return (**(**main).gdPMap).pixelSize;
+}
+
+/* What the player can do about the colours, "" if nothing. A 68020 took 336 ms to
+ * turn a frame into thousands, and 45 to copy it. */
+static const char *Hint(long quickdraw)
+{
+    const short depth = Big_Depth();
+
+    if (quickdraw < gestalt32BitQD) return "Black and white: colours need System 7 or 32-Bit QuickDraw.";
+    if (depth > 0 && depth < 8) return "Set the monitor to 256 colours: now it shows fewer.";
+#if !defined(__powerpc__) && !defined(__ppc__)
+    if (depth > 8) return "Set the monitor to 256 colours: that is much faster.";
+#endif
+    return "";
 }
 
 /* The picture in the middle of the window, on a word of it */
@@ -179,10 +191,9 @@ static void Choose(Rect *all, int colours)
 
     sColourQD = (short)(Gestalt(gestaltQuickdrawVersion, &version) == noErr
                         && version >= gestalt8BitQD);
-    sPic.deep = (short)(colours && Is_Big(version));
-    sHint = colours && sColourQD && version < gestalt32BitQD
-          ? "Black and white: colours need System 7 or 32-Bit QuickDraw." : "";
+    sPic.deep = (short)(colours && sColourQD && version >= gestalt32BitQD && Big_Depth() > 1);
     if (sPic.deep) (void)GkFull_Enter();
+    sHint = colours && sColourQD ? Hint(version) : "";
     *all = sColourQD ? (**GetMainDevice()).gdRect : qd.screenBits.bounds;
     if (!sPic.deep) all->top = (short)(all->top + GetMBarHeight());
     sPic.w = (short)(sPic.deep ? GK_BIG_W : GK_SMALL_W);
@@ -264,11 +275,12 @@ static long Same_Colours(void)
     static short same;
     PixMapHandle screen = (**GetMainDevice()).gdPMap;
     CTabHandle dev;
-    short i;
 
     if ((**screen).pixelSize != 8) return 0;
     dev = (**screen).pmTable;
     if ((**dev).ctSeed != sSeen) {
+        short i;
+
         sSeen = (**dev).ctSeed;
         same = 1;
         for (i = 0; same && i < 256; i++) {     /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
@@ -303,7 +315,7 @@ static void Copy_World(const GkArea *a, short n)
     HLock((Handle)pm);          /* CopyBits moves memory, and gets a pointer */
     if (theirs) (**table).ctSeed = theirs;
     Copy_Bits((const BitMap *)*pm, a, n);
-    (**table).ctSeed = seed;
+    (**table).ctSeed = seed;    /* cppcheck-suppress[redundantAssignment,unreadVariable] ; CopyBits reads it */
     HSetState((Handle)pm, state);
 }
 
@@ -378,7 +390,7 @@ void GkScreen_Colours(Colours colours)
     Set_Colours(colours);
     copy = (**World_Map()).pmTable;
     memcpy((**copy).ctTable, (**sColours).ctTable, sizeof((**copy).ctTable[0]) * 256);
-    (**copy).ctSeed = GetCTSeed();
+    (**copy).ctSeed = GetCTSeed();      /* cppcheck-suppress unreadVariable ; CopyBits reads it */
     sOthers = 1;
 }
 

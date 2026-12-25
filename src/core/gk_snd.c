@@ -26,6 +26,7 @@ int GkSnd_Read(GkSnd *s, unsigned char *data, long size)
 
 #if defined(__GNUC__) && defined(__mc68000__)
 /* Each sample into two words, 32 cycles. */
+/* cppcheck-suppress constParameterPointer ; the assembler writes */
 void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
 {
 #define PUT(a, b) \
@@ -44,8 +45,8 @@ void GkSnd_Words(unsigned char *words, const unsigned char *in, short n)
         : : "d0", "cc", "memory");
 }
 
-
 /* 28 cycles a sample, and 2 for each halving */
+/* cppcheck-suppress constParameterPointer ; here too */
 void GkSnd_Soft(unsigned char *out, const signed char *in, short halves)
 {
 #define ONE "move.b (%1)+,%%d0\n\tasr.b %3,%%d0\n\tadd.b %4,%%d0\n\tmove.b %%d0,(%0)+\n\t"

@@ -62,12 +62,13 @@ void GkSe_Hum(const unsigned char *loop)
 /* ---- Resources 1000 to 1003; 1002 is cut short ---- */
 
 static Ptr sEmpty;
+static short sPast = 1005;      /* the first that nobody may ask for */
 
 Handle GetResource(ResType type, short id)
 {
     CHECK(type == 'snd ');
     if (id == 1005) return &sEmpty;     /* there, but no room to load it */
-    CHECK(id >= 1000 && id < 1005);     /* none that was not asked for */
+    CHECK(id >= 1000 && id < sPast);    /* none that was not asked for */
     if (id < 1000 || id > 1003) return NULL;
     sLoaded++;
     sMaster[id - 1000] = sSound[id - 1000].b;
@@ -305,10 +306,15 @@ static void Hums(void)
     CHECK(Right(at, sLow, 2) && c->commands == commands);
     GkSound_Hum(sHigh, 0);
     CHECK(Right(at, sHigh, 0) && c->commands == commands);
-    sHigh[0] = 9;                       /* nobody looks: it is the same loop */
+    sHigh[1] = 9;                       /* one that is not looked at: the same loop */
     GkSound_Hum(sHigh, 0);
-    CHECK(at[0] == 128 - 50);
-    sHigh[0] = -50;
+    CHECK(at[1] == 128 - 49);
+    sHigh[184] = 9;                     /* the last that is */
+    GkSound_Hum(sHigh, 0);
+    CHECK(at[184] == 128 + 9 && at[1] == 128 + 9);
+    GkSound_Hum(sHigh, 1);
+    CHECK(Right(at, sHigh, 1));
+    Make_Hums();
     GkSound_Hum(NULL, 0);
     CHECK(c->quiet == 1 && c->notes == 0);
     GkSound_Hum(sHigh, 0);
@@ -401,6 +407,17 @@ static void No_Room_For_It(void)
     CHECK(GkSound_Open(1005, rank, 1) == 0 && GkSound_Missing() == 1);
 }
 
+/* It says so of those it has no place for. */
+static void Too_Many(void)
+{
+    static const unsigned char rank[GK_SOUND_MOST + 4];
+
+    sPast = 1000 + GK_SOUND_MOST;
+    CHECK(GkSound_Open(1000, rank, GK_SOUND_MOST + 4) > 0);
+    CHECK(GkSound_Missing() == GK_SOUND_MOST + 4 - sLoaded);
+    GkSound_Close();
+}
+
 TESTS(Mac_Sound)
 {
     No_Room_For_It();
@@ -421,5 +438,6 @@ TESTS(Mac_Sound)
     Hums();
     Hums_And_Off();
 #endif
+    Too_Many();
     GkData_Free(NULL);
 }

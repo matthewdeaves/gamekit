@@ -139,6 +139,7 @@ static int At(GkEvent *out, short what, int x, int y)
     return 1;
 }
 
+/* cppcheck-suppress-begin knownConditionTrueFalse ; At gives 1, always */
 static int Take(GkEvent *out, const SDL_Event *e, int flags)
 {
     switch (e->type) {
@@ -161,13 +162,14 @@ static int Take(GkEvent *out, const SDL_Event *e, int flags)
     }
     return 0;
 }
+/* cppcheck-suppress-end knownConditionTrueFalse */
 
 static unsigned char Held(void)
 {
     int mod = SDL_GetModState();
 
-    return (unsigned char)((mod & KMOD_SHIFT ? GK_SHIFT : 0)
-                           | (mod & (KMOD_ALT | KMOD_CTRL) ? GK_OPTION : 0));
+    return (unsigned char)(((mod & KMOD_SHIFT) ? GK_SHIFT : 0)
+                           | ((mod & (KMOD_ALT | KMOD_CTRL)) ? GK_OPTION : 0));
 }
 
 int GkInput_Next(GkEvent *out, int flags)

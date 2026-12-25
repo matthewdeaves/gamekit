@@ -549,6 +549,7 @@ static void Files(void)
     char b[8];
 
     Tidy_Up();
+    CHECK(!GkFile_Write("Early", "a", 1) && GkFile_Read("Early", b, 8) == 0);
     GkFile_Open("GameKit test", GK_TYPE('G', 'K', 't', 's'));
     CHECK(GkFile_Read("None", b, 8) == 0);
     CHECK(GkFile_Write("Settings", "abcdef", 6));

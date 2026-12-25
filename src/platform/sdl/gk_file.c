@@ -6,7 +6,7 @@
 
 #define PATH 1024
 
-static char sFolder[PATH - 64];
+static char sFolder[PATH - 64];         /* "": there is none yet */
 
 void GkFile_Open(const char *program, unsigned long creator)
 {
@@ -25,6 +25,7 @@ long GkFile_Read(const char *name, void *bytes, long size)
     FILE *f;
     size_t n;
 
+    if (!sFolder[0]) return 0;
     SDL_snprintf(path, sizeof(path), "%s%s", sFolder, name);
     f = fopen(path, "rb");
     if (!f) return 0;
@@ -53,6 +54,7 @@ int GkFile_Write(const char *name, const void *bytes, long size)
 {
     char path[PATH], fresh[PATH];
 
+    if (!sFolder[0]) return 0;
     SDL_snprintf(path, sizeof(path), "%s%s", sFolder, name);
     SDL_snprintf(fresh, sizeof(fresh), "%s%s.new", sFolder, name);
     if (Fill(fresh, bytes, size) && rename(fresh, path) == 0) return 1;

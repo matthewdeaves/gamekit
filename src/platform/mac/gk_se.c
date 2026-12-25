@@ -62,7 +62,7 @@ static Ptr sFill;               /* the driver's own task */
 static Ptr sJump;               /* to ours: see GkSe_Open */
 static short sOpens;
 static ParamBlockRec sWrite;    /* the request without an end */
-static struct { short mode, step[2]; unsigned char at[SILENT]; } sRecord;
+static struct { short mode, step[2]; unsigned char at[SILENT]; } sRecord;  /* cppcheck-suppress unusedStructMember ; the driver's */
 static volatile short sRunning;
 
 /* What is to be heard. Each is changed so that an interrupt between two steps
@@ -144,7 +144,7 @@ static void Make(void)
 static void Task(void)
 {
     const QElemPtr head = SOUND_DCE->dCtlQHdr.qHead;
-    const int ours = head == (QElemPtr)&sWrite;
+    const int ours = head == (QElemPtr)&sWrite; /* cppcheck-suppress clarifyCondition ; a cast, no bits */
 
     if (ours && head->qLink == NULL && sQuiet < LINGER) {
         TASK_COUNT = 1;                         /* again in the next one */

@@ -13,7 +13,7 @@ void GkReport_Line(const char *text);
 
 /* Into a text file beside the program. Also into "out" if there is one:
  * LaunchAPPL's server sends that back. */
-enum { GK_REPORT_SAVED = 1, GK_REPORT_SENT = 2 };      /* one, both or 0 */
+enum { GK_REPORT_SAVED = 1, GK_REPORT_SENT = 2 };      /* one, both or 0: the disk took it not */
 int  GkReport_Save(const char *name);
 
 /* Shows the lines on GkScreen's picture and forgets them. Until a key

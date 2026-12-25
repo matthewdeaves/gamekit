@@ -22,7 +22,7 @@ void GkApp_Say(const char *line);
 /* Ticks or clears an item. Elsewhere there are no menus. */
 void GkApp_Check(short menu, short item, int on);
 
-enum { GK_68000, GK_68K, GK_FAST };     /* GK_FAST: PowerPC and all later */
+enum { GK_68000, GK_68K, GK_FAST };     /* 0: a Mac Plus, SE; GK_FAST: PowerPC and all later */
 int  GkApp_Speed(void);
 
 /* The owner's name as the system has it, made fit as in gk_name.h; its length,

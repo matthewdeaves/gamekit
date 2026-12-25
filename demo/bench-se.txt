@@ -31,3 +31,8 @@ music, before and after under the same script: cells a second 644 and 664, a fra
 8,699 and 8,550 us, input with the mouse 553 and 534, keys held 168 and 171. What was heard
 is the same for 3,668 ticks in a row, a bell and a hum among them. Tried and thrown away:
 the two regions of "covered?" compared here and not by the trap, 988 us for 366.
+
+A Mac II of the same emulator, a 68020 at 16 MHz, 640 x 480: a frame of six cells takes 45
+ms with the monitor at 256 colours (System 6.0.8 with 32-Bit QuickDraw), and 336 at
+thousands (System 7.0.1), where the system translates each dot. No game can change
+that: GkScreen_Why then tells the player to set 256.

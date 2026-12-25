@@ -10,16 +10,20 @@
 
 #define GK_FILE_NAME 27         /* letters of a name; the rest is cut off */
 
-/* `creator` is the Mac's sign of the program (GK_TYPE). */
+/* First of all here: it finds the folder, and before it Read and Write give 0.
+ * `creator` is the Mac's sign of the program (GK_TYPE). */
 void GkFile_Open(const char *program, unsigned long creator);
 
 /* How many bytes came, at most `size`; 0: there is no such file. Check them:
  * they may come from another version of the game, or from a damaged disk. */
 long GkFile_Read(const char *name, void *bytes, long size);
+/* 1: all of it is on the disk. 0: it is not, and the old file is as it was: the disk
+ * is full or locked. Tell the player. */
 int  GkFile_Write(const char *name, const void *bytes, long size);
 
 /* A text to be read by people, beside the program (elsewhere in the current
- * folder). make 0: only if there is such a file. */
+ * folder), without GkFile_Open. make 0: only if there is such a file. 1: it is
+ * written; 0: it is not. */
 int  GkFile_Text(const char *name, const char *text, long size, int make);
 #if defined(__MACH__) || defined(__linux__)
 #define GK_LINE_END '\n'

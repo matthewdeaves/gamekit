@@ -8,6 +8,7 @@
 static short sVolume;
 static long sFolder;
 static OSType sCreator;
+static short sOpen;
 
 void GkFile_Open(const char *program, unsigned long creator)
 {
@@ -16,6 +17,7 @@ void GkFile_Open(const char *program, unsigned long creator)
 
     (void)program;
     sCreator = (OSType)creator;
+    sOpen = 1;
     HGetVol(NULL, &sVolume, &sFolder);
     if (Gestalt(gestaltFindFolderAttr, &answer) == noErr && (answer & 1)
         && FindFolder(kOnSystemDisk, kPreferencesFolderType, kCreateFolder,
@@ -42,6 +44,7 @@ long GkFile_Read(const char *name, void *bytes, long size)
     short f;
     OSErr err;
 
+    if (!sOpen) return 0;
     Pascal(file, name, "");
     Pascal(fresh, name, ".new");
     if (HOpen(sVolume, sFolder, file, fsRdPerm, &f) != noErr
@@ -76,6 +79,7 @@ int GkFile_Write(const char *name, const void *bytes, long size)
     unsigned char file[32], fresh[32];
     OSErr err;
 
+    if (!sOpen) return 0;
     Pascal(file, name, "");
     Pascal(fresh, name, ".new");
     err = HRename(sVolume, sFolder, fresh, file);
