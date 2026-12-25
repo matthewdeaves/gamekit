@@ -37,7 +37,7 @@ short StopAlert(short id, void *filter)
 }
 
 void ExitToShell(void) { sLeft++; }             /* and comes back, here alone */
-void Retro_Start(void) { sBegun++; }
+void _start(void) { sBegun++; }                 /* CMake gives it a name that a PC has not */
 
 /* With so much room, does it say that this is too little? */
 static int Refused(long room, int less)
