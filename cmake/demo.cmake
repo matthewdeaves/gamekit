@@ -35,7 +35,8 @@ foreach(part c cmake rez)
     set(${part} "${CMAKE_MATCH_1}")
 endforeach()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ball/ball.c CONTENT "${c}")
-file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ball/CMakeLists.txt CONTENT "${cmake}")
+# word for word: its generator expression is for the reader's own build
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ball/CMakeLists.txt "${cmake}")
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ball/ball.r CONTENT "${rez}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS README.md)
 add_test(NAME readme COMMAND ${CMAKE_CTEST_COMMAND}

@@ -69,6 +69,34 @@ static void Everywhere(void)
                             size);
 }
 
+/* A line longer than any piece it is drawn in, against its letters one by one */
+static void Long_Lines(void)
+{
+    static union { unsigned char at[17 * 84]; short even; } got, want;
+    GkPic pic = { 0, 84, 84 * 8, 17, 0 };
+    char text[79], one[2];
+    short x, i, size;
+
+    for (i = 0; i < 78; i++) text[i] = (char)(32 + Roll(96));
+    text[78] = one[1] = 0;
+    for (x = 0; x < 64; x++) {
+        const short ink = (short)(x & 16 ? GK_WHITE : GK_BLACK);
+        const short paper = (short)(x & 32 ? GK_NO_PAPER : GK_BLACK + GK_WHITE - ink);
+
+        for (size = 1; size <= 2; size++) {
+            for (i = 0; i < (int)sizeof(got.at); i++) got.at[i] = want.at[i] = (unsigned char)Roll(256);
+            pic.bits = got.at;
+            GkFont_Text(&pic, (short)(x & 15), 1, text + (size - 1) * 38, ink, paper, size);
+            pic.bits = want.at;
+            for (i = 0; i < 78 - (size - 1) * 38; i++) {
+                one[0] = text[i + (size - 1) * 38];
+                GkFont_Text(&pic, (short)((x & 15) + 8 * size * i), 1, one, ink, paper, size);
+            }
+            CHECK(!memcmp(got.at, want.at, sizeof(got.at)));
+        }
+    }
+}
+
 /* the letter F, by eye: upright, not in a mirror */
 static void Way_Up(void)
 {
@@ -89,6 +117,8 @@ TESTS(Font)
 
     sGot = Up_To_The_Edge(sizeof(sWant));
     Everywhere();
+    CHECK(((unsigned long)kGkFont & 3) == 0);   /* read by longs */
+    Long_Lines();
     Way_Up();
     for (i = 0; i < 16; i++) {          /* a short is too short for the right edge */
         One("W@g~", i & 1, 32760 - i, i & 2 ? 0 : 32760, GK_BLACK, GK_WHITE, 1 + (i >> 3));

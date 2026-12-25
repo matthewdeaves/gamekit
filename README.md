@@ -139,6 +139,7 @@ Each header is one screen long and is the manual of its part.
 |---|---|
 | `gk_pic` | a picture in memory, 1 or 8 bits a pixel; fill, frame |
 | `gk_bits1` | cells with a mask, packed ones for what is drawn often, and copies, in 1 bit |
+| `gk_moves1` | cells that move over a picture: kept and mended, or ready for their place |
 | `gk_font` | text in one 8 x 8 font |
 | `gk_dirty` | what changed, as a few rectangles |
 | `gk_voice` | which voice plays the next sound |
@@ -160,7 +161,7 @@ Each header is one screen long and is the manual of its part.
 | `gk_report` | what a timing build found, on the screen and in a file |
 | `mac/gk_stack`, `mac/gk_full`, `mac/gk_mac`, `mac/gk_leave` | a Mac only: the stack, the menu bar, the window for dialogs, what is undone at the end |
 
-The loops of `gk_pic` and `gk_bits1` are written for a 68000 too, in the files
+The loops of `gk_pic`, `gk_bits1`, `gk_moves1` and `gk_font` are written for a 68000 too, in the files
 `*_68000.S`; the C beside them is what every other machine runs and what the
 tests hold them to. What the calls cost on a 68000 is in `tests/cycles.txt`
 (processor cycles, with those of the C; a Mac SE has some 7.8 million a second)

@@ -230,6 +230,20 @@ static u32 Shift(u32 v, int kind, int left, int n, int s)
 /* ---- One instruction ---- */
 
 /* btst, bchg, bclr, bset; in a register, of 32 bits, or in a byte */
+/* A register's bytes at every other address, the highest first */
+static void Movep(u32 op, int reg)
+{
+    u32 a = R[8 + reg] + Sx(Next(), 2), *d = &R[op >> 9 & 7];
+    int bits = op & 0x40 ? 32 : 16;
+
+    cycles += bits == 32 ? 24 : 16;
+    for (; bits > 0; a += 2) {
+        bits -= 8;
+        if (op & 0x80) Wr(a, 1, *d >> bits & 0xFF);
+        else *d = (*d & ~(0xFFu << bits)) | Rd(a, 1) << bits;
+    }
+}
+
 static void Bit_Of(u32 op, int mode, int reg)
 {
     static const u32 kRegister[4] = { 6, 8, 10, 8 };
@@ -237,7 +251,10 @@ static void Bit_Of(u32 op, int mode, int reg)
     u32 bit, v;
     Ea e;
 
-    if ((op & 0x100) && mode == 1) Die("movep");
+    if ((op & 0x100) && mode == 1) {
+        Movep(op, reg);
+        return;
+    }
     bit = op & 0x100 ? R[op >> 9 & 7] : Next();
     cycles += op & 0x100 ? 0 : 4;
     cycles += mode == 0 ? kRegister[what] : what ? 8 : 4;

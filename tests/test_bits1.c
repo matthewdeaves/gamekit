@@ -12,7 +12,8 @@
 #define CELL_HIGH 36
 #define LINES 9                 /* rows of a copy: more than two turns of four */
 #define COPY_WIDE 132           /* bytes: more than two Mac SE screens */
-#define COPY_SIZE (LINES * COPY_WIDE)
+#define COPY_DEEP 258           /* a colour Mac's row, which has a way of its own */
+#define COPY_SIZE (LINES * COPY_DEEP)
 
 static unsigned char *sGot;     /* no row after the picture: a forbidden page */
 static unsigned char sWant[(HIGH + GUARD) * ROW];
@@ -124,16 +125,17 @@ static void Cells_Everywhere(void)
 static void One_Copy(int toRow, int fromRow, int first, int end, int rows)
 {
     static union { unsigned char at[COPY_SIZE]; short even; } from, got, want;
+    const int size = LINES * (toRow > fromRow ? toRow : fromRow);
     int y;
 
-    Noise(got.at, COPY_SIZE);
-    Noise(from.at, COPY_SIZE);
-    memcpy(want.at, got.at, COPY_SIZE);
+    Noise(got.at, size);
+    Noise(from.at, size);
+    memcpy(want.at, got.at, (size_t)size);
     GkBits1_Copy(got.at, (short)toRow, from.at, (short)fromRow, (short)first,
                  (short)end, (short)rows);
     for (y = 0; y < rows && end > first; y++)
         memcpy(want.at + y * toRow + first, from.at + y * fromRow + first, (size_t)(end - first));
-    CHECK(memcmp(got.at, want.at, COPY_SIZE) == 0);
+    CHECK(memcmp(got.at, want.at, (size_t)size) == 0);
 }
 
 /* Every start and end of a row, the two sides with rows of their own. */
@@ -151,6 +153,8 @@ static void Copies(void)
                 if (!Roll(FEWER)) One_Copy(toRow, fromRow, first, end, Roll(LINES + 1));
     }
     for (kind = 1; kind <= LINES; kind++) One_Copy(64, COPY_WIDE, 0, 64, kind);
+    for (end = 28; end < COPY_DEEP; end += FEWER > 1 ? 7 : 1)
+        One_Copy(COPY_DEEP, COPY_DEEP, Roll(5), end, Roll(LINES + 1));
     if (FEWER == 1) return;
     /* each of the 68000's loops, with each number of rows left over */
     for (end = 1; end < COPY_WIDE; end++)

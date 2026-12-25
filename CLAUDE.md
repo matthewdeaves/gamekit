@@ -27,9 +27,10 @@ games come to it.
     decision of 24 December 2026; no part grows past its figure without asking,
     and what only one game uses goes back to it):
     - the plain part and the Mac, without the font's table: under 3,400
-      (now 3,140). The loops for a 68000, `*_68000.S`, are not in it and have
-      900 lines of their own together (now 735), on a condition: every routine
-      there has its twin in C, the same tests run over both, and it stands in
+      (now 3,321). The loops for a 68000, `*_68000.S`, are not in it and have
+      1,200 lines of their own together (now 1,155), and no more: what comes
+      later takes the place of something. The condition: every routine there has
+      its twin in C, the same tests run over both, and it stands in
       `tests/cycles.txt` beside what the C costs;
     - scrolling, `src/scroll`: under 700;
     - the music with `src/studio`: under 2,200 (now 2,147). Five games order

@@ -225,8 +225,16 @@ void GkBits1_Packed(const GkPic *to, short x, short y, const GkPacked1 *packed)
 /* ---- Copies ---- */
 
 #ifdef FOR_68000
+/* Rows of 256 bytes and more are a colour Mac's, and go long after long as they
+ * always did. The SE's movem was 5 to 15 % faster on an emulated Mac II; what a
+ * 68040 makes of it no emulator could tell. */
+#define COLOUR_ROW 256
+void GkCopy_Longs(unsigned char *to, short toSkip, const unsigned char *from,
+                  short fromSkip, short longs, short rows);
+
 /* GkBits1_Copy itself is in gk_bits1_68000.S, and comes here with what it has no
- * loop for: more than 64 bytes, and bytes at odd addresses beside even ones. */
+ * loop for: more than 64 bytes, more than 30 of a wide row, and bytes at odd
+ * addresses beside even ones. */
 void GkCopy_Pieces(unsigned char *to, short toRow, const unsigned char *from,
                    short fromRow, short first, short end, short rows);
 void GkCopy_Pieces(unsigned char *to, short toRow, const unsigned char *from,
@@ -239,6 +247,13 @@ void GkCopy_Pieces(unsigned char *to, short toRow, const unsigned char *from,
     if (end & 1) {
         end--;
         GkBits1_Copy(to, toRow, from, fromRow, end, (short)(end + 1), rows);
+    }
+    if (toRow >= COLOUR_ROW && end - first > 30) {
+        const short longs = (short)((end - first) >> 2), n = (short)(4 * longs);
+
+        GkCopy_Longs(to + first, (short)(toRow - n), from + first,
+                     (short)(fromRow - n), longs, rows);
+        first = (short)(first + n);
     }
     for (; first + 64 < end; first = (short)(first + 64))
         GkBits1_Copy(to, toRow, from, fromRow, first, (short)(first + 64), rows);

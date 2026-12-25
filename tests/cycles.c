@@ -6,6 +6,7 @@
 #include "gk_bits1.h"
 #include "gk_dirty.h"
 #include "gk_font.h"
+#include "gk_moves1.h"
 #include "gk_name.h"
 #include "gk_wire.h"
 #include "gk_snd.h"
@@ -26,6 +27,10 @@ extern __typeof__(GkBits1_Cell) C_GkBits1_Cell;
 extern __typeof__(GkBits1_Packed) C_GkBits1_Packed;
 extern __typeof__(GkBits1_Copy) C_GkBits1_Copy;
 extern __typeof__(GkPic_Fill) C_GkPic_Fill;
+extern __typeof__(GkFont_Text) C_GkFont_Text;
+extern __typeof__(GkKeep1_Draw) C_GkKeep1_Draw;
+extern __typeof__(GkKeep1_Mend) C_GkKeep1_Mend;
+extern __typeof__(GkReady1_Draw) C_GkReady1_Draw;
 
 #define TIME(call) \
     do { \
@@ -104,6 +109,30 @@ static void Packed(void)
         BOTH(kCases[i].name, GkBits1_Packed, (&kScreen, kCases[i].x, 40, &packed));
 }
 
+/* 24 x 24 as a vehicle moves; what GkBits1_Cell takes is above */
+static void Moving(void)
+{
+    static const struct { const char *draw, *mend; short down; } kCases[] = {
+        { "kept 24, at 0", "mended, at 0", 0 }, { "kept 24, at 8", "mended, at 8", 8 },
+        { "kept 24, at 9", "mended, at 9", 9 }, { "kept 24, at 12", "mended, at 12", 12 }
+    };
+    static unsigned short kept[24 * GK_READY1_ROW / 2];
+    GkKeep1 k;
+    int i;
+
+    k.to = sScreen;
+    k.woven = sCell;
+    k.kept = (unsigned char *)kept;
+    k.row = ROW;
+    k.rows = 24;
+    for (i = 0; i < (int)(sizeof(kCases) / sizeof(kCases[0])); i++) {
+        k.down = kCases[i].down;
+        BOTH(kCases[i].draw, GkKeep1_Draw, (&k));
+        BOTH(kCases[i].mend, GkKeep1_Mend, (&k));
+    }
+    BOTH("ready 24, anywhere", GkReady1_Draw, (sScreen, ROW, (unsigned char *)kept, 24));
+}
+
 static void Copies(void)
 {
     BOTH("copy 16 x 16", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 4, 6, 16));
@@ -111,6 +140,7 @@ static void Copies(void)
     BOTH("copy 48 x 24", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 4, 10, 24));
     BOTH("copy 64 x 64", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 4, 12, 64));
     BOTH("copy 128 x 64", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 4, 20, 64));
+    BOTH("copy 64 x 64 in 8 bits", GkBits1_Copy, (sScreen, 320, sBuffer, 320, 0, 64, 64));
     BOTH("copy the screen", GkBits1_Copy, (sScreen, ROW, sBuffer, ROW, 0, ROW, HIGH));
     BOTH("copy 512 x 100 out of 1024", GkBits1_Copy, (sScreen, ROW, sBuffer, 2 * ROW, 0, ROW, 100));
 }
@@ -119,12 +149,12 @@ static void Text(void)
 {
     static const char kLine[] = "A line of news here.";
 
-    COST("20 letters", GkFont_Text(&kScreen, 16, 40, kLine, GK_BLACK, GK_WHITE, 1));
-    COST("20 letters over a picture",
-         GkFont_Text(&kScreen, 16, 40, kLine, GK_WHITE, GK_NO_PAPER, 1));
-    COST("20 letters between bytes",
-         GkFont_Text(&kScreen, 19, 40, kLine, GK_BLACK, GK_WHITE, 1));
-    COST("20 large letters", GkFont_Text(&kScreen, 16, 40, kLine, GK_BLACK, GK_WHITE, 2));
+    BOTH("20 letters", GkFont_Text, (&kScreen, 16, 40, kLine, GK_BLACK, GK_WHITE, 1));
+    BOTH("20 letters over a picture", GkFont_Text, (&kScreen, 16, 40, kLine, GK_WHITE, GK_NO_PAPER, 1));
+    BOTH("20 letters between bytes", GkFont_Text, (&kScreen, 19, 40, kLine, GK_BLACK, GK_WHITE, 1));
+    BOTH("3 letters", GkFont_Text, (&kScreen, 16, 40, "120", GK_BLACK, GK_WHITE, 1));
+    BOTH("3 letters between bytes", GkFont_Text, (&kScreen, 19, 40, "120", GK_BLACK, GK_WHITE, 1));
+    BOTH("20 large letters", GkFont_Text, (&kScreen, 16, 40, kLine, GK_BLACK, GK_WHITE, 2));
 }
 
 static void Rest(void)
@@ -225,6 +255,7 @@ void Sim_Main(int a, int b)
     sEmpty = (unsigned)Ask(3, 0) - sFrom;
     Cells();
     Packed();
+    Moving();
     Copies();
     Text();
     Rest();

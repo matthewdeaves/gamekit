@@ -368,5 +368,13 @@ call here says so in this list.
 - New: `GkBits1_Pack` and `GkBits1_Packed` for `Blit1_Pack` and `Blit1_DrawList`
   of FuseBots, which goes through its plan itself now: one call a sprite, cut at
   the sides by itself. The lower part of a sprite is a `GkPacked1` of its own.
+- `GkFont_Text` on a 68000: 20 letters between bytes cost 12,300 cycles, not 43,300,
+  on whole bytes 7,050, not 8,900, large ones half as much. It takes 288 bytes of
+  stack while it draws. A game changes nothing; text may stand at any x now.
+- New: `gk_moves1.h`. `GkKeep1` is Tiny Thunder's `Moves_Cell` and `Moves_Back`
+  (24 rows at 12 pixels into a word: 4,338 cycles, not 6,276), `GkReady1` Midnight
+  Freight's `Ready_Make` and `Ready_Draw`. `Patch.row` was a long and is a short.
+- A game that compiles the plain part by itself for a simulator takes the `.S`
+  files too, and this simulator: it knows `movep`, which the text uses.
 - Built for a 68000, GameKit's CMakeLists.txt turns on the language ASM. The
   toolchain of Retro68 has it.

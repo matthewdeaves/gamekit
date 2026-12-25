@@ -111,6 +111,24 @@
     put_long
     next
     .endm
+/* The same for a cell of up to 24: 150, and 4 for each. Its fourth byte is empty,
+ * and turned it holds what belongs in the word before. */
+    .macro  short_before turn
+    fetch
+    \turn  %d0,%d3
+    \turn  %d0,%d4
+    not.l   %d3
+    move.w  (%a2),%d6
+    and.b   %d3,%d6
+    or.b    %d4,%d6
+    move.w  %d6,(%a2)+
+    st      %d3
+    clr.b   %d4
+    and.l   (%a2),%d3
+    or.l    %d4,%d3
+    move.l  %d3,(%a2)
+    next
+    .endm
 /* and without a mask: 98, and 8 and 2 for each; a1 is what is kept of the word */
     .macro  whole turn
     move.l  %d2,%d4
@@ -252,9 +270,12 @@ spilling:
     masked_rows masked_after, ror.l
 1:  neg.w   %d0
     add.w   #16,%d0
-    lsl.w   %d0,%d5
-    not.w   %d5
     subq.l  #2,%a3
+    cmp.w   #24,%d6
+    jhi     1f
+    masked_rows short_before, rol.l
+1:  lsl.w   %d0,%d5
+    not.w   %d5
     masked_rows masked_before, rol.l
 opaque_spilling:
     neg.w   %d0
@@ -291,26 +312,22 @@ gone:
     move.l  %d3,(%a1)
     adda.w  %d2,%a1
     .endm
-/* 139, and 4 for each. d5: the bits of a turned long that belong in the word
- * before it, d6 the others of a word */
+/* 112, and 4 for each. No packed cell is wider than 24: the fourth byte is empty,
+ * and turned to the left it holds what belongs in the byte before the long. */
     .macro  packed_left turn
     move.l  (%a0)+,%d3
     rol.l   %d0,%d3
     move.l  (%a0)+,%d4
     rol.l   %d0,%d4
-    move.w  %d3,%d7
-    or.w    %d6,%d7
-    and.w   (%a1),%d7
-    move.w  %d4,%d2
-    and.w   %d5,%d2
-    or.w    %d2,%d7
-    move.w  %d7,(%a1)+
-    or.w    %d5,%d3
+    and.b   (%a1),%d3
+    or.b    %d4,%d3
+    move.b  %d3,(%a1)+
+    st      %d3
+    clr.b   %d4
     and.l   (%a1),%d3
-    and.w   %d6,%d4
     or.l    %d4,%d3
     move.l  %d3,(%a1)
-    adda.l  %a2,%a1
+    adda.w  %d2,%a1
     .endm
     .section .text.GkBits1_Packed,"ax",@progbits
     .globl  GkBits1_Packed
@@ -382,18 +399,16 @@ on_word:
 /* 9 to 15 to the right, which is 7 to 1 to the left from the next word on */
 over_word:
     movea.l 18(%a0),%a0
-    movem.l %d3-%d7/%a2,-(%sp)
+    move.l  %d3,-(%sp)
+    move.l  %d4,-(%sp)
     subq.w  #8,%d0
     neg.w   %d0
-    moveq   #-1,%d5
-    lsl.w   %d0,%d5
-    move.w  %d5,%d6
-    not.w   %d5
-    subq.w  #2,%d2
-    movea.w %d2,%a2
+    addq.l  #1,%a1
+    subq.w  #1,%d2
     subq.w  #1,%d1
     two_rows packed_left
-    movem.l (%sp)+,%d3-%d7/%a2
+    move.l  (%sp)+,%d4
+    move.l  (%sp)+,%d3
 nothing:
     rts
 cut:                                /* what is packed begins with the cell */
@@ -485,6 +500,8 @@ out:
 wide:
     cmp.w   #64,%d1
     jhi     pieces
+    cmp.w   #256,12(%sp)            /* a colour Mac's rows */
+    jge     pieces
     bra.w   broad
 
 kWays:
@@ -575,5 +592,37 @@ screens:
 wide_done:
     movem.l (%sp)+,%d4-%d7/%a2-%a4
     move.l  (%sp)+,%d3
+    rts
+
+/* void GkCopy_Longs(to, short toSkip, from, short fromSkip, short longs, short rows)
+ * At least one of each; eight to a turn, and into the first one behind those that
+ * are not there. The skips lead from the end of a row to the next. */
+    .section .text.GkCopy_Longs,"ax",@progbits
+    .globl  GkCopy_Longs
+GkCopy_Longs:
+    movea.l 4(%sp),%a0
+    movea.l 10(%sp),%a1
+    movem.w 16(%sp),%d0-%d1         /* longs, rows */
+    movem.l %d3/%a2-%a4,-(%sp)
+    movea.w 24(%sp),%a3
+    movea.w 30(%sp),%a4
+    move.w  %d0,%d3
+    neg.w   %d3
+    and.w   #7,%d3
+    add.w   %d3,%d3
+    lea     2f(%pc,%d3.w),%a2
+    subq.w  #1,%d0
+    lsr.w   #3,%d0
+    subq.w  #1,%d1
+1:  move.w  %d0,%d2
+    jmp     (%a2)
+2:  .rept   8
+    move.l  (%a1)+,(%a0)+
+    .endr
+    dbra    %d2,2b
+    adda.l  %a4,%a1
+    adda.l  %a3,%a0
+    dbra    %d1,1b
+    movem.l (%sp)+,%d3/%a2-%a4
     rts
 #endif

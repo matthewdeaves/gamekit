@@ -3,6 +3,11 @@
  * src/font8x8.h bf49db3), turned round: the highest bit is the leftmost. */
 #include "gk_font.h"
 
+/* gk_font_68000.S reads it by longs, and GCC alone puts bytes at odd addresses */
+#ifdef __GNUC__
+extern const unsigned char kGkFont[GK_FONT_COUNT][8] __attribute__((aligned(4)));
+#endif
+
 const unsigned char kGkFont[GK_FONT_COUNT][8] = {
     {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* space */
     {0x18,0x3C,0x3C,0x18,0x18,0x00,0x18,0x00}, /* ! */
