@@ -1,0 +1,12 @@
+# A game that is nothing but its music: see cmake/music_again.cmake.
+cmake_minimum_required(VERSION 3.20)
+project(Again C)
+include(${GAMEKIT_DIR}/cmake/music.cmake)
+gk_music(MUSIC music)
+if(CMAKE_SYSTEM_NAME MATCHES "Retro68|RetroPPC")
+    add_application(Again main.c ${MUSIC})
+else()
+    add_library(Again STATIC main.c ${MUSIC})
+    target_include_directories(Again PRIVATE ${GAMEKIT_DIR}/src/studio)
+endif()
+target_include_directories(Again PRIVATE ${MUSIC_DIR})

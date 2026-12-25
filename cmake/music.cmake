@@ -1,13 +1,29 @@
 # gk_music(VAR FOLDER): what compose, the composer's program, made for a game,
 # as files for its add_application or add_executable; they are in the list VAR:
-#   gk_music(MUSIC ${CMAKE_CURRENT_SOURCE_DIR}/music)
+#   gk_music(MUSIC music)
 #   add_application(Game main.c game.r ${MUSIC})
 #   target_include_directories(Game PRIVATE ${MUSIC_DIR})
 # FOLDER has macse, mac11, mac22 and modern. The folder VAR_DIR gets music.h with
 # the numbers of the pieces, MUSIC_TITLE ..., and of the figures, FIGURE_GAIN ...
+# Another tune or bank in FOLDER, and the next build has it.
 set(GK_TUNE_H ${CMAKE_CURRENT_LIST_DIR}/../src/platform/gk_tune.h CACHE INTERNAL "")
 function(gk_music var folder)
     set(dir ${CMAKE_CURRENT_BINARY_DIR}/music)
+    get_filename_component(folder ${folder} ABSOLUTE)
+    foreach(needed modern/music.h modern/music.c macse/band.bank mac11/band.bank mac22/band.bank)
+        if(NOT EXISTS ${folder}/${needed})
+            message(FATAL_ERROR "gk_music: ${folder}/${needed} is missing. Compose, the composer's program, makes the folder")
+        endif()
+    endforeach()
+    # what is made below is made again when one of them changes, comes or goes
+    file(GLOB made CONFIGURE_DEPENDS ${folder}/mac*/*.tune ${folder}/mac*/*.bank)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        ${made} ${folder}/modern/music.h ${folder}/modern/music.c)
+    set(sums)                   # so that Rez sees another file too
+    foreach(file ${made})
+        file(SHA1 ${file} sum)
+        string(APPEND sums "// ${sum}\n")
+    endforeach()
     file(READ ${folder}/modern/music.h pieces)
     string(REGEX MATCHALL "MUSIC_[A-Z0-9_]+," pieces "${pieces}")
     list(REMOVE_ITEM pieces MUSIC_PIECES,)
@@ -34,7 +50,7 @@ function(gk_music var folder)
     set(id 0)
     set(rez "data 'TBNK' (128) { $$read(\"${folder}/macse/band.bank\") };
 data 'TBNK' (129) { $$read(\"${folder}/mac11/band.bank\") };
-data 'TBNK' (130) { $$read(\"${folder}/mac22/band.bank\") };\n")
+data 'TBNK' (130) { $$read(\"${folder}/mac22/band.bank\") };\n${sums}")
     foreach(piece ${pieces})
         string(REGEX REPLACE "MUSIC_(.*)," "\\1" name ${piece})
         string(TOLOWER ${name} name)

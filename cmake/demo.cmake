@@ -45,3 +45,13 @@ add_test(NAME readme COMMAND ${CMAKE_CTEST_COMMAND}
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DGAMEKIT_DIR=${CMAKE_CURRENT_SOURCE_DIR}
     "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror")
 gk_limit(readme)
+
+# Another tune in the folder is in the next build
+set(again libAgain.a)
+if(GK_PLATFORM STREQUAL "mac")
+    set(again Again.bin)
+endif()
+add_test(NAME music_again COMMAND ${CMAKE_COMMAND} -DGAMEKIT_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/music_again -DOUT=${again}
+    -DTOOLCHAIN=${CMAKE_TOOLCHAIN_FILE} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/music_again.cmake)
+gk_limit(music_again)
