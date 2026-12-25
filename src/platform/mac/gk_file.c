@@ -39,17 +39,36 @@ static void Pascal(unsigned char *p, const char *name, const char *after)
     p[0] = (unsigned char)n;
 }
 
+/* A save's three files: the one itself, what is being written, and the one before.
+ * With these calls in this order a Mac may stop between any two of them, or refuse
+ * any, and one of the three is whole:
+ *     write .new;  the old one becomes .old;  .new takes its name;  .old goes
+ * So .new is whole if the file itself is not there. */
+typedef struct { unsigned char itself[32], fresh[32], old[32]; } Names;
+
+static void Name(Names *n, const char *name)
+{
+    Pascal(n->itself, name, "");
+    Pascal(n->fresh, name, ".new");
+    Pascal(n->old, name, ".old");
+}
+
+static OSErr Becomes(const unsigned char *from, const unsigned char *to)
+{
+    return HRename(sVolume, sFolder, from, to);
+}
+
 long GkFile_Read(const char *name, void *bytes, long size)
 {
-    unsigned char file[32], fresh[32];
+    Names n;
     short f;
     OSErr err;
 
     if (!sOpen) return 0;
-    Pascal(file, name, "");
-    Pascal(fresh, name, ".new");
-    if (HOpen(sVolume, sFolder, file, fsRdPerm, &f) != noErr
-        && HOpen(sVolume, sFolder, fresh, fsRdPerm, &f) != noErr) return 0;
+    Name(&n, name);
+    if (HOpen(sVolume, sFolder, n.itself, fsRdPerm, &f) != noErr
+        && HOpen(sVolume, sFolder, n.fresh, fsRdPerm, &f) != noErr
+        && HOpen(sVolume, sFolder, n.old, fsRdPerm, &f) != noErr) return 0;
     err = FSRead(f, &size, (Ptr)bytes);
     FSClose(f);
     return err == noErr || err == eofErr ? size : 0;
@@ -70,34 +89,37 @@ static int Fill(short volume, long folder, const unsigned char *file,
     return FlushVol(NULL, volume) == noErr && err == noErr;
 }
 
-/* Into a new file, which then takes the old one's place. If the Mac stops
- * between the last two calls, the new one is all there is: the reader takes it,
- * and the next save gives it its name before it writes another. Never is it
- * written without an old one, an empty one the first time: so the reader never
- * gets the half of it. */
+/* What a stop in the last save left is put right. 0: the disk will not have it. */
+static int Settled(const Names *n)
+{
+    OSErr err = Becomes(n->fresh, n->itself);
+
+    if (err == fnfErr) err = Becomes(n->old, n->itself);
+    if (err != noErr && err != fnfErr && err != dupFNErr) return 0;
+    HDelete(sVolume, sFolder, n->old);
+    return 1;
+}
+
+/* The first save of all has an empty one before it, for what is said at Names. */
 int GkFile_Write(const char *name, const void *bytes, long size)
 {
-    unsigned char file[32], fresh[32];
-    OSErr err;
+    Names n;
 
     if (!sOpen) return 0;
-    Pascal(file, name, "");
-    Pascal(fresh, name, ".new");
-    err = HRename(sVolume, sFolder, fresh, file);
-    if (err != noErr && err != fnfErr && err != dupFNErr) return 0;
-    HCreate(sVolume, sFolder, file, sCreator, 'pref');
-    HCreate(sVolume, sFolder, fresh, sCreator, 'pref');
-    if (!Fill(sVolume, sFolder, fresh, bytes, size)) {
-        HDelete(sVolume, sFolder, fresh);
-        return 0;
+    Name(&n, name);
+    if (!Settled(&n)) return 0;
+    HCreate(sVolume, sFolder, n.itself, sCreator, 'pref');
+    HCreate(sVolume, sFolder, n.fresh, sCreator, 'pref');
+    if (Fill(sVolume, sFolder, n.fresh, bytes, size)
+        && Becomes(n.itself, n.old) == noErr) {         /* not if it is locked, say */
+        if (Becomes(n.fresh, n.itself) == noErr) {
+            HDelete(sVolume, sFolder, n.old);
+            return FlushVol(NULL, sVolume) == noErr;
+        }
+        (void)Becomes(n.old, n.itself);
     }
-    err = HDelete(sVolume, sFolder, file);
-    if (err != noErr && err != fnfErr) {        /* locked, say: the old one stays */
-        HDelete(sVolume, sFolder, fresh);
-        return 0;
-    }
-    return HRename(sVolume, sFolder, fresh, file) == noErr
-        && FlushVol(NULL, sVolume) == noErr;
+    HDelete(sVolume, sFolder, n.fresh);
+    return 0;
 }
 
 int GkFile_Text(const char *name, const char *text, long size, int make)

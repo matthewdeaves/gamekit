@@ -568,11 +568,11 @@ static void Resized(void)
 /* What an earlier run left, one with a mutant perhaps */
 static void Tidy_Up(void)
 {
-    static const char *const kLeft[4] = { "None", "Settings", "Settings.new", "Folder.new" };
+    static const char *const kLeft[] = { "None", "Settings", "Settings.new", "Folder.new", "A name that has 27 letters", "A name that has 27 letters," };
     char path[300];
     int i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 6; i++) {
         SDL_snprintf(path, sizeof(path), "%s/%s", SDL_getenv("GAMEKIT_SAVES"), kLeft[i]);
         remove(path);
     }
@@ -591,6 +591,9 @@ static void Files(void)
     CHECK(GkFile_Read("Settings", b, 8) == 3 && !memcmp(b, "xyz", 3));
     CHECK(GkFile_Read("Settings", b, 2) == 2);
     CHECK(GkFile_Read("None", b, 8) == 0);
+    CHECK(GkFile_Write("A name that has 27 letters", "1", 1) && GkFile_Write("A name that has 27 letters, and more", "22", 2));
+    CHECK(GkFile_Write("A name that has 27 letters,", "333", 3));
+    CHECK(GkFile_Read("A name that has 27 letters, another", b, 8) == 3 && GkFile_Read("A name that has 27 letters", b, 8) == 1);
     sNoSync = 1;
     CHECK(!GkFile_Write("Settings", "lost", 4) && GkFile_Read("Settings", b, 8) == 3);
     sNoSync = 0;

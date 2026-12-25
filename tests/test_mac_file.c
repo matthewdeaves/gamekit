@@ -12,6 +12,8 @@ static File sDisk[4];           /* an empty name: free */
 static File *sOpened;
 static long sAt, sAsked;
 static int sSystem7, sNoFolder, sFull, sBroken, sFlushed, sLocked;
+static int sRefused;            /* so many renames from now on, the first of them after sGood that go well */
+static int sGood;
 static long sBits = 1;          /* what Gestalt answers */
 static jmp_buf sStart;          /* where the Mac starts again */
 static int sLeft = -1;          /* changes to the disk until it stops; -1: never */
@@ -114,6 +116,9 @@ OSErr HRename(short volume, long dir, ConstStr255Param from, ConstStr255Param to
     if (!f) return fnfErr;
     if (Find(volume, dir, to, 0)) return dupFNErr;
     if (sBroken) return ioErr;
+    if (sLocked && !strchr(f->name, '.')) return -45;
+    if (sGood > 0) sGood--;
+    else if (sRefused > 0) return (OSErr)(sRefused--, ioErr);
     memcpy(f->name, to + 1, to[0]);
     f->name[to[0]] = 0;
     return noErr;
@@ -202,6 +207,22 @@ static void Never_Lost(void)
     strcpy(sDisk[0].name[0] ? sDisk[0].name : sDisk[1].name, "Test File.new");
     CHECK(Holds("Test File", "new"));   /* the Mac stopped before the last call */
     CHECK(GkFile_Write("Test File", "abc", 3) && Files() == 1);
+}
+
+/* The disk refuses a name to one of a save's files, or to two: what was, is. */
+static void Refused(void)
+{
+    int good, refused;
+
+    for (good = 0; good < 2; good++)
+        for (refused = 1; refused < 3; refused++) {
+            sGood = good;
+            sRefused = refused;
+            CHECK(!GkFile_Write("Test File", "xy", 2) && Holds("Test File", "abc") && Files() == 1);
+            sGood = sRefused = 0;
+            CHECK(Holds("Test File", "abc") && GkFile_Write("Test File", "abc", 3) && Files() == 1);
+            CHECK(Holds("Test File", "abc"));
+        }
 }
 
 /* A save that ends after so many changes, by a stop or by itself (1) */
@@ -352,6 +373,7 @@ TESTS(Mac_File)
 {
     Beside_The_Program();
     Never_Lost();
+    Refused();
     Never_Lost_Twice();
     First_Save();
     Nameless();

@@ -6,6 +6,10 @@
 
 #define PATH 1024
 
+/* A name as a Mac takes it: two that differ later on are one file here too */
+#define NAMED "%.*s"
+#define CUT(name) GK_FILE_NAME, name
+
 static char sFolder[PATH - 64];         /* "": there is none yet */
 
 void GkFile_Open(const char *program, unsigned long creator)
@@ -26,7 +30,7 @@ long GkFile_Read(const char *name, void *bytes, long size)
     size_t n;
 
     if (!sFolder[0]) return 0;
-    SDL_snprintf(path, sizeof(path), "%s%s", sFolder, name);
+    SDL_snprintf(path, sizeof(path), "%s" NAMED, sFolder, CUT(name));
     f = fopen(path, "rb");
     if (!f) return 0;
     n = fread(bytes, 1, (size_t)size, f);
@@ -55,8 +59,8 @@ int GkFile_Write(const char *name, const void *bytes, long size)
     char path[PATH], fresh[PATH];
 
     if (!sFolder[0]) return 0;
-    SDL_snprintf(path, sizeof(path), "%s%s", sFolder, name);
-    SDL_snprintf(fresh, sizeof(fresh), "%s%s.new", sFolder, name);
+    SDL_snprintf(path, sizeof(path), "%s" NAMED, sFolder, CUT(name));
+    SDL_snprintf(fresh, sizeof(fresh), "%s" NAMED ".new", sFolder, CUT(name));
     if (Fill(fresh, bytes, size) && rename(fresh, path) == 0) return 1;
     remove(fresh);
     return 0;
@@ -64,8 +68,11 @@ int GkFile_Write(const char *name, const void *bytes, long size)
 
 int GkFile_Text(const char *name, const char *text, long size, int make)
 {
-    FILE *f = make ? NULL : fopen(name, "rb");
+    char path[GK_FILE_NAME + 1];
+    FILE *f;
 
+    SDL_snprintf(path, sizeof(path), NAMED, CUT(name));
+    f = make ? NULL : fopen(path, "rb");
     if (f) fclose(f);
-    return (make || f) && Fill(name, text, size);
+    return (make || f) && Fill(path, text, size);
 }
