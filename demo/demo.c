@@ -110,12 +110,12 @@ static void Behind(short x, short y, short w, short h)
 static void Draw_Page(void)
 {
     static const char *const kMusic[] = {
-        "No music on this machine",
+        "",                             /* GkTune_Why says it */
         "M: music, slow here  L: its layer  E: its end",
         "M: music  L: its layer  E: its end"
     };
     char line[LETTERS + 1] = "GameKit demo: ", name[24];
-    const char *why = GkScreen_Why();
+    const char *why = GkScreen_Why()[0] ? GkScreen_Why() : GkTune_Why();
     short i;
 
     GkPic_Fill(&sPic, 0, 0, sPic.w, FIELD, GK_WHITE);

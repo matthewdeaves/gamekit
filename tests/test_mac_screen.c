@@ -44,10 +44,6 @@ __typeof__(qd) qd;
 static const Machine *sMac;
 static unsigned char sGlass[624 * 832];        /* what is seen: 1 bit or 8 */
 static struct Region sGreyIs, *sGreyAt = &sGreyIs;
-static long Known(int what);
-#define GESTALT(what) Known((int)(what))
-#include "exit.h"
-
 static struct Window sOurs, *sFront;
 static PixMap sTube, *sTubeAt = &sTube, sPixels, *sPixelsAt = &sPixels;
 static struct World sWorldIs = { &sPixelsAt };
@@ -66,6 +62,11 @@ static long sFore, sBack;
 static Rect sShielded;
 static int sBackwards;          /* the list of sizes */
 static int sNoStrip;            /* Gestalt knows of the Control Strip: there is none */
+
+#define GESTALT(what) ((what) == gestaltQuickdrawVersion ? sMac->quickdraw \
+    : (what) == gestaltDisplayMgrVers ? sMac->displays \
+    : (what) == gestaltControlStripAttr ? (sNoStrip ? 2L : (long)sMac->strip) : 0L)
+#include "exit.h"
 
 /* ---- Memory: every piece is counted ---- */
 
@@ -145,10 +146,12 @@ void OffsetRgn(RgnHandle r, short h, short v)
 
 /* ---- The screen ---- */
 
+static int Dot(const unsigned char *row, int x, int deep) { return deep ? row[x] : row[x >> 3] >> (7 - (x & 7)) & 1; }
+
 static int Seen(int x, int y)
 {
     if (sTube.pixelSize != 1) return sGlass[y * 832L + x];
-    return sGlass[y * (long)qd.screenBits.rowBytes + (x >> 3)] >> (7 - (x & 7)) & 1;
+    return Dot(sGlass + y * (long)qd.screenBits.rowBytes, x, 0);
 }
 
 static void Paint(int x, int y, int colour)
@@ -163,16 +166,22 @@ static void Paint(int x, int y, int colour)
 
 static GkPic sFrom;             /* the game's own picture, if it shows one */
 
+/* What a copy comes out of is told whole: the platform's picture, or the game's. */
+static void Whole_Map(const BitMap *from, int deep)
+{
+    const int own = from->baseAddr == (Ptr)sFrom.bits;
+
+    CHECK(from->bounds.right == (own ? sFrom.w : deep ? 640 : 512) && from->bounds.bottom == (own ? sFrom.h : deep ? 480 : 320));
+    CHECK(!from->bounds.left && !from->bounds.top && (!deep || !((const PixMap *)from)->pmVersion));
+}
+
 /* Only from colours to the same colours it is quick. */
 void CopyBits(const BitMap *from, const BitMap *to, const Rect *f, const Rect *t, short mode, RgnHandle mask)
 {
     int x, y, deep = (from->rowBytes & 0x8000) != 0;
 
     CHECK(to == &sOurs.portBits && mode == srcCopy && !mask);
-    if (from->baseAddr == (Ptr)sFrom.bits) CHECK(from->bounds.right == sFrom.w && from->bounds.bottom == sFrom.h);
-    else CHECK(from->bounds.right == (deep ? 640 : 512) && from->bounds.bottom == (deep ? 480 : 320));
-    CHECK(!from->bounds.left && !from->bounds.top);
-    CHECK(!deep || !((const PixMap *)from)->pmVersion);
+    Whole_Map(from, deep);
     CHECK(sFore == blackColor && sBack == whiteColor && sShown);
     CHECK(f->right - f->left == t->right - t->left && f->bottom - f->top == t->bottom - t->top);
     CHECK(qd.thePort == &sOurs);
@@ -184,7 +193,7 @@ void CopyBits(const BitMap *from, const BitMap *to, const Rect *f, const Rect *t
 
             Paint(sOurs.portRect.left + t->left + x - f->left - sOurs.portBits.bounds.left,
                   t->top + y - f->top - sOurs.portBits.bounds.top,
-                  deep ? row[x] : row[x >> 3] >> (7 - (x & 7)) & 1);
+                  Dot(row, x, deep));
         }
 }
 
@@ -380,13 +389,6 @@ void SBShowHideControlStrip(Boolean show) { sStrip = show; }
 
 short LMGetROM85(void) { return sMac->quickdraw ? 0x3FFF : 0x7FFF; }
 
-static long Known(int what)
-{
-    CHECK(what == gestaltQuickdrawVersion || what == gestaltDisplayMgrVers || what == gestaltControlStripAttr);
-    return what == gestaltQuickdrawVersion ? sMac->quickdraw
-        : what == gestaltDisplayMgrVers ? sMac->displays : sNoStrip ? 2 : sMac->strip;
-}
-
 /* Mode 1 is what the Mac was started with, 2 is 640 x 480 in 256 colours. */
 static void Set_Mode(short mode)
 {
@@ -570,7 +572,7 @@ static int Same(const GkPic *p, int x, int y, int w, int h)
         for (i = x; i < x + w; i++) {
             const unsigned char *row = p->bits + j * (long)p->rowBytes;
 
-            bad += Seen(sX + i, sY + j) != (p->deep ? row[i] : row[i >> 3] >> (7 - (i & 7)) & 1);
+            bad += Seen(sX + i, sY + j) != Dot(row, i, p->deep);
         }
     return !bad;
 }
@@ -706,10 +708,8 @@ static void From_Its_Own(int deep)
         for (y = 0; y < to->h; y++)
             for (x = 0; x < to->w; x++) {
                 const unsigned char *row = bits + (kPart[i].y + y) * (long)sFrom.rowBytes;
-                const int fx = kPart[i].x + x;
 
-                bad += Seen(sX + to->x + x, sY + to->y + y)
-                    != (deep ? row[fx] : row[fx >> 3] >> (7 - (fx & 7)) & 1);
+                bad += Seen(sX + to->x + x, sY + to->y + y) != Dot(row, kPart[i].x + x, deep);
             }
     }
     CHECK(!bad && !sSlow && sWorldColours.ctSeed != sTubeColours.ctSeed);

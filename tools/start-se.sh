@@ -8,6 +8,8 @@
 # MACS     has MacSE.ROM and a system disk se.hfs: Apple's, so they are not here
 # OUT      gets the script's pictures (it says /out/name.png), said, and `report`,
 #          the text file the program wrote under the name REPORT
+# MAC_IMAGE a container with hfsutils and, unless EMULATOR is given, maxivmac: the
+#          default is ours and not public
 # SPEED    0: the speed of a real one (the default)
 # EMULATOR another maxivmac; with FAST=1 one that need not wait for the clock
 # FREE     so many bytes are left on the program's disk
@@ -16,7 +18,7 @@
 # The disk is called Game and the program Program: a double click at 471 105
 # opens the disk, one at 109 108 the program.
 set -eu
-[ $# -ge 3 ] || { sed -n '6,20s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -ge 3 ] || { sed -n '6,22s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 macs=$(cd "${MACS:?a folder with MacSE.ROM and se.hfs}" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)

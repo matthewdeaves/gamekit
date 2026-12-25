@@ -6,8 +6,8 @@ from a Mac SE (68000, 8 MHz, 1 bit a pixel, 4 MB) to Mac OS 9. The same game
 runs on Linux and modern Macs, where the same calls go to SDL2.
 
 It is not an engine. The game has its own loop and calls GameKit; GameKit never
-calls the game. Everything in it came out of a game, and every function has two
-users, one of them a game.
+calls the game. Everything in it came out of a game, and what fewer than two use
+goes back to it: [MIGRATION.md](MIGRATION.md) has the count, new functions with it.
 
 ## A game's loop
 
@@ -171,12 +171,14 @@ and `demo/bench-se.txt` (an emulated SE).
 `add_subdirectory` and `gk_platform` as above, or `gk_core` alone for the plain
 part. A game names a folder that stands still, a clone at a commit or a git
 worktree, and not one that is being worked in: CMake says which commit it took,
-and warns when that folder has changes that are in none.
+and warns when that folder has changes that are in none. Where git cannot tell, as with
+a worktree whose repository is not in the container, CMake says that instead.
 
 For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
 looked for, and there is only `gk_core`. For a game's own tests on a PC there is
-`gk_help`, never linked into a game: `tests/help/check.h` and `gk_odds.h`, which plays rounds until it is sure whether a habit beats play. The
-same test on a simulated 68000, with its cycles: `cmake/sim68k.cmake`.
+`gk_help`, never linked into a game: `tests/help/check.h`, and `gk_odds.h`, which plays
+rounds until it is sure whether a habit beats play. The same test on a simulated 68000,
+with its cycles: `cmake/sim68k.cmake`.
 
 A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
 says why one may see or hear nothing, which traps there are, and what changed in each
@@ -217,7 +219,8 @@ tools/box.sh pc cmake --build out/pc --target mutants   # do the tests notice a 
 
 On an emulated Mac SE, for the games too (each says at its top how):
 `tools/start-se.sh` runs a program as a script says, and brings back pictures and
-its report; `demo/start.dbg` is such a script, and `demo/about.dbg`: About, the
+its report (`MAC_IMAGE` names your container with hfsutils and the emulator maxivmac; there
+is no public one); `demo/start.dbg` is such a script, and `demo/about.dbg`: About, the
 Apple menu's second item, Quit. `tools/seprof.c` says from the same
 run where the time went, by routine. `tools/alone.sh` is for builds with a library
 whose version changes.

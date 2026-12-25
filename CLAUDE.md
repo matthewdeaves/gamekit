@@ -83,6 +83,6 @@ numbers.
   are the steps of `ci.yml`, in containers, all but macOS. There the mutants run once a week.
 - `tools/box.sh`, `tools/mutants.cmake`: the same file in every repo. `cmake/health.cmake`
   and `cmake/sim68k.cmake`: the games include them from here.
-- A change of a header is a change in four games: say in the commit what they
+- A change of a header is a change in every game: say in the commit what they
   must do.
 - No machine names, addresses, ROMs or system files here.

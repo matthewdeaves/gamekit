@@ -92,8 +92,13 @@ include(cmake/enter.cmake)      # gk_enter(), for a 68000 program
 
 if(NOT GK_OWN)
     # which GameKit this is: a folder being worked in is not one state of it
-    execute_process(COMMAND git -C ${CMAKE_CURRENT_SOURCE_DIR} describe --always --dirty
+    # (in a container it often belongs to another user, which git else refuses)
+    execute_process(COMMAND git -c safe.directory=* -C ${CMAKE_CURRENT_SOURCE_DIR}
+            describe --always --dirty
         OUTPUT_VARIABLE at ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT at)
+        set(at "of a commit that git cannot tell here,")
+    endif()
     message(STATUS "GameKit ${at} in ${CMAKE_CURRENT_SOURCE_DIR}")
     if(at MATCHES "-dirty$")
         message(WARNING "This GameKit has changes that are in no commit.")
