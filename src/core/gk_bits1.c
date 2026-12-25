@@ -167,10 +167,10 @@ void GkBits1_Pack(GkPacked1 *to, const GkCell1 *cell, unsigned int *room)
     const unsigned int wide = 0xFFFFFFFFU << (32 - cell->w);
     const unsigned char *bits = cell->bits, *mask = cell->mask;
     unsigned int *at8 = room + 2 * cell->h;
-    short r, end = 0;
+    short r, end = 0;                   /* mull-ignore: cxx_init_const, then empty rows are drawn too */
 
     to->cell = *cell;
-    to->first = 0;
+    to->first = 0;                      /* mull-ignore: cxx_assign_const, stays only where no row has anything */
     for (r = 0; r < cell->h; r++, bits += cell->step) {
         unsigned int m = wide, ink;
 
@@ -263,7 +263,7 @@ void GkCopy_Pieces(unsigned char *to, short toRow, const unsigned char *from,
 void GkBits1_Copy(unsigned char *to, short toRow, const unsigned char *from,
                   short fromRow, short first, short end, short rows)
 {
-    if (end <= first) return;
+    if (end <= first) return;           /* mull-ignore: cxx_le_to_lt, no bytes are no bytes */
     for (to += first, from += first; rows > 0; rows--, to += toRow, from += fromRow)
         memcpy(to, from, (size_t)(end - first));
 }

@@ -65,9 +65,9 @@ static void One_Cell(GkPic got, int x, int y, int w, int h, int masked)
     Noise(sGot, (int)sizeof(sWant));
     memcpy(sWant, sGot, sizeof(sWant));
     memcpy(sBefore, sGot, sizeof(sWant));
-    got.bits = sGot + sizeof(sWant) - HIGH * got.rowBytes;
+    got.bits = sGot + sizeof(sWant) - got.h * got.rowBytes;
     want = got;
-    want.bits = sWant + sizeof(sWant) - HIGH * got.rowBytes;
+    want.bits = sWant + sizeof(sWant) - got.h * got.rowBytes;
     c.mask = masked ? sArt : 0;
     c.bits = sArt + 4;
     c.step = STEP;
@@ -119,7 +119,10 @@ static void Cells_Everywhere(void)
                 One_Cell(Shape(x & 1 ? ROW * 8 : 80, HIGH, ROW), x, 3, kWide[i], 5, masked);
                 if (FEWER > 1) continue;        /* no forbidden page there */
                 One_Cell(Shape(ROW * 8, HIGH, ROW), x, HIGH - 3, kWide[i], 5, masked);
+                /* its last row is the memory's, and nothing is cut below */
+                One_Cell(Shape(ROW * 8, HIGH, ROW), x, HIGH - 5, kWide[i], 5, masked);
             }
+    for (x = 0; x < 48; x++) One_Cell(Shape(48 * 8, 8, 48), x, 1, 24, 5, 1);    /* a wide one */
 }
 
 static void One_Copy(int toRow, int fromRow, int first, int end, int rows)
