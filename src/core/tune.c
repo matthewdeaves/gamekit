@@ -92,16 +92,33 @@ void Tune_Bank(TuneBank *b, const unsigned char *data, void *memory)
                 *to++ = (signed char)((short)(wave[i] * kLevel[l] + 128) >> 8);
 }
 
+/* So many steps of a tune, the first of them an odd one or not, in ticks. Whether a tune
+ * fits and how it is played are counted by this alone: else a player would run past the
+ * end of what was looked at. */
+static long Ticks_Of(const unsigned char *d, short steps, short odd)
+{
+    const short even = d[7], other = d[8];
+    const long pairs = (long)(steps >> 1) * (even + other);
+
+    if (!(steps & 1)) return pairs;
+    return pairs + (odd ? other : even);
+}
+
 /* Whether pairs of a note and a length in steps are there from `at` on for so many
- * ticks, and no note is over `most` */
+ * ticks, no note is over `most`, and each lasts a tick, and no more than a short holds */
 static int Enough(const unsigned char *d, long size, long at, long ticks, short most)
 {
     const short in_length = d[2] == 3 ? 63 : 255;
-    long steps = 0;
+    short odd = 0;
 
-    for (; (steps >> 1) * (d[7] + d[8]) + (steps & 1) * d[7] < ticks; at += 2) {
-        if (at + 2 > size || (d[at] & 127) > most || !(d[at + 1] & in_length)) return 0;
-        steps += d[at + 1] & in_length;
+    for (; ticks > 0; at += 2) {
+        unsigned long lasts;
+
+        if (at + 2 > size || (d[at] & 127) > most) return 0;
+        lasts = (unsigned long)Ticks_Of(d, d[at + 1] & in_length, odd);
+        if (lasts - 1 > 32766) return 0;
+        ticks -= (long)lasts;
+        odd ^= (short)(d[at + 1] & 1);
     }
     return 1;
 }
@@ -188,7 +205,6 @@ static void Event(const Tune *t, TuneVoice *v)
 {
     const short note = (short)((v->at[0] & 127) - 1);
     short steps = v->at[1], touch = (short)(v->at[0] >> 7), brief = 0;
-    const short even = t->data[7], odd = t->data[8];
 
     if (t->data[2] == 3) {
         touch = (short)(touch | (steps >> 6 & 2));
@@ -196,8 +212,7 @@ static void Event(const Tune *t, TuneVoice *v)
         steps &= 63;
     }
     v->soft = kTouch[touch];
-    v->left = (short)((steps >> 1) * (even + odd));
-    if (steps & 1) v->left = (short)(v->left + (v->odd ? odd : even));
+    v->left = (short)Ticks_Of(t->data, steps, v->odd);
     v->odd ^= (unsigned char)(steps & 1);
     v->at += 2;
     v->held = 0;

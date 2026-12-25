@@ -43,7 +43,8 @@ void GkTune_Layers(short bits);
  * voice, 200 two. A PC does its work beforehand and loses none. */
 void GkTune_Spare(short thousandths);
 
-void GkTune_Break(short ticks);         /* silence in what sounds, its time goes on */
+/* Silence in what sounds, its time goes on; 0 ends one that was said before. */
+void GkTune_Break(short ticks);
 
 void GkTune_Volume(short percent);      /* of the sounds'; not on a Mac SE */
 /* Off: silent at once, and it waits; a GkTune_Play is kept. Say 0 at GK_AWAY and 1 at

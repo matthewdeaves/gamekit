@@ -62,7 +62,7 @@ static const Fault kBankFaults[] = {
 static const Fault kTuneFaults[] = {
     { 0, 'X' }, { 1, 'X' }, { 2, 1 }, { 2, 4 }, { 3, 2 }, { 4, 9 }, { 6, 0 }, { 9, 3 },
     { 12, 2 }, { 14, 254 }, { 19, 2 }, { 20, 128 }, { 21, 0 },
-    { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }
+    { 44, 97 }, { 45, 0 }, { 55, 3 }, { 52, 2 }, { 7, 0 }
 };
 
 static void Refused(void)
@@ -120,6 +120,19 @@ static void Just_Fits(void)
     CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
 }
 
+/* An event of 32,767 ticks is the longest that the player can count down. */
+static void Too_Long(void)
+{
+    static unsigned char tune[24] = {
+        'T', 'U', 2, 1, 1, 1, 1, 128, 129, 0, 12, 0, 0, 0, 0, 0,
+        0, 200, 0, 0, 0, 22, 1, 255             /* one section, one note of 255 steps */
+    };
+
+    CHECK(Tune_Fits(&sBank, tune, sizeof(tune)));
+    tune[8] = 130;
+    CHECK(!Tune_Fits(&sBank, tune, sizeof(tune)));
+}
+
 /* The last of five drums is looked at as the first; figures are only left out. */
 static void Last_Of_Each(void)
 {
@@ -174,34 +187,51 @@ static void Every_Length(unsigned char *edge)
 #else
 #define STEP (FEWER > 1 ? 211 : 13)
 #endif
-/* Any byte wrong in any way: refused, or it plays and reads nothing that is not its. */
-static void Every_Byte(unsigned char *edge)
+/* Up to two bytes wrong in any way: refused, or it plays and reads nothing that is not
+ * its. The places count through the bank's head and then the tune. 1: it played. */
+static int Damaged(unsigned char *edge, const int *at, const int *wrong, int many)
 {
     static unsigned char room[256 * 16 * 256], out[TUNE_FAST];
+    const int head = (int)sizeof(kBankHead);
     unsigned char *const tune = edge - sizeof(kTune);
     unsigned char *const bank = (unsigned char *)(((unsigned long)tune - sizeof(sBankBytes)) & ~1UL);
     TuneBank b;
     Tune t;
+    int i;
+
+    memcpy(bank, sBankBytes, sizeof(sBankBytes));
+    memcpy(tune, kTune, sizeof(kTune));
+    for (i = 0; i < many; i++) *(at[i] < head ? bank + at[i] : tune + at[i] - head) = (unsigned char)wrong[i];
+    if (!Tune_BankSize(bank, sizeof(sBankBytes))) return 0;
+    Tune_Bank(&b, bank, room);
+    if (!Tune_Fits(&b, tune, sizeof(kTune))) return 0;
+    Tune_Start(&t, &b, tune);
+    for (i = 0; i < 80; i++) (void)Tune_Tick(&t, i & 1 ? out : 0);
+    return 1;
+}
+
+static void Every_Byte(unsigned char *edge)
+{
+    const int places = (int)(sizeof(kBankHead) + sizeof(kTune));
     long n, all = 0, played = 0;
+    int at[2], wrong[2];
 
-    for (n = 0; n < 256L * (long)(sizeof(kBankHead) + sizeof(kTune)); n += STEP) {
-        const int at = (int)(n >> 8), head = (int)sizeof(kBankHead);
-        int i;
-
-        memcpy(bank, sBankBytes, sizeof(sBankBytes));
-        memcpy(tune, kTune, sizeof(kTune));
-        *(at < head ? bank + at : tune + at - head) = (unsigned char)n;
+    for (n = 0; n < 256L * places; n += STEP) {
+        at[0] = (int)(n >> 8);
+        wrong[0] = (int)(n & 255);
         all++;
-        if (!Tune_BankSize(bank, sizeof(sBankBytes))) continue;
-        Tune_Bank(&b, bank, room);
-        if (!Tune_Fits(&b, tune, sizeof(kTune))) continue;
-        played++;
-        Tune_Start(&t, &b, tune);
-        for (i = 0; i < 80; i++) {
-            (void)Tune_Tick(&t, i & 1 ? out : 0);
-        }
+        played += Damaged(edge, at, wrong, 1);
     }
     CHECK(played > all / 8 && played < all);
+    /* and two: one may hide what the other does; half of them in the tune's first bytes,
+     * half with a small number, where a count is */
+    for (n = 0; n < 40000L / STEP; n++) {
+        at[0] = Roll(places);
+        at[1] = Roll(2) ? Roll(places) : (int)sizeof(kBankHead) + Roll(16);
+        wrong[0] = Roll(256);
+        wrong[1] = Roll(Roll(2) ? 256 : 8);
+        (void)Damaged(edge, at, wrong, 2);
+    }
 }
 
 /* A player that nothing was given yet, and one whose tune is over */
@@ -647,6 +677,7 @@ TESTS(Test_Tune)
     Banks();
     Refused();
     Just_Fits();
+    Too_Long();
     Last_Of_Each();
     Two_To_The_Hardware();
     Every_Length(edge);

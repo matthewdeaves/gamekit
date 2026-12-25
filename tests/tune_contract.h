@@ -77,6 +77,10 @@ static void Break_Ends_With_It(void)
     GkTune_Break(6000);
     GkTune_Play(LOOPS, 0);
     CHECK(Is_Heard());
+    GkTune_Break(6000);
+    CHECK(Silence_Comes());
+    GkTune_Break(0);
+    CHECK(Is_Heard());
     GkTune_Break(20);
     (void)Loudest(40);
     CHECK(Is_Heard());

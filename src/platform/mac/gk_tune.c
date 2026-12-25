@@ -31,7 +31,7 @@ static short sTake, sOff, sPercent = 100;
 
 /* From the game to the interrupt; `given` is set last. */
 static Order sOrder;
-static volatile short sGiven, sBreak, sLayers = 255, sSpare = 125;
+static volatile short sGiven, sBreak = -1, sLayers = 255, sSpare = 125;
 /* The interrupt's */
 static Order sNext;
 static short *sHas;             /* of the piece that sounds: see sVoices */
@@ -85,8 +85,8 @@ static void Obey(void)
         Tune_Fade(&sTune, sNext.fade);
     }
     Tune_Layers(&sTune, (unsigned char)sLayers);
-    if (sBreak) Tune_Break(&sTune, sBreak);
-    sBreak = 0;
+    if (sBreak >= 0) Tune_Break(&sTune, sBreak);
+    sBreak = -1;                        /* nothing said */
 }
 
 static int Next(unsigned char *out, short last)
