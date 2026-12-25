@@ -84,13 +84,21 @@ static double Hz(int pitch)
     return 440 * pow(2, (pitch - 69) / 12.0);
 }
 
+/* Levels of 2 dB that a touch takes off */
+static double Touch(int touch)
+{
+    static const double kOff[4] = { 1, 0, 3, 5 };
+
+    return kOff[touch & (STUDIO_FULL | STUDIO_SOFT)];
+}
+
 /* A note under way. The loudness goes straight from block to block. */
 typedef struct {
     const StudioInstrument *in;
     const Timbre *t;
     double a, b;                /* where in the wave; b: of the second reed */
     double up;                  /* samples to its full loudness */
-    double held, loud, tick;
+    double held, loud, clear, tick;
     float amp, bright, amp_step, bright_step;
 } Voice;
 
@@ -103,10 +111,10 @@ static int Next_Block(Voice *v, int i)
     if (level <= -15) return 0;
     if (i == 0) {
         v->amp = (float)(v->loud * pow(10, (level - 15) * 0.1));
-        v->bright = (float)(v->in->bright * pow(10, (level - 15) * 0.05));
+        v->bright = (float)(v->clear * pow(10, (level - 15) * 0.05));
     }
     v->amp_step = ((float)(v->loud * pow(10, (next - 15) * 0.1)) - v->amp) / BLOCK;
-    v->bright_step = ((float)(v->in->bright * pow(10, (next - 15) * 0.05)) - v->bright) / BLOCK;
+    v->bright_step = ((float)(v->clear * pow(10, (next - 15) * 0.05)) - v->bright) / BLOCK;
     return 1;
 }
 
@@ -156,8 +164,11 @@ static int Play_Note(Studio *studio, Room *room, int slot, const StudioNote *q,
     v.tick = tick;
     v.up = 15.0 / in->attack * tick;
     if (v.up < least) v.up = least;
-    v.held = ticks > in->gate + 1 ? ticks - in->gate : ticks * 0.6;
-    v.loud = pow(10, -(off + (q->accent ? 0 : 1)) * 0.1);
+    if (q->touch & STUDIO_BRIEF) v.held = ticks / 2;
+    else v.held = ticks > in->gate + 1 ? ticks - in->gate : ticks * 0.6;
+    v.loud = pow(10, -(off + Touch(q->touch)) * 0.1);
+    /* what is touched softly is duller too */
+    v.clear = in->bright * (q->touch & STUDIO_SOFT ? pow(10, -Touch(q->touch) * 0.05) : 1);
     for (i = 0; (room->round || start + i < room->n) && Next_Block(&v, i); i += BLOCK) {
         const double step = hz / room->rate * Vibrato(in, i / tick);
 
@@ -203,10 +214,10 @@ long Studio_DrumSamples(const StudioDrum *d, double rate, float **out)
 }
 
 /* 0 without memory. */
-static int Play_Drum(Room *room, const StudioDrum *d, double from, double off, int accent)
+static int Play_Drum(Room *room, const StudioDrum *d, double from, double off, int touch)
 {
     const int start = (int)(from * room->rate / STUDIO_TICKS);
-    const double loud = pow(10, -(off + (accent ? 0 : 1)) * 0.1);
+    const double loud = pow(10, -(off + Touch(touch)) * 0.1);
     float *x;
     const long n = Studio_DrumSamples(d, room->rate, &x);
     int i;
@@ -246,7 +257,7 @@ static int Play_Part(Studio *studio, Room *room, const StudioPiece *piece, int p
             if (q->pitch < 0) continue;
             if (studio->stop && studio->stop(studio->about)) return 0;
             if (part->instrument < 0)
-                fine = Play_Drum(room, &studio->band->drum[q->pitch], at + from, part->off, q->accent);
+                fine = Play_Drum(room, &studio->band->drum[q->pitch], at + from, part->off, q->touch);
             else
                 fine = Play_Note(studio, room, part->instrument, q, at + from, end - from, part->off);
             if (!fine) return 0;

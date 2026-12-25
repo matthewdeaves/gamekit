@@ -37,6 +37,7 @@ typedef struct {
     short level;                /* 8.8, 15 << 8 is full */
     short soft;                 /* what is taken off, in whole levels */
     short age;
+    short gate;                 /* ticks before its end when it is let go */
     unsigned char on, held, drums, odd;
     unsigned char layer;        /* its bit */
 } TuneVoice;
