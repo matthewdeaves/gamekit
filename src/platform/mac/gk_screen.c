@@ -290,7 +290,6 @@ static void Copy_One(const GkArea *a, Point origin)
 {
     const short row = qd.screenBits.rowBytes;
     const Rect *pointer = POINTER;
-    const UInt8 busy = LMGetCrsrBusy();
     Rect r;                     /* no SetRect, a trap: this is every cell */
     Point none;
     int near;
@@ -303,7 +302,7 @@ static void Copy_One(const GkArea *a, Point origin)
     near = !sHidden && r.top < pointer->bottom && r.bottom > pointer->top
         && r.left < pointer->right + AROUND && r.right > pointer->left - AROUND;
     if (near) {
-        LMSetCrsrBusy(busy);
+        LMSetCrsrBusy(0);
         none.h = none.v = 0;
         ShieldCursor(&r, none);
     }
@@ -311,7 +310,7 @@ static void Copy_One(const GkArea *a, Point origin)
                  sPic.bits + (long)a->y * sPic.rowBytes, sPic.rowBytes,
                  (short)(a->x >> 3), (short)((a->x + a->w) >> 3), a->h);
     if (near) ShowCursor();
-    else LMSetCrsrBusy(busy);
+    else LMSetCrsrBusy(0);
 }
 
 static void Copy_Glass(const GkArea *a, short n)

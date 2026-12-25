@@ -294,7 +294,6 @@ static UInt8 sBusy;             /* and that nobody may draw it */
 static int sHeld;
 
 Ptr LowMem(long address) { CHECK(address == 0x083C); return (Ptr)&sDrawn; }
-UInt8 LMGetCrsrBusy(void) { return sBusy; }
 void LMSetCrsrBusy(UInt8 busy) { sHeld += busy; sBusy = busy; }
 
 void ShieldCursor(const Rect *r, Point offset)

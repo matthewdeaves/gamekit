@@ -164,7 +164,6 @@ Boolean EqualRgn(RgnHandle a, RgnHandle b);
 void PaintRgn(RgnHandle r);
 RgnHandle LMGetGrayRgn(void);
 short LMGetMBarHeight(void);
-UInt8 LMGetCrsrBusy(void);
 void LMSetCrsrBusy(UInt8 busy);
 void LMSetMBarHeight(short h);
 short GetMBarHeight(void);
