@@ -156,7 +156,9 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
                   (short)(room < 6 ? room >> 1 : 3));   /* mull-ignore: cxx_lt_to_le, half of 6 is 3 */
 }
 
+#ifdef FOR_68000
 #undef GkBits1_Cell
+#endif
 
 /* ---- Packed cells ---- */
 

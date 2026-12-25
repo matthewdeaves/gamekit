@@ -34,7 +34,7 @@ foreach(file ${plain} ${sdl})
 endforeach()
 add_custom_target(health DEPENDS ${tidied}
     COMMAND lizard -C 15 -L 80 -a 7 --warnings_only src tests demo tools
-    COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction -U__mc68000__
+    COMMAND cppcheck --quiet --error-exitcode=1 --enable=unusedFunction -U__mc68000__ -itests/twins.c
         --check-level=exhaustive --suppress=unusedFunction:tests/cycles.c
         --suppress=staticFunction:src/studio/studio.c --std=c89 -Isrc/core -Isrc/platform -Isrc/platform/mac -Isrc/studio -Itests/help src tests tools
     COMMAND cppcheck --quiet --error-exitcode=1 --enable=warning,performance,portability

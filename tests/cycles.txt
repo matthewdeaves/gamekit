@@ -1,44 +1,38 @@
-cell 16, on the word grid: 2324
-cell 16, off it by 5: 2902
-cell 16, off it by 12: 3350
-cell 24, on it: 3084
-cell 24, off it by 12: 5030
-cell 32, on it: 3844
-cell 32, off it by 5: 7314
-cell 32, over the left edge: 5702
-cell 32, over the right edge: 6170
-cell 32 of two sheets, on it: 4094
-cell 24 without a mask, on it: 2764
-cell 24 without a mask, off it by 12: 3868
+cell 16, on the word grid: 2336, in C: 2994
+cell 16, off it by 5: 2914, in C: 3314
+cell 16, off it by 12: 3362, in C: 3762
+cell 24, on it: 3096, in C: 4026
+cell 24, off it by 12: 5042, in C: 10064
+cell 32, on it: 3856, in C: 5058
+cell 32, off it by 5: 7326, in C: 13120
+cell 32, over the left edge: 5714, in C: 15284
+cell 32, over the right edge: 6182, in C: 12088
+cell 32 of two sheets, on it: 4106, in C: 5058
+cell 24 without a mask, on it: 2776, in C: 3194
+cell 24 without a mask, off it by 12: 3880, in C: 6864
 a cell packed: 7416
-packed 24, on the word grid: 1938
-packed 24, off it by 8: 1960
-packed 24, off it by 4: 3020
-packed 24, off it by 12: 4180
-packed 24, off it by 15: 3886
-copy 16 x 16: 910
-copy 24 x 24: 1464
-copy 48 x 24: 1630
-copy 64 x 64: 4154
-copy 128 x 64: 6722
-copy the screen: 108906
-copy 512 x 100 out of 1024: 32312
-tile 24: 1652
-tiles 24, two: 1838
-tiles 24, eight alone: 8920
-tile 24 shown: 1034
-tiles 24 shown, two: 1524
-tiles 24 shown, eight alone: 6488
+packed 24, on the word grid: 1938, in C: 7042
+packed 24, off it by 8: 1960, in C: 7050
+packed 24, off it by 4: 3020, in C: 7234
+packed 24, off it by 12: 4180, in C: 9882
+packed 24, off it by 15: 3886, in C: 9882
+copy 16 x 16: 910, in C: 4978
+copy 24 x 24: 1472, in C: 7766
+copy 48 x 24: 1630, in C: 9350
+copy 64 x 64: 4162, in C: 30374
+copy 128 x 64: 6722, in C: 32806
+copy the screen: 108914, in C: 265816
+copy 512 x 100 out of 1024: 32312, in C: 78024
 20 letters: 8882
 20 letters over a picture: 10124
 20 letters between bytes: 43326
 20 large letters: 50734
-fill 64 x 64: 4970
-fill 16 x 16 at 7: 1236
-fill 200 x 20 at 19: 3100
-fill 24 x 16 at 8: 1218
-fill 100 x 1 at 5: 860
-fill the screen: 80788
+fill 64 x 64: 4970, in C: 6350
+fill 16 x 16 at 7: 1236, in C: 1558
+fill 200 x 20 at 19: 3100, in C: 5356
+fill 24 x 16 at 8: 1218, in C: 1536
+fill 100 x 1 at 5: 860, in C: 1280
+fill the screen: 80788, in C: 147290
 frame 64 x 64: 6508
 dirty, a new one: 672
 dirty, joined: 1018

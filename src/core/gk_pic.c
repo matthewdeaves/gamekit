@@ -93,7 +93,9 @@ void GkPic_Fill(const GkPic *to, short x, short y, short w, short h,
     }
     for (p += x; h > 0; h--, p += to->rowBytes) memset(p, colour, (size_t)w);
 }
+#ifdef __mc68000__
 #undef GkPic_Fill
+#endif
 
 void GkPic_Frame(const GkPic *to, short x, short y, short w, short h,
                  short colour)
