@@ -19,8 +19,9 @@
 short GkSound_Open(short first, const unsigned char *rank, short count);
 void GkSound_Close(void);
 
-/* 1, before GkSound_Open: on a Mac SE each sound takes twice its memory and little more
- * than half the time while it plays, 2 % less of the machine. Nothing on others. */
+/* 1, before GkSound_Open: on a Mac SE each sound takes twice its memory, 22 KB for each
+ * second, and little more than half the time while it plays, 2 % less of the machine.
+ * One that finds no room for that stays as it is. Nothing changes on other Macs. */
 void GkSound_Quick(int on);     /* one caller: FuseBots */
 
 /* Of several at once play those that matter most first. 0: it is not there, and more

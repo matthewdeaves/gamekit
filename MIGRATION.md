@@ -162,6 +162,9 @@ After 5b09fd7 (26 December 2026).
 - `GkSound_Hum` gives 0 on a Mac that has no hum, and `GkSound_Play` 0 for a sound that is
   not loaded, by its number or for want of memory: a line in the log. Whoever does not look
   changes nothing.
+- `GkSound_Quick(1)` before `GkSound_Open`: on a Mac SE a tick of an effect takes 3,436 cycles
+  to copy, not 6,444, for twice the memory: another 11 KB for each second. FuseBots alone
+  asked for it, and its SE filler goes; if no second game does, it goes back there.
 - `gk_tidy(ANALYZE FROM ...)` has `gcc -fanalyzer` look at the files too. Without the word all
   is as it was.
 

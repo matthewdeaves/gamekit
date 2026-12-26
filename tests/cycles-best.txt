@@ -33,7 +33,7 @@ fill 200 x 20 at 19: 3100
 fill 24 x 16 at 8: 1210
 fill 100 x 1 at 5: 860
 fill the screen: 80788
-fill 64 x 64 in 8 bits: 55084
+fill 64 x 64 in 8 bits: 50348
 frame 64 x 64: 6500
 dirty, a new one: 664
 dirty, joined: 998
@@ -54,9 +54,10 @@ music, a tick to the hardware: 6460
 GkSound_Hum, a motor's next loop: 6522
 GkSound_Hum, the same again: 804
 music, the demo's, looked over when it is loaded: 25610
-music, the demo's, a tick on average: 21561
+music, the demo's, a tick on average: 21560
 music, the demo's, the dearest tick: 37134
 an effect, a tick: 6444
+an effect of 370 samples, a tick: 3436
 GkInput_Next, nothing new: 706
 GkInput_Next, the mouse too, at rest: 1010, because a release that the queue lost is told of only when the queue is dry
 GkInput_Next, the mouse moved: 2134
