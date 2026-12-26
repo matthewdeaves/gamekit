@@ -698,7 +698,14 @@ void GkMac_Command(SndChannelPtr channel, unsigned short what, long at)
     (void)SndDoImmediate(channel, &c);
 }
 
-SndCallBackUPP NewSndCallBackUPP(SndCallBackProcPtr p) { sUpps++; return p; }
+static int sNoUpp;
+
+SndCallBackUPP NewSndCallBackUPP(SndCallBackProcPtr p)
+{
+    if (sNoUpp) return NULL;
+    sUpps++;
+    return p;
+}
 void DisposeSndCallBackUPP(SndCallBackUPP p) { CHECK(p != NULL); sUpps--; }
 
 OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, SndCallBackUPP back)
@@ -788,6 +795,9 @@ static void None(void)
     sNoChannel = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoChannel = 0;
+    sNoUpp = 1;
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
+    sNoUpp = 0;
     CHECK(sLoaded == 0 && sRoom == 0 && sUpps == 0 && sTrap == &sExit);
     CHECK(GkTune_Open() == GK_TUNE_FREE);
     GkTune_Close();

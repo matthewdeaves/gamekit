@@ -165,7 +165,7 @@ int GkApp_Owner(char *out, int size, int last)
     for (i = 0; i < 2 && n == 0; i++) {
         StringHandle h = GetString(kFrom[i]);
 
-        if (h) n = GkName_Tidy(out, size, (const char *)*h + 1, (*h)[0], last);
+        if (h && *h) n = GkName_Tidy(out, size, (const char *)*h + 1, (*h)[0], last);
     }
     return n;
 }

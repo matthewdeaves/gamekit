@@ -7,7 +7,7 @@ void _start(void);
 
 static char sMemory[2048];
 static long sRoom;              /* in units of 1024, but for sLess bytes */
-static int sLess, sBegun, sBoxes, sLeft, sNone, sReady;
+static int sLess, sBegun, sBoxes, sLeft, sNone, sUnloaded, sReady;
 
 Ptr LMGetApplZone(void) { return sMemory; }
 Ptr LMGetCurrentA5(void) { return sMemory + sRoom * 1024 - sLess; }
@@ -16,9 +16,10 @@ Handle GetResource(ResType type, short id)
 {
     /* flags, 1.5 MB, 384 KB and 9 bytes */
     static short size[5] = { 0x5880, 0x18, 0, 6, 9 };
-    static Ptr at = (Ptr)size;
+    static Ptr at = (Ptr)size, empty;
 
     CHECK(type == 'SIZE' && id == -1);
+    if (sUnloaded) return &empty;       /* there, but no room to load it */
     return sNone ? NULL : &at;
 }
 
@@ -58,6 +59,9 @@ TESTS(Mac_Enter)
     CHECK(Refused(352, -8) == 1);       /* 32 KB may lie above A5 */
     CHECK(Refused(352, -9) == 0);
     CHECK(Refused(4000, 0) == 0);
+    sUnloaded = 1;
+    CHECK(Refused(1, 0) == 0);
+    sUnloaded = 0;
     sNone = 1;
     CHECK(Refused(1, 0) == 0);
 }

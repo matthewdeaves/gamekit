@@ -45,7 +45,8 @@ FIRST void GkEnter(void)
 {
     Handle size = GetResource('SIZE', -1);
 
-    if (size != NULL && (long)LMGetCurrentA5() - (long)LMGetApplZone() + ABOVE
+    if (size != NULL && *size != NULL
+        && (long)LMGetCurrentA5() - (long)LMGetApplZone() + ABOVE
                         < ((const short *)*size)[3] * 65536L + ((const unsigned short *)*size)[4]) Say_Too_Small();
     _start();
 }

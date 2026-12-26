@@ -80,9 +80,9 @@ static int Open(short samples)
     if (sAt == NULL) return 0;
     sPlayed = NewSndCallBackUPP(Played);
     sChannel = NULL;            /* else it takes this for memory to use */
-    if (SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) != noErr) {
+    if (sPlayed == NULL || SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) != noErr) {
         DisposePtr(sAt);
-        DisposeSndCallBackUPP(sPlayed);
+        if (sPlayed) DisposeSndCallBackUPP(sPlayed);
         return 0;
     }
     sSamples = samples;

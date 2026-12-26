@@ -20,6 +20,7 @@ static int sNoBox, sWaited, sBoxes, sMoved, sSeen, sNoText, sTexts;
 static short sHigh;             /* of the text in the box */
 static char sSaid[40];
 static const char *sOwner, *sMachine;   /* Pascal strings */
+static int sUnloaded;                   /* there, but no room to load it */
 
 /* ---- In the order in which they must come ---- */
 
@@ -169,7 +170,8 @@ StringHandle GetString(short id)
 
     CHECK(id == -16096 || id == -16413);
     s = id == -16096 ? sOwner : sMachine;
-    return s ? (StringHandle)&s : NULL;
+    if (sUnloaded) s = NULL;
+    return s || sUnloaded ? (StringHandle)&s : NULL;
 }
 
 /* ---- */
@@ -247,6 +249,9 @@ static void Owner(void)
     CHECK(GkApp_Owner(name, 12, 126) == 5 && !strcmp(name, "Attic"));
     sOwner = "\016Annabel Lee xx";
     CHECK(GkApp_Owner(name, 12, 126) == 11 && !strcmp(name, "Annabel Lee"));
+    sUnloaded = 1;
+    CHECK(GkApp_Owner(name, 12, 126) == 0 && name[0] == 0);
+    sUnloaded = 0;
 }
 
 static void Say(void)
