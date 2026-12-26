@@ -82,7 +82,7 @@ static int Open(short samples)
     sChannel = NULL;            /* else it takes this for memory to use */
     if (sPlayed == NULL || SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) != noErr) {
         DisposePtr(sAt);
-        if (sPlayed) DisposeSndCallBackUPP(sPlayed);
+        if (sPlayed) { DisposeSndCallBackUPP(sPlayed); }        /* nothing at all on a 68000 */
         return 0;
     }
     sSamples = samples;
