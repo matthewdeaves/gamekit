@@ -9,7 +9,7 @@ It is not an engine. The game has its own loop and calls GameKit. GameKit calls 
 function of the game's, and only while the player holds a menu or drags a window: the
 one given to `GkInput_Meanwhile`. It hears and answers the network; it may not draw, and
 not ask for events. Everything in it came out of a game, and what fewer than two use
-goes back to it: [MIGRATION.md](MIGRATION.md) has the count, new functions with it.
+goes back to it: [MAINTAINING.md](MAINTAINING.md) has the count.
 
 ## A game's loop
 

@@ -2,7 +2,7 @@
 # How many lines each part has, and whether that is more than CLAUDE.md, rule 10,
 # allows it. The font's table counts nowhere.
 #   tools/parts.sh users FOLDER@BRANCH...
-# the table in MIGRATION.md: which games call which functions (rule 1). On the
+# the table in MAINTAINING.md: which games call which functions (rule 1). On the
 # machine itself, where the games' repos are.
 set -eu
 cd "$(dirname "$0")/.."

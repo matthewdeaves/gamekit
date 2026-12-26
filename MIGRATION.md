@@ -41,7 +41,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | What | Look here |
 |---|---|
 | The picture stays white, or old | `GkScreen_Touched` for what was drawn, then `GkScreen_Show`; not while `GkScreen_Covered` |
-| Black and white, or slow, on a colour Mac | `ask.colours` is 0, or `GkScreen_Why()` says it: the monitor shows fewer than 256 colours, or thousands; System 6 without 32-Bit QuickDraw |
+| Black and white, or slow, on a colour Mac | `ask.colours` is 0, or `GkScreen_Why()` says it: the monitor shows fewer than 256 colours, or thousands, or is smaller than 640 x 480; System 6 without 32-Bit QuickDraw |
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
 | A system error on a Mac with 1 MB, before anything is seen | too little memory for Retro68's own start: `gk_enter()` |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
@@ -82,7 +82,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | Sounds must have their header at byte 20 and 11127 Hz (`gk_snd.h`) | `gk_sounds()` makes them so from WAV files |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down, no more than there are voices |
 | All sounds are in memory, 11 KB a second | a program that needs the memory opens them only while they are on |
-| A program that is measured at night must be silent | `GkData_Load` each `'snd '` before `GkSound_Open` and set its bytes from 42 on to 128: it is the same memory |
+| A program that is measured at night must be silent | `GkData_Load` each `'snd '` before `GkSound_Open` and set its bytes from 42 on to 128: it is the same memory, so do not free it |
 | `GetGWorldPixMap` gives a wrong handle up to 32-Bit QuickDraw 1.2 | `world->portPixMap`, which is right wherever there is a `GWorld` |
 | With MacTCP open, a Mac SE plays the first 1 ms of one sound tick in nine wrong, and all of a tick while AppleTalk sends | neither the game nor GameKit holds interrupts back there: open no network where none is wanted |
 | The stack that `GkApp_Start` takes is all of it, not what is added | an SE gives 8 KB, and interrupts and MacTCP use the same |
@@ -90,73 +90,6 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | `GkTime_Micros` wraps after 71 minutes, ticks do not | differences only, and none longer than an hour |
 | GameKit logs nothing | log what a call returns |
 | A bench of ticks times 16626 passes 32 bits after an hour | multiply differences only |
-
-## Who calls what
-
-Rule 1 of [CLAUDE.md](CLAUDE.md): two users, or it goes back to the game it came from.
-Counted on 25 December 2026 on each game's newest branch, by
-`tools/parts.sh users FOLDER@BRANCH...`, and not the final count: Chess Barons and Battle
-Clans have still to take most of it. "GameKit" is its demo or another of its parts. What
-has one user when all six are on one version goes back.
-
-| Header | Functions | Users |
-|---|---|---|
-| `gk_bits1.h` | `GkBits1_Cell`, `GkBits1_Copy` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_dirty.h` | `GkDirty_Add` | GameKit |
-| `gk_font.h` | `GkFont_Text` | Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_name.h` | `GkName_Tidy` | GameKit, in `GkApp_Owner` |
-| `gk_text.h` | `GkText_Add`, `GkText_Add_Number`, `GkText_Copy`, `GkText_Cut`, `GkText_Form` | GameKit (new; ordered for all six games) |
-| `gk_pic.h` | `GkPic_Fill`, `GkPic_Frame` | Deep Ping, Battle Clans, Tiny Thunder, GameKit |
-| `gk_snd.h` | `GkSnd_Read`, `GkSnd_Soft`, `GkSnd_Words` | GameKit |
-| `gk_voice.h` | `GkVoice_Take` | GameKit, in `GkSound_Play` |
-| `gk_wire.h` | `GkWire_Get16` | FuseBots, Tiny Thunder, Midnight Freight |
-| `gk_wire.h` | `GkWire_Get32`, `GkWire_Put32` | Tiny Thunder, Midnight Freight, GameKit |
-| `gk_wire.h` | `GkWire_Get8`, `GkWire_Put8` | Tiny Thunder, Midnight Freight |
-| `gk_wire.h` | `GkWire_Open` | FuseBots, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_wire.h` | `GkWire_Put16`, `GkWire_Read` | FuseBots, Midnight Freight |
-| `gk_app.h` | `GkApp_Check`, `GkApp_End`, `GkApp_Say`, `GkApp_Speed`, `GkApp_Start` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_app.h` | `GkApp_Owner` | Deep Ping, Midnight Freight, GameKit |
-| `gk_data.h` | `GkData_Free` | Tiny Thunder, Midnight Freight, GameKit |
-| `gk_data.h` | `GkData_Load` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_file.h` | `GkFile_Open`, `GkFile_Read`, `GkFile_Write` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_file.h` | `GkFile_Text` | GameKit, in `GkReport_Save` |
-| `gk_input.h` | `GkInput_Meanwhile` | GameKit (new; ordered for Deep Ping and Chess Barons) |
-| `gk_input.h` | `GkInput_Keys` | Deep Ping, Tiny Thunder, GameKit |
-| `gk_input.h` | `GkInput_Next` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_report.h` | `GkReport_Line`, `GkReport_Save` | FuseBots, Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_report.h` | `GkReport_Show` | Deep Ping, Tiny Thunder, GameKit |
-| `gk_screen.h` | `GkScreen_Close`, `GkScreen_Covered`, `GkScreen_Direct`, `GkScreen_Open`, `GkScreen_Pointer`, `GkScreen_Show`, `GkScreen_Touched`, `GkScreen_Why` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_screen.h` | `GkScreen_Show_From` | nobody yet (new; Tiny Thunder's race, Chess Barons' pages) |
-| `gk_screen.h` | `GkScreen_Colours` | Tiny Thunder, Midnight Freight, GameKit |
-| `gk_sound.h` | `GkSound_Close`, `GkSound_On`, `GkSound_Open`, `GkSound_Play` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_sound.h` | `GkSound_Hum` | Tiny Thunder, Midnight Freight, GameKit |
-| `gk_speaker.h` | `GkSpeaker_Close`, `GkSpeaker_Hum`, `GkSpeaker_Open`, `GkSpeaker_Start`, `GkSpeaker_Stop` | GameKit |
-| `gk_time.h` | `GkTime_Micros` | FuseBots, Deep Ping, GameKit |
-| `gk_time.h` | `GkTime_Ms` | Tiny Thunder, Midnight Freight |
-| `gk_time.h` | `GkTime_Ticks` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_tune.h` | `GkTune_Begin_At` | nobody yet (`GkTune_Take` in Midnight Freight, until its next pin) |
-| `gk_tune.h` | `GkTune_Break` | Deep Ping; ordered for Battle Clans, Tiny Thunder and Midnight Freight in the composer's contract |
-| `gk_tune.h` | `GkTune_Close`, `GkTune_On`, `GkTune_Open`, `GkTune_Play`, `GkTune_Spare` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_tune.h` | `GkTune_Layers` | Deep Ping, Midnight Freight, GameKit |
-| `gk_tune.h` | `GkTune_Volume` | Tiny Thunder; ordered for FuseBots and Battle Clans there |
-| `gk_full.h` | `GkFull_Bar` | GameKit |
-| `gk_full.h` | `GkFull_Enter`, `GkFull_Keep`, `GkFull_Leave`, `GkFull_MenuBar` | FuseBots, GameKit |
-| `gk_leave.h` | `GkLeave_Do`, `GkLeave_Forget` | GameKit |
-| `gk_mac.h` | `GkMac_Bar`, `GkMac_Command`, `GkMac_Exposed`, `GkMac_Gestalt`, `GkMac_Has`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
-| `gk_net.h` | `GkNet_Clock`, `GkNet_Link`, `GkNet_Loss`, `GkNet_Next`, `GkNet_Open`, `GkNet_Rate`, `GkNet_Send`, `GkNet_Still` | Midnight Freight; ordered for the tests of the five games with a network |
-| `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | Tiny Thunder (its measuring tool, after its r2); open to Deep Ping and Battle Clans |
-
-What a game still has of its own though GameKit has the same, and why:
-
-| Game | Its own | GameKit's | Why, and what is to be done |
-|---|---|---|---|
-| FuseBots | `src/sound_mac.c`, the driver of the SE (`Fill` and around it) | `gk_sound`, `gk_se` | older than GameKit's, which came from it and takes 5 % of the time, not 20: move |
-| FuseBots | `src/input*.c`, `src/renderer*.c` | `gk_input`, `gk_screen` | four players on one keyboard, and 64-pixel art on a PC: stay |
-| Chess Barons | `mac/leave.c`, `mac/sound.c`, the opening half of `mac/gfx_mac.c`, `mac/files.c` | `gk_leave`, `gk_sound`, `gk_screen`, `gk_file` | written before GameKit: move, one part a commit; the games' files that a player names stay |
-| Battle Clans | `mac/video.c`, `mac/fullscreen.c`, `mac/sound.c`, `src/rects.c` | `gk_screen`, `gk_full`, `gk_sound`, `gk_dirty` | copies out of FuseBots and Deep Ping from before GameKit: move |
-| Deep Ping | `mac/enter.c` | `gk_enter()` | GameKit's came from it on 25 December: move |
-| Deep Ping, Midnight Freight, Tiny Thunder, Battle Clans; FuseBots | `player/tune.[ch]`, `studio/` in `tools/music`; in `tools/art/music` | `src/core/tune.c`, `src/studio` | `compose` must play what ships: see under Changes |
-| Battle Clans, Chess Barons | `tools/sim68k`; a `CHECK` of their own, as in Deep Ping and FuseBots | `cmake/sim68k.cmake`, `tests/help/check.h` | older copies: move with the pin |
 
 ## From f323945 or older to this, in the order to do it
 
@@ -194,41 +127,7 @@ One step, one commit, the game's tests after each. Whys and details are under Ch
    and the bench beside the old one.
 
 Not with the pin, but after it: `tools/music` out of GameKit, screens and sounds that two
-games still have of their own (the table above).
-
-## What the games asked for
-
-The numbers are those of the wishes in the game's own `docs/library-wishes.md`; T is Tiny
-Thunder, M Midnight Freight, D Deep Ping. *Next* comes as a part of its own.
-
-| Wish | From | |
-|---|---|---|
-| A part of the game's own picture straight to the screen | T6 | `GkScreen_Show_From` |
-| Other colours while the game runs | T5, M16, M31 | `GkScreen_Colours` |
-| A motor | T8, M5 | `GkSound_Hum` |
-| Short sounds with a strength | M5 | refused: near and far are two sounds, made so |
-| A tune player that starts at a given time | M6 | `gk_tune` |
-| The pointer not asked for at each area; a dear copy | M12, M14 | done in `GkScreen_Show` |
-| A black window before the first picture | M34 | done |
-| The network answered while a menu is held | M11 | `GkInput_Meanwhile` |
-| The menu bar comes to the pointer in colour | M35 | done |
-| A look at the memory before a 68000 program starts | D | `gk_enter` |
-| The bundle bit, layers, the simulator in CMake | M18, M38, T10 | `cmake/` |
-| Two programs with the same sounds in one build | T11 | `make_SOUNDS` |
-| More machines, a clock each, one-way loss in the pretended network | M10, M25 | `tests/help/gk_net.h` |
-| A masked, clipped cell in 8 bits | M1, M15 | next: five games have their own |
-| Settings with a version and a sum | T13 | next, with it |
-| One place for a talk between two machines | M9, M27 | next, on trial with two games |
-| One tool that makes the music | all | next: `tools/music` |
-| A ground that scrolls, cells made ready, packs of pictures | T1, T3, T4, M13 | refused: one game each; it moves here when a second needs it |
-| Things that must be there once, the list of a whole picture, one clock over the network | M28, M4, M7 | refused for the same reason |
-| The beam of a Mac SE; whole-number sine and root | T7, T12 | refused for the same reason |
-| Another sound in a place, sounds for each kind of machine | M33, T9 | refused for the same reason |
-| A net parted, a machine started anew by one call | M29 | refused: a loop over `GkNet_Link` in the one test that wants it |
-| One bit on a screen of 8 made quicker | T14 | refused: 256 colours are the way there, and quicker |
-| A clock finer than a tick on System 6 | M17, T14 | refused: it means a timer of the machine's own beside the system's, for benches alone; many rounds between two ticks tell as much |
-| 32 bits and the screen's own size on a modern Mac | M2 | open: it doubles each game's pictures and drawing; no second game has asked |
-| Greetings | M8 | refused: words are the game's |
+games still have of their own (the table in [MAINTAINING.md](MAINTAINING.md)).
 
 ## Changes
 
@@ -237,6 +136,40 @@ call here says so in this list, with what a game must do. What is new to a game:
 `git diff ITS_COMMIT NEW_COMMIT -- MIGRATION.md`, run in this repo.
 
 **0.1.0**, not released. The newest on top.
+
+After 5b09fd7 (26 December 2026).
+
+*It does not build until this is done:*
+
+- `GkText_Add_Number` is gone, as no game called it: `GkText_Form` with `%ld`.
+
+*It builds, and may do another thing:*
+
+- On a Mac each release comes, in its turn, with the place and the time that the button went
+  up at. Two clicks between two looks gave press, press, release. A game that counted one
+  release for several presses counts one for one now.
+- On a PC the keypad without Num Lock, Print Screen, Pause, F16 to F24 and the like are a
+  `GK_KEY` too, with `key` 0.
+- `GkTune_Break` after a `GkTune_Play` holds the new piece back, from where it begins, on all
+  machines and also while the old one fades or music is off. Before a `GkTune_Play` it ends
+  with the old piece. Who said it before, for the new one, says it after.
+- On a PC `GkData_Load` of the same type and id twice gives the same memory, as on a Mac,
+  and one `GkData_Free` gives it back for all. Do not free what `gk_sound` or `gk_tune` loaded.
+- `GkScreen_Why` has a line for a colour Mac with a screen under 640 x 480.
+
+*A game may now use:*
+
+- `GkSound_Hum` gives 0 on a Mac that has no hum, and `GkSound_Play` 0 for a sound that is
+  not loaded, by its number or for want of memory: a line in the log. Whoever does not look
+  changes nothing.
+- `gk_tidy(ANALYZE FROM ...)` has `gcc -fanalyzer` look at the files too. Without the word all
+  is as it was.
+
+*Cured or quicker, nothing to do:*
+
+- A save on a PC has its folder on the disk too before it counts.
+- A pass of `GkInput_Next` with nothing new, `GkScreen_Show` and `GkScreen_Touched` cost what
+  they did before 95a1fbe.
 
 After 89f197c (26 December 2026).
 
@@ -347,8 +280,8 @@ After 2543041 (25 December 2026).
   half done is put right by the next save, and read right before that. Nothing to do; a
   file `NAME.old` may be seen after a crash.
 - `GkTune_Break(0)` ends a silence on a Mac too, as on a PC.
-- New: `gk_text.h`. `GkText_Copy(GK_FIELD(m.notice), words)`, `GkText_Add` and
-  `GkText_Add_Number` in the place of every `strcpy`, `strcat` and `sprintf` into a field:
+- New: `gk_text.h`. `GkText_Copy(GK_FIELD(m.notice), words)` and `GkText_Add`
+  in the place of every `strcpy`, `strcat` and `sprintf` into a field:
   they stop at its end and return 0 when the text was cut. `GK_FIELD` takes an array
   only; through a pointer, hand the size down. Have your health fail on a bare one, as
   `cmake/own_health.cmake` does here, and test the longest sentence with the longest names.
@@ -440,7 +373,7 @@ After 1841b8d and f323945 (25 December 2026).
   it, or he reads two boxes.
 - Everything `gk_tune.h` lists holds when said before `GkTune_Open`, and over a
   `GkTune_Close`: a game that relied on a fresh start on a PC says it again. A break
-  ends with its piece; a figure while music is off gives 0.
+  ends with its piece.
 - `code` is `GK_CODE_NONE` for a key that no Mac has, not that of A. The keypad has its
   codes on a PC too.
 - A PC build of type Debug stops at a volume outside 0 to 100 or a break below 0.
@@ -467,8 +400,7 @@ After 1841b8d and f323945 (25 December 2026).
   the first `GkScreen_Colours`: a frame of the demo took 848 ms, now 44 (f323945 has it).
 - A game that gave other colours while another program was in front, and drew before it
   had its own again, had wrong ones or a slow screen.
-- A tick of music lost at `GkSound_On(0)`, a hum two seconds after the last sound, a
-  figure's low note and `GkClock_Part` after hours.
+- A tick of music lost at `GkSound_On(0)`, and a hum two seconds after the last sound.
 - A first save that was cut off is no save: before, a Mac read the part of it.
   `GkFile_Write` leaves a locked file and no copy beside it, and gives 0. On a PC a save
   is on the disk before it counts.
@@ -511,10 +443,8 @@ Before that:
 - `tools/start-se.sh` (with `tools/seprof.c`) and `tools/alone.sh` take the place
   of the games' own `start-se.sh`, `fastse.sh`, `seprof.py` and the lock in
   `build-classic.sh`. A game keeps its script for the emulator.
-- New: `gk_clock`, one time for all machines of a game (Midnight Freight's
-  `Pace`). `GkNet_Clock` gives a test
-  each machine's own clock, wrong by up to a fifth: whoever keeps common time
-  hands that to his session, and not `net.now`.
+- `GkNet_Clock` gives a test each machine's own clock, wrong by up to a fifth: whoever
+  keeps common time hands that to his session, and not `net.now`.
 - **`-fno-fold-mem-offsets` for all C of a 68000 program.** GCC 16.1 has that pass
   on from `-O2`, and it writes to wrong addresses. GameKit's own targets and
   `gk_simulated` have it. A game says it before the first `add_subdirectory`, so
@@ -535,9 +465,6 @@ Before that:
   rows are four bytes of mask and four of ink is the cheapest.
 - `GkFont_Text` on a 68000 costs a third to four fifths of what it did. It takes 288
   bytes of stack while it draws. A game changes nothing; text may stand at any x now.
-- New: `gk_moves1.h`. `GkKeep1` is Tiny Thunder's `Moves_Cell` and `Moves_Back`
-  (24 rows at 12 pixels into a word: 4,338 cycles, not 6,276), `GkReady1` Midnight
-  Freight's `Ready_Make` and `Ready_Draw`. `Patch.row` was a long and is a short.
 - New: `GkScreen_Colours`, other 256 colours while the picture is there: Midnight
   Freight's evening, Tiny Thunder's pool and garden. A game calls it with its next
   list, then `GkScreen_Show`; it draws nothing again, and on a screen of 256
