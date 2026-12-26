@@ -27,9 +27,9 @@ void GkNet_Open(GkNet *net, unsigned long delay, short loss, unsigned long seed)
 
 unsigned long GkNet_Clock(const GkNet *net, short node)
 {
-    const unsigned long rate = net->rate[node];
+    const unsigned long rate = net->rate[node], since = net->now - net->began;
 
-    return net->start[node] + net->now / 100 * rate + net->now % 100 * rate / 100;
+    return net->start[node] + since / 100 * rate + since % 100 * rate / 100;
 }
 
 void GkNet_Rate(GkNet *net, short node, short percent)
@@ -56,6 +56,8 @@ void GkNet_Link(GkNet *net, short a, short b, int on)
 {
     short i;
 
+    if (!net->begun) net->began = net->now;
+    net->begun = 1;
     /* nothing is under way to be behind of */
     if (on && !net->linked[a][b]) net->last[a][b] = net->last[b][a] = net->now;
     net->linked[a][b] = net->linked[b][a] = (unsigned char)(on != 0);

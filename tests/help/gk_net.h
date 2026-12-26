@@ -36,7 +36,8 @@ typedef struct {
     unsigned char loses[GK_NET_NODES][GK_NET_NODES];    /* percent; 0: as `loss` */
     unsigned char still[GK_NET_NODES];
     unsigned char rate[GK_NET_NODES];                   /* percent: how fast its clock goes */
-    unsigned long start[GK_NET_NODES];
+    unsigned long start[GK_NET_NODES], began;           /* `now` at the first link */
+    unsigned char begun;
     unsigned long last[GK_NET_NODES][GK_NET_NODES];     /* the latest reliable one */
     short turn[GK_NET_MOST + 1];        /* which packets wait, in the order sent, then
                                            the free ones, and last the one given out */

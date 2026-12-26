@@ -74,6 +74,7 @@ static void Over_The_End(void)
     CHECK(Number(GkNet_Next(&sNet)) == 1);
     sNet.now += 50;                     /* 10 before it */
     Send(0, 1, 2, 0);                   /* due 30 behind it */
+    CHECK(!GkNet_Next(&sNet));
     GkNet_Link(&sNet, 0, 1, 1);         /* it is, already */
     sNet.delay = 5;
     Send(0, 1, 3, 0);                   /* would be there first */
@@ -91,6 +92,38 @@ static void Over_The_End(void)
     Send(0, 1, 5, 0);
     sNet.now++;
     CHECK(Number(GkNet_Next(&sNet)) == 5);
+}
+
+/* The same, for what is under way on both sides of it, and for the machines' own clocks */
+static void Both_Sides(void)
+{
+    unsigned long was[GK_NET_NODES], at;
+    short i;
+
+    GkNet_Open(&sNet, 25, 0, 1);
+    sNet.now = 0UL - 20;
+    GkNet_Link(&sNet, 0, 1, 1);
+    Send(0, 1, 1, 0);                   /* due 5 behind the end */
+    sNet.delay = 5;
+    Send(1, 0, 2, 0);                   /* 15 before it: the way back is another */
+    sNet.now += 5;
+    CHECK(Number(GkNet_Next(&sNet)) == 2);
+    Send(1, 0, 3, 0);                   /* 10 before it */
+    sNet.now += 25;
+    CHECK(Number(GkNet_Next(&sNet)) == 3 && Number(GkNet_Next(&sNet)) == 1);
+    GkNet_Open(&sNet, 25, 0, 1);
+    sNet.now = 0UL - 20;
+    GkNet_Link(&sNet, 0, 1, 1);
+    for (i = 0; i < GK_NET_NODES; i++) was[i] = GkNet_Clock(&sNet, i);
+    GkNet_Rate(&sNet, 1, 50);
+    for (; sNet.now != 100; sNet.now++) {
+        if (sNet.now == 50) GkNet_Link(&sNet, 1, 2, 1);         /* only the first begins it */
+        for (i = 0; i < GK_NET_NODES; i++) {
+            at = GkNet_Clock(&sNet, i);
+            CHECK(at - was[i] <= 2);
+            was[i] = at;
+        }
+    }
 }
 
 /* How 1,000 fast ones arrive: of each number how many, and how many too late */
@@ -216,6 +249,7 @@ TESTS(Net)
     Delayed();
     In_Order();
     Over_The_End();
+    Both_Sides();
     Lost_And_Found();
     Too_Much();
     Poor_And_Still();
