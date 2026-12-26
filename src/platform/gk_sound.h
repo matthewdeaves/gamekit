@@ -10,16 +10,13 @@
 
 #include "gk_snd.h"
 
-#define GK_SOUND_MOST 96        /* more are not loaded, and are Missing */
+#define GK_SOUND_MOST 96        /* more are not loaded, and are silent */
 
 /* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks. All are
  * loaded here: 11 KB for each second. How many can be heard at once; 0: this machine
- * cannot play, or has the memory for none, and the other calls do nothing. */
+ * cannot play, or none of them is there, and the other calls do nothing. One that is not
+ * there, for want of memory or of its data, is silent. */
 short GkSound_Open(short first, const unsigned char *rank, short count);
-/* After it: so many are silent, for want of memory or of their data, or because they are
- * past GK_SOUND_MOST; also where Open said 0 because it was all of them. 0 from both:
- * this machine cannot play at all. */
-short GkSound_Missing(void);
 void GkSound_Close(void);
 
 /* Of several at once play those that matter most first. */

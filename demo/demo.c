@@ -460,8 +460,7 @@ int main(int argc, char **argv)
     Start_Cells();
     sQuit = !Open();
     GkInput_Meanwhile(Held);
-    (void)GkSound_Open(1000, kRank, 1);
-    if (GkSound_Missing()) (void)GkText_Copy(GK_FIELD(sEvent[0]), "a sound is missing");
+    if (!GkSound_Open(1000, kRank, 1)) (void)GkText_Copy(GK_FIELD(sEvent[0]), "no sound here, or no bell");
     sTunes = GkTune_Open();
     GkTune_Spare(ON_A_PAGE);
     while (!sQuit) {

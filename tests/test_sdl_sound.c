@@ -77,7 +77,6 @@ static void Open(void)
     static const unsigned char kRank[SOUNDS] = { 1, 2, 3, 4, 5, 2, 9, 1, 1 };
 
     CHECK(GkSound_Open(1000, kRank, SOUNDS) == 3);
-    CHECK(GkSound_Missing() == 2);
     CHECK(sLoaded == SOUNDS - 2 && sOpen == 1 && !sPaused);
     CHECK(sSpec.freq == 11127 && sSpec.format == AUDIO_S16SYS && sSpec.channels == 1);
     CHECK(sSpec.samples > 0 && sSpec.samples <= 512);   /* a twentieth of a second */
@@ -210,7 +209,7 @@ static void Cannot(void)
 {
     static const unsigned char kRank[1] = { 1 };
 
-    CHECK(GkSound_Open(1002, kRank, 1) == 0 && sRuns == 0 && GkSound_Missing() == 1);   /* no data */
+    CHECK(GkSound_Open(1002, kRank, 1) == 0 && sRuns == 0 && sLoaded == 0);   /* no data */
     CHECK(GkSound_Open(1000, kRank, 0) == 3);   /* none asked for: a hum still can be */
     GkSound_Close();
     sNoDevice = 1;

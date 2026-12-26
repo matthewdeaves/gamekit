@@ -47,10 +47,7 @@ music=$(ls src/studio/* src/core/tune*.[ch] src/core/touch.h src/platform/gk_tun
 all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*.[ch] src/platform/mac/enter/*)
 # shellcheck disable=SC2046,SC2086
 {
-    # 3,450 until 26 December 2026. 50 more, and only for faults cured that day: hooks of
-    # the system must be given back while another program is in front, and memory that
-    # is not there must be looked for (the coordinator's decision)
-    part "the plain part and the Mac" 3500 \
+    part "the plain part and the Mac" 3450 \
         $(echo $all $music | tr ' ' '\n' | sort | uniq -u | grep -v '^src/studio\|font8x8')
     part "music" 2240 $music
     part "SDL2" 1000 src/platform/sdl/*

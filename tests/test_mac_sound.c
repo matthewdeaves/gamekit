@@ -180,7 +180,6 @@ static void Open(int voices)
     memcpy(rank, "\1\5\11\3\11", 5);
     CHECK(GkSound_Open(1000, rank, 5) == voices);
     memset(rank, 0, 5);
-    CHECK(GkSound_Missing() == 2);
     CHECK(sLoaded == 3);                /* the short one is not kept */
 }
 
@@ -401,17 +400,16 @@ static void No_Room_For_It(void)
 {
     static const unsigned char rank[1] = { 1 };
 
-    CHECK(GkSound_Open(1005, rank, 1) == 0 && GkSound_Missing() == 1);
+    CHECK(GkSound_Open(1005, rank, 1) == 0 && sLoaded == 0);
 }
 
-/* It says so of those it has no place for. */
+/* Those it has no place for are not loaded, and silent. */
 static void Too_Many(void)
 {
     static const unsigned char rank[GK_SOUND_MOST + 4];
 
     sPast = 1000 + GK_SOUND_MOST;
     CHECK(GkSound_Open(1000, rank, GK_SOUND_MOST + 4) > 0);
-    CHECK(GkSound_Missing() == GK_SOUND_MOST + 4 - sLoaded);
     GkSound_Close();
 }
 
