@@ -13,9 +13,8 @@
 /* `size` is 1 or more, and a 0 always ends the text. 1: all of it is there. 0: it was cut. */
 int GkText_Copy(char *to, long size, const char *from);
 int GkText_Add(char *to, long size, const char *from);
-/* A number that does not fit is left out: a part of it would be another number. */
-int GkText_Add_Number(char *to, long size, long n);
-/* As sprintf, of which it knows %s, %d, %ld, %c and %%. Where something is cut it stops. */
+/* As sprintf, of which it knows %s, %d, %ld, %c and %%. Where something is cut it stops,
+ * before a number that does not fit: a part of it would be another number. */
 int GkText_Form(char *to, long size, const char *form, ...)
     __attribute__((format(printf, 3, 4)));
 /* So many texts were cut since the program began: a test goes over every sentence with

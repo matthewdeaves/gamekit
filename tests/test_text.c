@@ -29,20 +29,19 @@ static int With(const char *before, long n, const char *want)
 {
     const int all = strcmp(before, want) != 0;
 
-    GkText_Copy(GK_FIELD(s.field), before);
-    return GkText_Add_Number(GK_FIELD(s.field), n) == all && Is(want);
+    return GkText_Form(GK_FIELD(s.field), "%s%ld", before, n) == all && Is(want);
 }
 
 static void Numbers(void)
 {
-    char most[24] = "";
+    char most[24];
 
     CHECK(With("", 0, "0"));
     CHECK(With("a ", -109, "a -109"));
     CHECK(With("abc", 1234, "abc1234"));
     CHECK(With("abcd", 1234, "abcd"));        /* not 123 */
     CHECK(With("", LONG_MAX, ""));
-    CHECK(GkText_Add_Number(GK_FIELD(most), LONG_MIN) == 1);
+    CHECK(GkText_Form(GK_FIELD(most), "%ld", LONG_MIN) == 1);
     CHECK(!strcmp(most, LONG_MAX > 2147483647L ? "-9223372036854775808" : "-2147483648"));
 }
 
@@ -54,6 +53,7 @@ static void Forms(void)
     CHECK(GkText_Form(GK_FIELD(line), "%s: %d of %ld%%, %c", "Anna", -5, 70000L, 'x') == 1);
     CHECK(!strcmp(line, "Anna: -5 of 70000%, x"));
     CHECK(GkText_Form(GK_FIELD(s.field), "%s", "") == 1 && Is(""));
+    CHECK(GkText_Form(GK_FIELD(s.field), "a%cb%c", 0, 'c') == 1 && Is("abc"));       /* no letter */
     CHECK(GkText_Form(GK_FIELD(s.field), "abcdefg") == 1 && Is("abcdefg"));
     CHECK(GkText_Cut() == cut);
     CHECK(GkText_Form(GK_FIELD(s.field), "abcdefgh") == 0 && Is("abcdefg"));
@@ -82,7 +82,7 @@ static void Old_Field(void)
     char field[4];
 
     memset(field, 'x', sizeof(field));
-    CHECK(!GkText_Add_Number(GK_FIELD(field), 5) && !strcmp(field, "xxx"));
+    CHECK(!GkText_Add(GK_FIELD(field), "5") && !strcmp(field, "xxx"));
     CHECK(!GkText_Form(GK_FIELD(field), "%d", 1234) && !field[0]);
 }
 

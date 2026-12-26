@@ -50,24 +50,31 @@ int GkText_Add(char *to, long size, const char *from)
     return Put(End(to, to + size - 1), to + size - 1, from) != NULL;
 }
 
-int GkText_Add_Number(char *to, long size, long n)
+/* 0 is none, and nothing is put */
+static char *Put_Letter(char *at, const char *last, char c)
 {
-    return Put_Number(End(to, to + size - 1), to + size - 1, n) != NULL;
+    if (at < last || !c) {              /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
+        *at = c;
+        at += c != 0;
+        *at = 0;
+        return at;
+    }
+    sCut++;
+    return NULL;
 }
 
 /* One value of a form, how[0] says which; NULL: it was cut, or is none that we know */
 static char *Put_Value(char *at, const char *last, const char *how, va_list *all)
 {
-    char one[2] = { '%', 0 };
-
     switch (how[0]) {
     case 's': return Put(at, last, va_arg(*all, const char *));
     case 'd': return Put_Number(at, last, va_arg(*all, int));
     case 'l':
         if (how[1] != 'd') break;
         return Put_Number(at, last, va_arg(*all, long));
-    case 'c': one[0] = (char)va_arg(*all, int);         /* fall through */
-    case '%': return Put(at, last, one);
+    case 'c': return Put_Letter(at, last, (char)va_arg(*all, int));
+    case '%': return Put_Letter(at, last, '%');
+    default:  break;
     }
     sCut++;
     return NULL;
@@ -80,17 +87,14 @@ int GkText_Form(char *to, long size, const char *form, ...)
 
     *to = 0;
     va_start(all, form);
-    while (to && *form) {
+    for (; *form; form++) {
         if (*form == '%') {
             to = Put_Value(to, last, ++form, &all);
             form += *form == 'l';       /* and its d */
-        } else if (to < last) {
-            *to++ = *form;
-            *to = 0;
         } else {
-            to = Put(to, last, form);
+            to = Put_Letter(to, last, *form);
         }
-        form++;
+        if (!to) break;
     }
     va_end(all);                        /* leave-out: nothing with GCC, but C wants it */
     return to != NULL;
