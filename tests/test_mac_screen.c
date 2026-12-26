@@ -204,8 +204,7 @@ void PaintRect(const Rect *r)
 {
     int x, y;
 
-    CHECK(qd.thePort == &sOurs && r == &sOurs.portRect && sShown);
-    CHECK(!sFore || sFore == blackColor);       /* a new window's is black */
+    CHECK(qd.thePort == &sOurs && r == &sOurs.portRect && sShown && sFore == blackColor);
     for (y = 0; y < r->bottom; y++)
         for (x = 0; x < r->right; x++) Paint(x - sOurs.portBits.bounds.left, y - sOurs.portBits.bounds.top, 255);
 }
@@ -318,6 +317,7 @@ WindowPtr NewWindow(void *room, const Rect *r, ConstStr255Param title, Boolean s
     CHECK(r->right <= sDevice.gdRect.right && r->bottom <= sDevice.gdRect.bottom);
     if (sFailAt > 0 && --sFailAt == 0) return NULL;
     sLive++;
+    sFore = blackColor;
     memset(&vis, 0, sizeof(vis));
     memset(&cont, 0, sizeof(cont));
     sOurs.visRgn = &visAt;

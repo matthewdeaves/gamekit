@@ -111,8 +111,8 @@ void GkBits1_Cell(const GkPic *to, short x, short y, const GkCell1 *cell)
     r.to = to->bits + (long)y * r.toRow + at;
 
     /* OverEdge does all of them, slowly; the other only where it has room */
-    /* mull-ignore-next: cxx_ge_to_gt,cxx_le_to_lt, the slower way */
-    if (at >= 0 && (room >= 6 || (room >= 4 && r.shift + w <= 32))) Inside(&r);
+    /* mull-ignore-next: cxx_ge_to_gt, the slower way */
+    if (at >= 0 && room >= 6) Inside(&r);
     /* mull-ignore-next: cxx_lt_to_le, half of 0 is 0 */
     else OverEdge(&r, (short)(at < 0 ? -at >> 1 : 0),
                   (short)(room < 6 ? room >> 1 : 3));   /* mull-ignore: cxx_lt_to_le, half of 6 is 3 */

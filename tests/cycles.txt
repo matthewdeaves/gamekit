@@ -1,15 +1,15 @@
-cell 16, on the word grid: 2328, in C: 5662
-cell 16, off it by 5: 2906, in C: 5822
-cell 16, off it by 12: 3354, in C: 6046
-cell 24, on it: 3088, in C: 8062
-cell 24, off it by 12: 4696, in C: 10270
-cell 32, on it: 3848, in C: 10462
-cell 32, off it by 5: 7314, in C: 13406
-cell 32, over the left edge: 5696, in C: 15406
-cell 32, over the right edge: 6174, in C: 12248
-cell 32 of two sheets, on it: 4098, in C: 10462
-cell 24 without a mask, on it: 2768, in C: 4402
-cell 24 without a mask, off it by 12: 3868, in C: 6702
+cell 16, on the word grid: 2328, in C: 5818
+cell 16, off it by 5: 2906, in C: 5978
+cell 16, off it by 12: 3354, in C: 6202
+cell 24, on it: 3088, in C: 8298
+cell 24, off it by 12: 4696, in C: 10506
+cell 32, on it: 3848, in C: 10778
+cell 32, off it by 5: 7314, in C: 13722
+cell 32, over the left edge: 5696, in C: 15408
+cell 32, over the right edge: 6174, in C: 12218
+cell 32 of two sheets, on it: 4098, in C: 10778
+cell 24 without a mask, on it: 2768, in C: 4638
+cell 24 without a mask, off it by 12: 3868, in C: 6938
 copy 16 x 16: 902, in C: 4978
 copy 24 x 24: 1476, in C: 7766
 copy 48 x 24: 1634, in C: 9350
