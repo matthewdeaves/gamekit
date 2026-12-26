@@ -67,10 +67,12 @@ static void Forms(void)
 static void Unknown(void)
 {
     static const char *const kWrong[] = { "a%x", "a%" };
+    const long cut = GkText_Cut();
     int i;
 
     for (i = 0; i < 2; i++)
         CHECK(GkText_Form(GK_FIELD(s.field), kWrong[i], 5) == 0 && Is("a"));
+    CHECK(GkText_Cut() == cut + 2);
 }
 
 TESTS(Text)

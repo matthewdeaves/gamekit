@@ -194,7 +194,7 @@ void GkTune_Close(void)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
     sDevice = 0;
-    Shelf_Close(&sShelf);
+    Shelf_Close(&sShelf);               /* mull-ignore: cxx_remove_void_call, the sanitizer stops: a leak */
 }
 
 void GkTune_Play(short piece, short fade)
