@@ -50,33 +50,28 @@ static VDSwitchInfoRec sOldMode;
 
 #ifdef FROM_LIBRARY
 
-typedef OSErr (*GetModeProc)(GDHandle, VDSwitchInfoPtr);
-typedef OSErr (*NewListProc)(DisplayIDType, unsigned long, unsigned long,
-                             DMListIndexType *, DMListType *);
-typedef OSErr (*IndexedProc)(DMListType, DMListIndexType, unsigned long,
-                             DMDisplayModeListIteratorUPP, void *);
-typedef OSErr (*DisposeProc)(DMListType);
+static OSErr (*GetMode)(GDHandle, VDSwitchInfoPtr);
+static OSErr (*NewList)(DisplayIDType, unsigned long, unsigned long, DMListIndexType *, DMListType *);
+static OSErr (*Indexed)(DMListType, DMListIndexType, unsigned long, DMDisplayModeListIteratorUPP, void *);
+static OSErr (*DisposeList)(DMListType);
+static Boolean (*StripVisible)(void);
+static void (*StripShow)(Boolean);
 
-static GetModeProc GetMode;
-static NewListProc NewList;
-static IndexedProc Indexed;
-static DisposeProc DisposeList;
-
-/* A name begins with its length, in octal: only some compilers know "\p". */
-static Ptr Find(CFragConnectionID lib, ConstStr255Param name)
+/* A name begins with its length, in octal: only some compilers know "\p". `call` is
+ * the address of one of the above. */
+static int Find(CFragConnectionID lib, const char *name, void *call)
 {
-    Ptr p = NULL;
     CFragSymbolClass kind;
 
-    return FindSymbol(lib, name, &p, &kind) == noErr ? p : NULL;
+    return FindSymbol(lib, (ConstStr255Param)name, (Ptr *)call, &kind) == noErr;
 }
 
-static int Library(ConstStr63Param name, CFragConnectionID *lib)
+static int Library(const char *name, CFragConnectionID *lib)
 {
     Ptr entry;
     Str255 why;
 
-    return GetSharedLibrary(name, kPowerPCCFragArch, kReferenceCFrag, lib,
+    return GetSharedLibrary((ConstStr63Param)name, kPowerPCCFragArch, kReferenceCFrag, lib,
                             &entry, why) == noErr;
 }
 
@@ -84,33 +79,19 @@ static int HaveCalls(void)
 {
     CFragConnectionID lib;
 
-    if (!Library((ConstStr63Param)"\012DisplayLib", &lib)) return FALSE;
-    GetMode = (GetModeProc)Find(lib, (ConstStr255Param)"\020DMGetDisplayMode");
-    NewList = (NewListProc)Find(lib,
-                                 (ConstStr255Param)"\024DMNewDisplayModeList");
-    Indexed = (IndexedProc)Find(lib,
-                   (ConstStr255Param)"\037DMGetIndexedDisplayModeFromList");
-    DisposeList = (DisposeProc)Find(lib, (ConstStr255Param)"\015DMDisposeList");
-    return GetMode != NULL && NewList != NULL && Indexed != NULL
-           && DisposeList != NULL;
+    return Library("\012DisplayLib", &lib) && Find(lib, "\020DMGetDisplayMode", &GetMode)
+        && Find(lib, "\024DMNewDisplayModeList", &NewList)
+        && Find(lib, "\037DMGetIndexedDisplayModeFromList", &Indexed)
+        && Find(lib, "\015DMDisposeList", &DisposeList);
 }
-
-typedef Boolean (*StripVisibleProc)(void);
-typedef void (*StripShowProc)(Boolean);
-
-static StripVisibleProc StripVisible;
-static StripShowProc StripShow;
 
 static int HaveStrip(void)
 {
     CFragConnectionID lib;
 
-    if (!Library((ConstStr63Param)"\017ControlStripLib", &lib)) return FALSE;
-    StripVisible = (StripVisibleProc)Find(lib,
-                        (ConstStr255Param)"\027SBIsControlStripVisible");
-    StripShow = (StripShowProc)Find(lib,
-                        (ConstStr255Param)"\026SBShowHideControlStrip");
-    return StripVisible != NULL && StripShow != NULL;
+    return Library("\017ControlStripLib", &lib)
+        && Find(lib, "\027SBIsControlStripVisible", &StripVisible)
+        && Find(lib, "\026SBShowHideControlStrip", &StripShow);
 }
 
 #else   /* the calls are traps */
