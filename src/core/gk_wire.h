@@ -14,8 +14,8 @@ typedef struct {
     int reads;                  /* only: a Put is as past the end */
 } GkWire;
 
-void GkWire_Open(GkWire *w, void *bytes, long size);
-void GkWire_Read(GkWire *w, const void *bytes, long size);
+void GkWire_Open(GkWire *w, void *bytes, long size);            /* for Put and Get */
+void GkWire_Read(GkWire *w, const void *bytes, long size);      /* for Get: it reads nothing yet */
 
 void GkWire_Put8(GkWire *w, unsigned v);
 void GkWire_Put16(GkWire *w, unsigned v);
