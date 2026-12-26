@@ -1,0 +1,15 @@
+wait 20
+shot demo
+key space
+wait 3
+key m
+wait 5
+shot music
+key b
+wait 60
+shot bench
+key space
+wait 3
+key escape
+wait 5
+shot end
