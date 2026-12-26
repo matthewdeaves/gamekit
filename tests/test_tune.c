@@ -142,7 +142,30 @@ static void Odd_Steps(void)
         0, 7, 0, 0, 0, 22, 1, 1, 1, 1
     };
 
+    static const unsigned char kNotes[2][2 * 3] = { { 1, 1, 1, 1, 1, 1 }, { 1, 2, 1, 1, 1, 255 } };
+    unsigned char tune[28];
+    int i;
+
     CHECK(Tune_Fits(&sBank, kTwo, sizeof(kTwo)));
+    memcpy(tune, kTwo, 22);
+    tune[7] = 5;                /* now of 5 and 2: 5 + 2 + 5, and 7 + 5 with a third unused */
+    tune[8] = 2;
+    tune[17] = 12;
+    for (i = 0; i < 2; i++) {
+        memcpy(tune + 22, kNotes[i], 6);
+        CHECK(Tune_Fits(&sBank, tune, i ? 26 : 28));
+    }
+}
+
+/* A voice behind the tune's own is not looked at, whatever it was. */
+static void Only_Its_Own(void)
+{
+    Tune t;
+
+    CHECK(Start(&t));
+    CHECK(Next(&t) == 115);
+    t.voice[t.voices] = t.voice[0];
+    CHECK(Next(&t) == 115);
 }
 
 /* The last of five drums is looked at as the first; figures are only left out. */
@@ -692,6 +715,7 @@ TESTS(Test_Tune)
     Just_Fits();
     Too_Long();
     Odd_Steps();
+    Only_Its_Own();
     Last_Of_Each();
     Two_To_The_Hardware();
     Every_Length(edge);

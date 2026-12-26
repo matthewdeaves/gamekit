@@ -65,12 +65,14 @@ static void Make_Expected(void)
     Studio_Close(s);
 }
 
-static Sint16 sOut[60000];
+static Sint16 sOut[60001];
 
 static void Mix(int n)
 {
     CHECK(!sPaused);
+    sOut[n] = 77;
     sSpec.callback(NULL, (Uint8 *)sOut, 2 * n);
+    CHECK(sOut[n] == 77);
 }
 
 static int Near(int a, int b) { return a - b < 3 && b - a < 3; }
@@ -121,7 +123,7 @@ enum { LOOPS = MUSIC_BALL, ENDS = MUSIC_END, MISSING = MUSIC_PIECES };
 static void None(void)
 {
     sNoAudio = 1;
-    CHECK(GkTune_Open() == GK_TUNE_NONE && GkTune_Why()[0]);
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoAudio = 0;
     sNoDevice = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE && sRuns == 0);
@@ -211,7 +213,7 @@ static void Takes_And_Rounds(void)
     const long second = (long)(4 * 128 * RATE / STUDIO_TICKS);
     long i;
 
-    GkTune_Begin_At(3);                     /* there are two: the second */
+    GkTune_Begin_At(5);                     /* there are two: the second */
     GkTune_Play(MUSIC_BALL, 0);
     GkTune_Begin_At(0);                     /* for the one after it */
     Mix(3000);

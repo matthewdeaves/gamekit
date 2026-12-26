@@ -240,7 +240,7 @@ static void Shape(TuneVoice *v)
     if (v->left < v->gate) v->held = 0;
     if (!v->held) {
         v->level = (short)(v->level - (in[RELEASE] << 4));
-        if (v->level < 0) v->on = 0;
+        if (v->level < 0) v->on = 0;    /* mull-ignore: cxx_lt_to_le, level 0 is silent */
         return;
     }
     if (v->age * in[ATTACK] < 15 * 16) {

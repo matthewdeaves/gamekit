@@ -191,6 +191,7 @@ static void Choose(Rect *all, int colours)
 
     /* the ROM says it too, to a System 6 without Gestalt: with colours the screen may
      * have 8 bits a pixel, and is no memory for us */
+    /* mull-ignore-next: cxx_ge_to_gt, the ROM of a Mac that has just that one says it */
     sColourQD = version >= gestalt8BitQD || (LMGetROM85() & 0x4000) == 0;
     sPic.deep = (short)(colours && sColourQD && version >= gestalt32BitQD && Big_Depth() > 1);
     if (sPic.deep) (void)GkFull_Enter();

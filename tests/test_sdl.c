@@ -226,6 +226,9 @@ static void No_Colours(void)
     CHECK(GkScreen_Open(&ask, &sPic));
     CHECK(!sPic.deep && sPic.w == GK_SMALL_W && sPic.h == GK_SMALL_H);
     CHECK(!Touched_Is_Shown());
+    GkScreen_Touched(0, 0, 16, 16);
+    GkScreen_Show();
+    CHECK(Seen());                              /* and is black */
     GkScreen_Close();
     CHECK(Open(0, &sPic));
     GkScreen_Touched(0, 0, sPic.w, sPic.h);

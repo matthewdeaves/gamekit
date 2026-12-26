@@ -20,7 +20,7 @@ static unsigned char *Take(GkWire *w, long n)
 {
     unsigned char *p = w->p + w->at;
 
-    if (w->bad || n < 0 || n > w->size - w->at) {
+    if (w->bad || n > w->size - w->at) {
         w->bad = 1;
         return 0;
     }
