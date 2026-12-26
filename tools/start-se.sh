@@ -28,7 +28,7 @@ macs=$(cd "${MACS:?a folder with MacSE.ROM and se.hfs}" && pwd)
 model=${MODEL:-MacSE}
 case $model in
 MacII*) system=${SYSTEM:-ii.hfs} memory=8M screen=640x480x8 odd= ;;
-*)      system=${SYSTEM:-se.hfs} memory=4M screen= odd=--report-odd-access ;;    # only a 68000 minds
+*)      system=${SYSTEM:-se.hfs} memory=4M screen='' odd=--report-odd-access ;;    # only a 68000 minds
 esac
 for file in "$model.ROM" "$system"; do
     [ -f "$macs/$file" ] || { echo "$0: no $file in $macs" >&2; exit 2; }
