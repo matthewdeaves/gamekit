@@ -46,6 +46,33 @@ static void Numbers(void)
     CHECK(!strcmp(most, LONG_MAX > 2147483647L ? "-9223372036854775808" : "-2147483648"));
 }
 
+static void Forms(void)
+{
+    char line[40];
+    long cut = GkText_Cut();
+
+    CHECK(GkText_Form(GK_FIELD(line), "%s: %d of %ld%%, %c", "Anna", -5, 70000L, 'x') == 1);
+    CHECK(!strcmp(line, "Anna: -5 of 70000%, x"));
+    CHECK(GkText_Form(GK_FIELD(s.field), "%s", "") == 1 && Is(""));
+    CHECK(GkText_Form(GK_FIELD(s.field), "abcdefg") == 1 && Is("abcdefg"));
+    CHECK(GkText_Cut() == cut);
+    CHECK(GkText_Form(GK_FIELD(s.field), "abcdefgh") == 0 && Is("abcdefg"));
+    CHECK(GkText_Form(GK_FIELD(s.field), "%s of 9", "Evander") == 0 && Is("Evander"));
+    CHECK(GkText_Form(GK_FIELD(s.field), "%d of %d", 123, 45) == 0 && Is("123 of "));
+    CHECK(GkText_Form(GK_FIELD(s.field), "%s%d.", "abcde", 123) == 0 && Is("abcde"));
+    CHECK(GkText_Cut() == cut + 4);
+}
+
+/* What the compiler cannot see, from a table: it stops and says so */
+static void Unknown(void)
+{
+    static const char *const kWrong[] = { "a%x", "a%" };
+    int i;
+
+    for (i = 0; i < 2; i++)
+        CHECK(GkText_Form(GK_FIELD(s.field), kWrong[i], 5) == 0 && Is("a"));
+}
+
 TESTS(Text)
 {
 #ifdef A_POINTER                        /* must not compile: cmake/tests.cmake */
@@ -56,4 +83,6 @@ TESTS(Text)
     memset(&s, '#', sizeof(s));
     Texts();
     Numbers();
+    Forms();
+    Unknown();
 }

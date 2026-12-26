@@ -15,5 +15,11 @@ int GkText_Copy(char *to, long size, const char *from);
 int GkText_Add(char *to, long size, const char *from);
 /* A number that does not fit is left out: a part of it would be another number. */
 int GkText_Add_Number(char *to, long size, long n);
+/* As sprintf, of which it knows %s, %d, %ld, %c and %%. Where something is cut it stops. */
+int GkText_Form(char *to, long size, const char *form, ...)
+    __attribute__((format(printf, 3, 4)));
+/* So many texts were cut since the program began: a test goes over every sentence with
+ * the longest names, and this stays 0. */
+long GkText_Cut(void);
 
 #endif

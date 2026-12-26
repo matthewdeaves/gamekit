@@ -10,6 +10,7 @@
 #include "gk_font.h"
 #include "gk_input.h"
 #include "gk_name.h"
+#include "gk_text.h"
 #include "gk_screen.h"
 #include "gk_wire.h"
 #include "gk_data.h"
@@ -119,6 +120,7 @@ static void Rest(void)
     static GkDirty dirty;
     unsigned char bytes[16];
     char name[12];
+    char line[40];
     GkWire w;
 
     dirty.w = 512;
@@ -139,6 +141,8 @@ static void Rest(void)
     GkWire_Read(&w, bytes, sizeof(bytes));
     COST("get 32", (void)GkWire_Get32(&w));
     COST("tidy a name", (void)GkName_Tidy(name, sizeof(name), "Anna", 4, GK_ASCII));
+    COST("a line of 33 letters with a number and a name",
+         (void)GkText_Form(GK_FIELD(line), "Round %d: %s is out of the game", 12, "Anna"));
 }
 
 /* As gk_se.c does it */
