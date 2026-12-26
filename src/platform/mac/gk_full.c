@@ -57,15 +57,10 @@ typedef OSErr (*IndexedProc)(DMListType, DMListIndexType, unsigned long,
                              DMDisplayModeListIteratorUPP, void *);
 typedef OSErr (*DisposeProc)(DMListType);
 
-static GetModeProc pGetMode;
-static NewListProc pNewList;
-static IndexedProc pIndexed;
-static DisposeProc pDispose;
-
-#define GetMode     (*pGetMode)
-#define NewList     (*pNewList)
-#define Indexed     (*pIndexed)
-#define DisposeList (*pDispose)
+static GetModeProc GetMode;
+static NewListProc NewList;
+static IndexedProc Indexed;
+static DisposeProc DisposeList;
 
 /* A name begins with its length, in octal: only some compilers know "\p". */
 static Ptr Find(CFragConnectionID lib, ConstStr255Param name)
@@ -90,35 +85,32 @@ static int HaveCalls(void)
     CFragConnectionID lib;
 
     if (!Library((ConstStr63Param)"\012DisplayLib", &lib)) return FALSE;
-    pGetMode = (GetModeProc)Find(lib, (ConstStr255Param)"\020DMGetDisplayMode");
-    pNewList = (NewListProc)Find(lib,
+    GetMode = (GetModeProc)Find(lib, (ConstStr255Param)"\020DMGetDisplayMode");
+    NewList = (NewListProc)Find(lib,
                                  (ConstStr255Param)"\024DMNewDisplayModeList");
-    pIndexed = (IndexedProc)Find(lib,
+    Indexed = (IndexedProc)Find(lib,
                    (ConstStr255Param)"\037DMGetIndexedDisplayModeFromList");
-    pDispose = (DisposeProc)Find(lib, (ConstStr255Param)"\015DMDisposeList");
-    return pGetMode != NULL && pNewList != NULL && pIndexed != NULL
-           && pDispose != NULL;
+    DisposeList = (DisposeProc)Find(lib, (ConstStr255Param)"\015DMDisposeList");
+    return GetMode != NULL && NewList != NULL && Indexed != NULL
+           && DisposeList != NULL;
 }
 
 typedef Boolean (*StripVisibleProc)(void);
 typedef void (*StripShowProc)(Boolean);
 
-static StripVisibleProc pStripVisible;
-static StripShowProc    pStripShow;
-
-#define StripVisible (*pStripVisible)
-#define StripShow    (*pStripShow)
+static StripVisibleProc StripVisible;
+static StripShowProc StripShow;
 
 static int HaveStrip(void)
 {
     CFragConnectionID lib;
 
     if (!Library((ConstStr63Param)"\017ControlStripLib", &lib)) return FALSE;
-    pStripVisible = (StripVisibleProc)Find(lib,
+    StripVisible = (StripVisibleProc)Find(lib,
                         (ConstStr255Param)"\027SBIsControlStripVisible");
-    pStripShow = (StripShowProc)Find(lib,
+    StripShow = (StripShowProc)Find(lib,
                         (ConstStr255Param)"\026SBShowHideControlStrip");
-    return pStripVisible != NULL && pStripShow != NULL;
+    return StripVisible != NULL && StripShow != NULL;
 }
 
 #else   /* the calls are traps */

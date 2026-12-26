@@ -104,7 +104,7 @@ void CopyRgn(RgnHandle from, RgnHandle to) { **to = **from; }
 
 #define EACH(y, x) for (y = 0; y < CELLS_H; y++) for (x = 0; x < CELLS_W; x++)
 
-void SetRectRgn(RgnHandle r, short left, short top, short right, short bottom)
+static void Fill_Rgn(RgnHandle r, short left, short top, short right, short bottom)
 {
     int x, y;
 
@@ -112,7 +112,7 @@ void SetRectRgn(RgnHandle r, short left, short top, short right, short bottom)
 }
 
 /* It may move memory, and a device does not stay in its place. */
-void RectRgn(RgnHandle r, const Rect *b) { CHECK(b != &sDevice.gdRect); SetRectRgn(r, b->left, b->top, b->right, b->bottom); }
+void RectRgn(RgnHandle r, const Rect *b) { CHECK(b != &sDevice.gdRect); Fill_Rgn(r, b->left, b->top, b->right, b->bottom); }
 
 static void Combine(RgnHandle a, RgnHandle b, RgnHandle to, int way)
 {
@@ -164,6 +164,9 @@ static void Paint(int x, int y, int colour)
     else *at &= (unsigned char)~(0x80 >> (x & 7));
 }
 
+/* What PaintRect leaves there */
+static int Black(int x, int y) { return Seen(x, y) == (sTube.pixelSize == 1 ? 1 : 255); }
+
 static GkPic sFrom;             /* the game's own picture, if it shows one */
 
 /* What a copy comes out of is told whole: the platform's picture, or the game's. */
@@ -197,23 +200,12 @@ void CopyBits(const BitMap *from, const BitMap *to, const Rect *f, const Rect *t
         }
 }
 
-void PaintRgn(RgnHandle r)
-{
-    int x, y;
-
-    CHECK(qd.thePort == &sOurs && sFore == blackColor);
-    EACH(y, x) {
-        if (!(**r).at[y][x]) continue;
-        Paint(2 * x - sOurs.portBits.bounds.left, 2 * y - sOurs.portBits.bounds.top, 1);
-        Paint(2 * x + 1 - sOurs.portBits.bounds.left, 2 * y + 1 - sOurs.portBits.bounds.top, 1);
-    }
-}
-
 void PaintRect(const Rect *r)
 {
     int x, y;
 
     CHECK(qd.thePort == &sOurs && r == &sOurs.portRect && sShown);
+    CHECK(!sFore || sFore == blackColor);       /* a new window's is black */
     for (y = 0; y < r->bottom; y++)
         for (x = 0; x < r->right; x++) Paint(x - sOurs.portBits.bounds.left, y - sOurs.portBits.bounds.top, 255);
 }
@@ -549,7 +541,7 @@ static void Switch_On(const Machine *m)
     qd.screenBits.rowBytes = (short)(m->w / 8);
     qd.screenBits.bounds = sDevice.gdRect;
     memset(&sGreyIs, 0, sizeof(sGreyIs));
-    SetRectRgn(LMGetGrayRgn(), 0, BAR, m->w, m->h);
+    Fill_Rgn(LMGetGrayRgn(), 0, BAR, m->w, m->h);
     sGreyIs.at[m->h / 2 - 1][0] = 0;            /* round corners */
     sGreyWas = sGreyIs;
     memset(sGlass, 0x55, sizeof(sGlass));
@@ -661,10 +653,9 @@ static void Away_And_Back(const GkPic *p, int direct)
     sShields = 0;
     CHECK(GkMac_Exposed() == direct);
     if (!direct) CHECK(Same(p, 0, 0, p->w, p->h));
-    else CHECK(!sShields && p->bits[2L * p->rowBytes] == 0x99
-               && p->bits[317L * p->rowBytes + 63] == 0x99);
-    if (sX >= 2) CHECK(Seen(sX - 2, sY) == 1);          /* black around it */
-    if (sY - (hidden ? 0 : BAR) >= 2) CHECK(Seen(sX, sY - 2) == 1);
+    else CHECK(!sShields && Black(sX + 7, sY + 2));         /* the game draws all of it */
+    if (sX >= 2) CHECK(Black(sX - 2, sY));          /* black around it */
+    if (sY - (hidden ? 0 : BAR) >= 2) CHECK(Black(sX, sY - 2));
 }
 
 static void In_Front(const GkPic *p)
@@ -682,6 +673,23 @@ static void In_Front(const GkPic *p)
     (void)GkMac_Exposed();
     if (!GkScreen_Direct()) CHECK(!Same(p, 0, 0, p->w, p->h));  /* not over it */
     sOurs.visRgn[0]->at[40][40] = 1;
+    if (GkScreen_Direct()) return;
+    GkMac_Bar(1);                       /* the pass ends, and it is gone */
+    CHECK(Same(p, 0, 0, p->w, p->h));
+    memset(sGlass, 0x99, sizeof(sGlass));
+    GkMac_Bar(1);
+    CHECK(!Same(p, 0, 0, p->w, p->h));  /* once is enough */
+    sFront = &other;                    /* a box of the game's over it, and then a Show */
+    (void)GkMac_Exposed();
+    sFront = &sOurs;
+    GkScreen_Show();
+    CHECK(Same(p, 0, 0, p->w, p->h));
+    GkMac_Suspend(1);                   /* its window goes while another program is there */
+    memset(sGlass, 0x99, sizeof(sGlass));
+    (void)GkMac_Exposed();
+    CHECK(!Same(p, 0, 0, p->w, p->h));
+    GkMac_Suspend(0);
+    CHECK(Same(p, 0, 0, p->w, p->h));
 }
 
 /* Parts of a picture that is not the platform's, which is larger than the screen's */
@@ -723,9 +731,9 @@ static void From_Its_Own(int deep)
 /* The place is black, not white, until the game shows something. */
 static void Black_At_First(int direct)
 {
-    const int seen = Seen(sX + 100, sY + 101);
+    const int x = sX + 100, y = sY + 101;
 
-    CHECK(direct ? seen == (0x55 >> (7 - ((sX + 100) & 7)) & 1) : seen == (sTube.pixelSize == 1 ? 1 : 255));
+    CHECK(direct ? Seen(x, y) == (0x55 >> (7 - (x & 7)) & 1) : Black(x, y));
 }
 
 static void One(const Machine *m, int direct)

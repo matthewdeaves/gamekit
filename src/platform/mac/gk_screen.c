@@ -26,6 +26,7 @@ static short sColourQD;
 static short sLeft, sTop;       /* of the picture in the window */
 static short sAway, sHidden;    /* the program; the pointer */
 static short sPassed;           /* some of the screen did not come out of sPic */
+static short sHoles;            /* an update came, and is not mended yet */
 
 /* one of these: a colour picture, a black and white one for CopyBits, or the
  * screen's own memory with or without sPic a buffer before it */
@@ -263,7 +264,7 @@ void GkScreen_Close(void)
     sColours = NULL;
     sBuffer = NULL;
     sGlass = NULL;
-    sChanged.n = sOthers = sPassed = 0;
+    sChanged.n = sOthers = sPassed = sHoles = 0;
     GkFull_Leave();
 }
 
@@ -400,6 +401,20 @@ static void Show(const Source *from, const GkArea *a, short n)
 
 static const Source kOurs = { &sPic, 0, 0 };
 
+/* All of the picture after an update, sHoles. CopyBits minds what is in front, and for which part
+ * the update is; for the glass it is time when nothing is there and the update is over. */
+static void Mend(void)
+{
+    GkArea all;
+
+    if (sGlass && GkScreen_Covered()) return;
+    sHoles = 0;
+    all.x = all.y = 0;
+    all.w = sPic.w;
+    all.h = sPic.h;
+    Show(&kOurs, &all, 1);
+}
+
 void GkScreen_Show_From(const GkPic *from, short x, short y, const GkArea *to)
 {
     Source s;
@@ -451,6 +466,7 @@ static void Change_Colours(void)
 
 void GkScreen_Show(void)
 {
+    if (sHoles) Mend();
     if (sOthers && !GkScreen_Covered()) Change_Colours();      /* not another's */
     /* a new page: time to see to it that nothing floats above it */
     if (sPic.deep && sChanged.n == 1 && sChanged.a[0].h == sPic.h) GkFull_Keep();
@@ -502,6 +518,7 @@ void GkMac_Bar(int busy)
     Point p;
     int show = 0;
 
+    if (sHoles) Mend();
     if (sWorld == NULL || sAway || (!busy && Button())) return;
     if (!busy && !sHidden) {
         SetPort(sWindow);
@@ -511,29 +528,15 @@ void GkMac_Bar(int busy)
     GkFull_Bar(show);
 }
 
-/* Black around the picture, and the picture unless the game must draw it. */
+/* Black, and on it the picture, unless the game must draw it. */
 int GkMac_Exposed(void)
 {
-    RgnHandle border = NewRgn(), hole = NewRgn();
-    GkArea all;
-
-    all.x = all.y = 0;
-    all.w = sPic.w;
-    all.h = sPic.h;
     SetPort(sWindow);
     ForeColor(blackColor);
-    if (border && hole) {
-        RectRgn(border, &sWindow->portRect);
-        SetRectRgn(hole, sLeft, sTop, (short)(sLeft + sPic.w),
-                   (short)(sTop + sPic.h));
-        DiffRgn(border, hole, border);
-        PaintRgn(border);
-    }
-    if (border) DisposeRgn(border);
-    if (hole) DisposeRgn(hole);
-    /* memory that others may be in front of: CopyBits would mind, we cannot */
+    PaintRect(&sWindow->portRect);
     if (GkScreen_Direct() || sPassed) return 1;
-    if (!sGlass || !GkScreen_Covered()) Show(&kOurs, &all, 1);
+    sHoles = 1;
+    Mend();
     return 0;
 }
 
@@ -542,4 +545,5 @@ void GkMac_Suspend(int away)
     sAway = (short)away;
     GkFull_MenuBar(away);
     if (away) (void)GkScreen_Pointer(1);
+    if (sHoles) Mend();
 }
