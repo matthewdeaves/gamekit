@@ -451,7 +451,16 @@ static void Keys(void)
 
 static void More_Keys(void)
 {
+    static const struct { SDL_Scancode scan; int code; } kNone[] = {    /* no letter, no text */
+        { SDL_SCANCODE_KP_1, 0x53 }, { SDL_SCANCODE_KP_0, 0x52 }, { SDL_SCANCODE_KP_PERIOD, 0x41 },
+        { SDL_SCANCODE_NUMLOCKCLEAR, 0x47 }, { SDL_SCANCODE_PRINTSCREEN, GK_CODE_NONE },
+        { SDL_SCANCODE_SCROLLLOCK, GK_CODE_NONE }, { SDL_SCANCODE_PAUSE, GK_CODE_NONE },
+        { SDL_SCANCODE_HOME, 0x73 }, { SDL_SCANCODE_F1, 0x7A }, { SDL_SCANCODE_F12, 0x6F },
+        { SDL_SCANCODE_F13, 0x69 }, { SDL_SCANCODE_F16, GK_CODE_NONE },
+        { SDL_SCANCODE_F24, GK_CODE_NONE }, { SDL_SCANCODE_APPLICATION, GK_CODE_NONE }
+    };
     GkEvent e;
+    int i;
 
     Push_Text("`");
     CHECK(Next(&e, GK_BUSY) && e.key == GK_ESC);
@@ -465,9 +474,28 @@ static void More_Keys(void)
     Push_Key(SDL_SCANCODE_F1, KMOD_LALT, 0);
     CHECK(Key(0, 0x7A));
     SDL_SetModState(KMOD_NONE);
-    Push_Key(SDL_SCANCODE_PRINTSCREEN, 0, 0);   /* no Mac has it */
+    for (i = 0; i < (int)(sizeof(kNone) / sizeof(kNone[0])); i++) {
+        Push_Key(kNone[i].scan, 0, 0);
+        CHECK(Key(0, kNone[i].code) && None(GK_BUSY));
+    }
+    Push_Key(SDL_SCANCODE_KP_7, KMOD_NUM | KMOD_LCTRL, 0);      /* no text comes with it */
+    CHECK(Key(0, 0x59) && None(GK_BUSY));
+    SDL_SetModState(KMOD_NONE);
+    for (i = 0; i < 8; i++) {                   /* they do something else than being a key */
+        Push_Key((SDL_Scancode)(SDL_SCANCODE_LCTRL + i), KMOD_LCTRL, 0);
+        CHECK(None(GK_BUSY));
+    }
+    Push_Key(SDL_SCANCODE_CAPSLOCK, KMOD_LCTRL, 0);
+    Push_Key(SDL_SCANCODE_VOLUMEUP, 0, 0);
     CHECK(None(GK_BUSY));
-    Push_Key(SDL_SCANCODE_KP_9, 0, 0);          /* it types, and that comes by itself */
+    SDL_SetModState(KMOD_NONE);
+    Push_Key(SDL_SCANCODE_KP_PLUS, 0, 0);
+    Push_Text("+");
+    CHECK(Key('+', 0x45) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_KP_EQUALS, 0, 0);
+    Push_Text("=");
+    CHECK(Key('=', 0x51) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_KP_9, KMOD_NUM, 0);   /* it types, and that comes by itself */
     Push_Text("9");
     CHECK(Key('9', 0x5C) && None(GK_BUSY));
     Push_Key(SDL_SCANCODE_5, KMOD_LCTRL, 0);
@@ -715,7 +743,7 @@ static void Other_Keys(void)
         CHECK(on == 1 && GK_IS_DOWN(keys, kKey[i].code));
         down[kKey[i].scan] = 0;
     }
-    Push_Key(SDL_SCANCODE_KP_5, 0, 0);
+    Push_Key(SDL_SCANCODE_KP_5, KMOD_NUM, 0);
     Push_Text("5");
     CHECK(Next(&e, GK_BUSY) && e.key == '5' && e.code == 0x57);
     Push_Key(SDL_SCANCODE_INTERNATIONAL1, 0, 0);
@@ -770,8 +798,16 @@ static void Data(void)
     if (f) fclose(f);
     p = GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size);
     CHECK(p && size == 4 && !memcmp(p, "data", 4));
-    GkData_Free(p);
+    p[0] = 'D';                         /* as on a Mac: the same twice is one */
+    size = 0;
+    CHECK(GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size) == p && size == 4 && p[0] == 'D');
     CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 130, &size) && size == 0);
+    CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'U'), 129, &size));
+    GkData_Free(NULL);
+    GkData_Free(p);                     /* once, for all */
+    p = GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size);
+    CHECK(p && p[0] == 'd');
+    GkData_Free(p);
     unsetenv("GAMEKIT_DATA");           /* then beside the program: not there */
     CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size));
 }

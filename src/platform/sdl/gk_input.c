@@ -40,7 +40,11 @@ static const unsigned char kCode[] = {
     SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN, SDL_SCANCODE_UP
 };
 #define CODES ((int)sizeof(kCode))
-#define CODE_F5 0x60            /* from here on none types: function keys, Home, End ... */
+#ifdef __APPLE__
+#define NUM_LOCK KMOD_NONE      /* there is none: the keypad always types */
+#else
+#define NUM_LOCK KMOD_NUM
+#endif
 
 /* The keys that type no letter */
 static const struct { unsigned char scan, key; } kOther[] = {
@@ -68,6 +72,17 @@ static unsigned char Code_Of(int scan)
     return GK_CODE_NONE;
 }
 
+/* 1: no text will come with it, so the key itself is told. Not Shift and its like,
+ * nor what is for the system alone, as the volume. */
+static int Is_Mute(int scan, int mod, int option)
+{
+    if (scan >= SDL_SCANCODE_MUTE || scan == SDL_SCANCODE_CAPSLOCK) return 0;
+    if (scan >= SDL_SCANCODE_KP_1 && scan <= SDL_SCANCODE_KP_PERIOD)
+        return option || (mod & NUM_LOCK) != NUM_LOCK;
+    return option || (scan >= SDL_SCANCODE_F1 && scan <= SDL_SCANCODE_NUMLOCKCLEAR)
+        || (scan >= SDL_SCANCODE_APPLICATION && scan <= SDL_SCANCODE_F24 && scan != SDL_SCANCODE_KP_EQUALS);
+}
+
 static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
 {
     SDL_Keycode key = e->keysym.sym;
@@ -89,10 +104,9 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
         out->key = kOther[i].key;
         return 1;
     }
-    if (out->code >= CODE_F5 && out->code != GK_CODE_NONE) return 1;
     sTyping = out->code;
     out->key = (unsigned char)(key <= '~' ? key : 0);   /* with these keys no text comes */
-    return (out->held & GK_OPTION) && key >= ' ' && !(key & SDLK_SCANCODE_MASK);
+    return Is_Mute(e->keysym.scancode, mod, out->held & GK_OPTION);
 }
 
 static int Take_Text(GkEvent *out, const char *text)
