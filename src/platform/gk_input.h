@@ -11,9 +11,8 @@ enum {
     GK_PRESS, GK_RELEASE,       /* the mouse's button: x, y, held */
     GK_MOVE,                    /* x, y */
     GK_MENU,                    /* menu, item; also by a key with Command */
-    GK_AWAY, GK_BACK,           /* another program came in front, and went; System 6 without
-                                   MultiFinder tells of none for a desk accessory, so a
-                                   game in play stops while GkScreen_Covered too */
+    GK_AWAY, GK_BACK,           /* another program came in front, and went. Of a desk accessory
+                                   System 6 alone tells nothing: GkScreen_Covered does */
     GK_REDRAW,                  /* the picture is lost: draw all of it */
     GK_QUIT                     /* a PC's window was closed; on a classic Mac
                                    Quit is an item of the game's own menu */
