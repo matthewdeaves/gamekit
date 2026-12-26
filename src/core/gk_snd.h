@@ -26,11 +26,6 @@ void GkSnd_Words(unsigned char *words, const unsigned char *in, short n);
 
 /* Each sample twice, in the same memory, which has room for that. */
 void GkSnd_Double(GkSnd *s);
-/* A tick of it into all the 370 words, for half the time: from word GK_SND_LEAD on, and
- * the last ones, which the hardware plays at the start of the next tick, at the front. */
-#define GK_SND_LEAD 12
-void GkSnd_Double_Words(unsigned char *words, const unsigned char *in);
-
 /* A tick of signed samples, halved so often, as samples. */
 void GkSnd_Soft(unsigned char *out, const signed char *in, short halves);
 

@@ -2,6 +2,7 @@
  * there are. */
 #include <string.h>
 #include "check.h"
+#include "gk_se_words.h"
 #include "gk_snd.h"
 
 static union { short even; unsigned char b[80]; } sData;
@@ -61,7 +62,7 @@ static void Doubled(void)
     for (i = 0; i < 370; i++) wrong += in.b[i] != (unsigned char)(i / 2 * 7 + 1);
     memset(words, 99, sizeof(words));
     for (i = 0; i < 370; i++) in.b[i] = (unsigned char)(i * 3 + i / 256);
-    GkSnd_Double_Words(words, in.b);
+    GkSe_Words(words, in.b);
     for (i = 0; i < 370; i++) {
         wrong += words[2 * ((i + 12) % 370)] != in.b[i];
         wrong += words[2 * i + 1] != 99;

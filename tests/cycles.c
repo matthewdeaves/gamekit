@@ -14,6 +14,7 @@
 #include "gk_screen.h"
 #include "gk_wire.h"
 #include "gk_data.h"
+#include "gk_se_words.h"
 #include "gk_snd.h"
 #include "gk_sound.h"
 #include "gk_speaker.h"
@@ -289,7 +290,7 @@ static void Effect(void)
     GkSnd_Words(words, in, TUNE_SLOW);
     Within("an effect, a tick", (unsigned)Ask(3, 0) - from - sEmpty, 5);
     from = (unsigned)Ask(3, 0);
-    GkSnd_Double_Words(words, in);
+    GkSe_Words(words, in);
     Within("an effect of 370 samples, a tick", (unsigned)Ask(3, 0) - from - sEmpty, 3);
 }
 

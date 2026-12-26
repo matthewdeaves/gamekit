@@ -4,22 +4,24 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Retro68")
     return()
 endif()
 include(cmake/sim68k.cmake)
-foreach(name bits1 pic font wire name text dirty voice snd tune)
+foreach(name bits1 pic font wire name text dirty voice tune)
     gk_simulated_test(${name} FROM tests/test_${name}.c ON gk_core)
 endforeach()
+gk_simulated_test(snd FROM tests/test_snd.c src/platform/mac/gk_se_words.c ON gk_core)
+target_include_directories(sim_snd PRIVATE src/platform/mac)
 
 target_include_directories(sim_tune PRIVATE ${GK_DEMO_MUSIC_DIR})
 
 # What they cost, against tests/cycles.txt. A new table is written to
 # out/68k/cycles.txt: look at the difference, then copy it over the old one.
 gk_simulated(cycles LACKS FROM tests/cycles.c tests/twins.c src/platform/gk_sound.c
-    tests/cycles_mac.c tests/cycles_input.c ON gk_core)
-set_source_files_properties(tests/twins.c src/platform/gk_sound.c PROPERTIES COMPILE_OPTIONS -O2)    # as gk_core
+    tests/cycles_mac.c tests/cycles_input.c src/platform/mac/gk_se_words.c ON gk_core)
+set_source_files_properties(tests/twins.c src/platform/gk_sound.c src/platform/mac/gk_se_words.c PROPERTIES COMPILE_OPTIONS -O2)    # as gk_core
 # a Mac SE's, over a pretended Toolbox that does nothing
 set_source_files_properties(tests/cycles_mac.c tests/cycles_input.c PROPERTIES
     COMPILE_OPTIONS "-O2;-ffunction-sections;-Upascal;-Wno-multichar;-I${CMAKE_CURRENT_SOURCE_DIR}/tests/fake_mac;-I${CMAKE_CURRENT_SOURCE_DIR}/src/platform/mac"
     COMPILE_DEFINITIONS OLD_MAC)
-target_include_directories(sim_cycles PRIVATE ${GK_DEMO_MUSIC_DIR} src/platform)
+target_include_directories(sim_cycles PRIVATE ${GK_DEMO_MUSIC_DIR} src/platform src/platform/mac)
 add_test(NAME cycles COMMAND ${CMAKE_COMMAND} -DSIM=${GK_SIM} -DELF=cycles.elf
     -DWANT=${CMAKE_CURRENT_SOURCE_DIR}/tests/cycles.txt -DGOT=cycles.txt
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/same_output.cmake)

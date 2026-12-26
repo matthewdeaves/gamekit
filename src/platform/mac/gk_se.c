@@ -27,6 +27,7 @@ typedef int GkNo_Se;            /* C wants something in a file */
 #include <string.h>
 #include "gk_mac.h"
 #include "gk_se.h"
+#include "gk_se_words.h"
 
 #define DRIVER   (-4)           /* .Sound */
 #define SILENT   (4 * 370)      /* bytes in the record: a few ticks, in case the
@@ -95,8 +96,8 @@ static void Copy(void)
     const GkNextTick next = sNext;
 
     if (sDouble) {              /* quicker, so it begins the next tick with fewer words */
-        GkSnd_Double_Words(words, sFrom);
-        LAST_BYTE = words[2 * GK_SND_LEAD - 2];
+        GkSe_Words(words, sFrom);
+        LAST_BYTE = words[2 * GK_SE_LEAD - 2];
         return;
     }
     if (!sLate) {

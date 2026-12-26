@@ -29,9 +29,10 @@ function(gk_test name)
     gk_limit(${name})
 endfunction()
 
-foreach(name bits1 pic font wire name text dirty voice snd tune)
+foreach(name bits1 pic font wire name text dirty voice tune)
     gk_test(${name})
 endforeach()
+gk_test(snd FROM src/platform/mac/gk_se_words.c SEES src/platform/mac)
 add_test(NAME text_not_a_pointer COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -DA_POINTER
     -Isrc/core -Itests/help tests/test_text.c WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(text_not_a_pointer PROPERTIES PASS_REGULAR_EXPRESSION "negative")
@@ -63,7 +64,7 @@ gk_mac_test(mac_68k_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_da
 gk_mac_test(old_mac_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_data.c gk_trap.c WITH OLD_MAC)
 gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c)
 gk_mac_test(mac_68k_tune SOURCE mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c WITH MAC_68K)
-gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se.c gk_leave.c gk_speaker.c gk_trap.c
+gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se.c gk_se_words.c gk_leave.c gk_speaker.c gk_trap.c
     WITH OLD_MAC)
 gk_mac_test(mac_screen FROM gk_screen.c gk_full.c gk_leave.c gk_trap.c WITH __ppc__)
 gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c gk_leave.c gk_trap.c WITH OLD_MAC)
