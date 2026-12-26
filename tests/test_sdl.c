@@ -484,7 +484,7 @@ static void Mute_Keys(void)
         CHECK(None(GK_BUSY));
     }
     Push_Key(SDL_SCANCODE_CAPSLOCK, KMOD_LCTRL, 0);
-    Push_Key(SDL_SCANCODE_MUTE, 0, 0);
+    Push_Key(SDL_SCANCODE_MUTE, KMOD_LCTRL, 0);
     Push_Key(SDL_SCANCODE_VOLUMEUP, 0, 0);
     CHECK(None(GK_BUSY));
     SDL_SetModState(KMOD_NONE);

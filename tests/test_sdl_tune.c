@@ -120,6 +120,22 @@ enum { LOOPS = MUSIC_BALL, ENDS = MUSIC_END, MISSING = MUSIC_PIECES };
 #define ENDS_TICKS ((int)(sEndLong / 367) + 1)
 #include "tune_contract.h"
 
+/* Nothing of the new piece gets through where the old one ends. */
+static void Held_After_A_Fade(void)
+{
+    CHECK(Open_Tunes());
+    GkTune_On(1);
+    GkTune_Play(LOOPS, 0);
+    Work_All();
+    Mix(5000);
+    GkTune_Play(LOOPS, 20);
+    GkTune_Break(6000);
+    Mix(20000);
+    CHECK(!Silent(7000, 7300) && Silent(7360, 20000));
+    GkTune_Break(0);
+    GkTune_Close();
+}
+
 static void None(void)
 {
     sNoAudio = 1;
@@ -289,6 +305,7 @@ TESTS(Sdl_Tune)
     GkTune_Volume(100);
     GkTune_Close();
     Contract();
+    Held_After_A_Fade();
     None();                             /* it was open before: nothing of that is left */
     free(sLayer[0]);
     free(sLayer[1]);

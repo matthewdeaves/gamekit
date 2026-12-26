@@ -245,6 +245,11 @@ static void On_An_Se(void)
     CHECK(!sDoubled);
     GkSound_Close();
     GkSound_Quick(0);
+    sSe = 1;
+    Open(1);
+    CHECK(!sDoubled);
+    GkSound_Close();
+    sSe = 0;
 }
 
 static void Play(void)

@@ -29,7 +29,7 @@ void GkSnd_Double(GkSnd *s)
 {
     long i;
 
-    for (i = s->length - 1; i >= 0; i--) s->at[2 * i] = s->at[2 * i + 1] = s->at[i];
+    for (i = s->length; i-- > 0;) s->at[2 * i] = s->at[2 * i + 1] = s->at[i];
     s->length *= 2;
     s->tick *= 2;
 }
