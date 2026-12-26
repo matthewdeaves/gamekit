@@ -183,11 +183,6 @@ int GkTune_Open(void)
     return GK_TUNE_FREE;
 }
 
-const char *GkTune_Why(void)
-{
-    return sWorker ? "" : "There is no music: this computer has nothing to play it on.";
-}
-
 void GkTune_Close(void)
 {
     if (!sShelf.studio) return;

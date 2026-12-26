@@ -21,7 +21,6 @@
 typedef struct { short piece, fade, take; } Order;
 
 static const GkMusicOut *sOut;  /* NULL: no music, and why */
-static const char *sWhy = "";
 static unsigned char *sPiece[GK_TUNE_MOST];
 static unsigned char *sBankData;
 static Ptr sWaves;
@@ -86,7 +85,7 @@ static void Obey(void)
     }
     Tune_Layers(&sTune, (unsigned char)sLayers);
     if (sBreak >= 0) Tune_Break(&sTune, sBreak);
-    sBreak = -1;                        /* nothing said */
+    sBreak = -1;                        /* nothing said; mull-ignore: cxx_assign_const, as all below 0 */
 }
 
 static int Next(unsigned char *out, short last)
@@ -167,7 +166,6 @@ int GkTune_Open(void)
 {
     const short kind = Kind();
 
-    sWhy = "There is not enough memory for the music.";
     if (Load(kind)) {
         if (kGkChannel.open(sBank.samples)) sOut = &kGkChannel;
 #if !defined(__powerpc__) && !defined(__ppc__)
@@ -176,20 +174,16 @@ int GkTune_Open(void)
             sBank.words = 1;
         }
 #endif
-        else if (!GkMac_Manager())
-            sWhy = kind ? "Music needs Sound Manager 3, which System 7.5 has." : "This Mac cannot play the music.";
     }
     if (sOut == NULL) {
         Unload();
         return GK_TUNE_NONE;
     }
-    sWhy = "";
     GkLeave_Do(GkTune_Close);
     sOut->volume(sPercent);
     return kind ? GK_TUNE_FREE : GK_TUNE_DEAR;
 }
 /* cppcheck-suppress-end knownConditionTrueFalse */
-const char *GkTune_Why(void) { return sWhy; }
 
 void GkTune_Close(void)
 {

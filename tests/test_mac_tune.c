@@ -341,7 +341,7 @@ static void Known_Driver_Only(void)
     char *in = sRom.b + 0x1000 + 0x02D0 + 40;
 
     sUnit[3] = NULL;
-    CHECK(GkTune_Open() == GK_TUNE_NONE && !strcmp(GkTune_Why(), "This Mac cannot play the music."));
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
     sUnit[3] = &sDcePtr;
     ++*in;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
@@ -773,7 +773,7 @@ static void None(void)
 {
     sStep = 200;
     sNoBank = 1;                                /* no music in this game */
-    CHECK(GkTune_Why()[0] == 0 && GkTune_Open() == GK_TUNE_NONE && strstr(GkTune_Why(), "memory"));
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoBank = 0;
     sWrong = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
@@ -782,15 +782,14 @@ static void None(void)
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoRoom = 2;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
-    CHECK(strstr(GkTune_Why(), "memory"));
     sNoManager = 1;
-    CHECK(GkTune_Open() == GK_TUNE_NONE && strstr(GkTune_Why(), "Sound Manager 3"));
+    CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoManager = 0;
     sNoChannel = 1;
     CHECK(GkTune_Open() == GK_TUNE_NONE);
     sNoChannel = 0;
     CHECK(sLoaded == 0 && sRoom == 0 && sUpps == 0 && sTrap == &sExit);
-    CHECK(GkTune_Open() == GK_TUNE_FREE && GkTune_Why()[0] == 0);
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
     GkTune_Close();
 }
 
