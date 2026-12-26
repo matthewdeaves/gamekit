@@ -47,7 +47,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
 | No sound | `GkSound_Missing()` is not 0: too little memory, or an id that is not in the program; `GkSound_Open` gave 0 and Missing too: this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
-| No music | `GkTune_Why()` says it: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
+| No music | `GkTune_Open` gave 0: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
 | Fewer voices than in the composer's | a slow Mac: `GkTune_Spare` |
 | No music or sound on a PC | `data` is not beside the program, or `gk_music`'s files are not in its sources |
 | No keys | another program is in front; `GkInput_Next` is not called until it gives 0 |
@@ -104,11 +104,11 @@ has one user when all six are on one version goes back.
 | `gk_bits1.h` | `GkBits1_Cell`, `GkBits1_Copy` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_dirty.h` | `GkDirty_Add` | GameKit |
 | `gk_font.h` | `GkFont_Text` | Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_name.h` | `GkName_Tidy` | GameKit |
-| `gk_text.h` | `GkText_Add`, `GkText_Add_Number`, `GkText_Copy` | GameKit (new; ordered for all six games) |
+| `gk_name.h` | `GkName_Tidy` | GameKit, in `GkApp_Owner` |
+| `gk_text.h` | `GkText_Add`, `GkText_Add_Number`, `GkText_Copy`, `GkText_Cut`, `GkText_Form` | GameKit (new; ordered for all six games) |
 | `gk_pic.h` | `GkPic_Fill`, `GkPic_Frame` | Deep Ping, Battle Clans, Tiny Thunder, GameKit |
 | `gk_snd.h` | `GkSnd_Read`, `GkSnd_Soft`, `GkSnd_Words` | GameKit |
-| `gk_voice.h` | `GkVoice_Take` | GameKit |
+| `gk_voice.h` | `GkVoice_Take` | GameKit, in `GkSound_Play` |
 | `gk_wire.h` | `GkWire_Get16` | FuseBots, Tiny Thunder, Midnight Freight |
 | `gk_wire.h` | `GkWire_Get32`, `GkWire_Put32` | Tiny Thunder, Midnight Freight, GameKit |
 | `gk_wire.h` | `GkWire_Get8`, `GkWire_Put8` | Tiny Thunder, Midnight Freight |
@@ -119,7 +119,8 @@ has one user when all six are on one version goes back.
 | `gk_data.h` | `GkData_Free` | Tiny Thunder, Midnight Freight, GameKit |
 | `gk_data.h` | `GkData_Load` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_file.h` | `GkFile_Open`, `GkFile_Read`, `GkFile_Write` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
-| `gk_file.h` | `GkFile_Text` | GameKit |
+| `gk_file.h` | `GkFile_Text` | GameKit, in `GkReport_Save` |
+| `gk_input.h` | `GkInput_Meanwhile` | GameKit (new; ordered for Deep Ping and Chess Barons) |
 | `gk_input.h` | `GkInput_Keys` | Deep Ping, Tiny Thunder, GameKit |
 | `gk_input.h` | `GkInput_Next` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_report.h` | `GkReport_Line`, `GkReport_Save` | FuseBots, Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
@@ -135,7 +136,6 @@ has one user when all six are on one version goes back.
 | `gk_time.h` | `GkTime_Ms` | Tiny Thunder, Midnight Freight |
 | `gk_time.h` | `GkTime_Ticks` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_tune.h` | `GkTune_Begin_At` | nobody yet (`GkTune_Take` in Midnight Freight, until its next pin) |
-| `gk_tune.h` | `GkTune_Why` | GameKit |
 | `gk_tune.h` | `GkTune_Break` | Deep Ping; ordered for Battle Clans, Tiny Thunder and Midnight Freight in the composer's contract |
 | `gk_tune.h` | `GkTune_Close`, `GkTune_On`, `GkTune_Open`, `GkTune_Play`, `GkTune_Spare` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_tune.h` | `GkTune_Layers` | Deep Ping, Midnight Freight, GameKit |
@@ -144,7 +144,8 @@ has one user when all six are on one version goes back.
 | `gk_full.h` | `GkFull_Enter`, `GkFull_Keep`, `GkFull_Leave`, `GkFull_MenuBar` | FuseBots, GameKit |
 | `gk_leave.h` | `GkLeave_Do`, `GkLeave_Forget` | GameKit |
 | `gk_mac.h` | `GkMac_Bar`, `GkMac_Command`, `GkMac_Exposed`, `GkMac_Gestalt`, `GkMac_Has`, `GkMac_Manager`, `GkMac_Mouse`, `GkMac_Suspend`, `GkMac_System`, `GkMac_ToPicture`, `GkMac_Window` | GameKit |
-| `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | nobody yet: it goes unless Deep Ping or Battle Clans take it with this version |
+| `gk_net.h` | `GkNet_Clock`, `GkNet_Link`, `GkNet_Loss`, `GkNet_Next`, `GkNet_Open`, `GkNet_Rate`, `GkNet_Send`, `GkNet_Still` | Midnight Freight; ordered for the tests of the five games with a network |
+| `gk_odds.h` | `GkOdds_Run`, `GkOdds_Seat`, `GkOdds_Share` | Tiny Thunder (its measuring tool, after its r2); open to Deep Ping and Battle Clans |
 
 What a game still has of its own though GameKit has the same, and why:
 
@@ -157,6 +158,44 @@ What a game still has of its own though GameKit has the same, and why:
 | Deep Ping | `mac/enter.c` | `gk_enter()` | GameKit's came from it on 25 December: move |
 | Deep Ping, Midnight Freight, Tiny Thunder, Battle Clans; FuseBots | `player/tune.[ch]`, `studio/` in `tools/music`; in `tools/art/music` | `src/core/tune.c`, `src/studio` | `compose` must play what ships: see under Changes |
 | Battle Clans, Chess Barons | `tools/sim68k`; a `CHECK` of their own, as in Deep Ping and FuseBots | `cmake/sim68k.cmake`, `tests/help/check.h` | older copies: move with the pin |
+
+## From f323945 or older to this, in the order to do it
+
+One step, one commit, the game's tests after each. Whys and details are under Changes.
+
+1. **The pins**, all at one time: GameKit here, clog, and PeerTalk 2.0.0 with the names it
+   has now: `PT_GetPeerIP`, `PT_GetLocalIP` and `PT_GetPeerData` for `PT_PeerIP`,
+   `PT_LocalIP` and `PT_PeerData`, same arguments. Its `PT_Status` names change too: its own
+   notes say how. `PT_OnOtherApp` is in `src/platform/posix/pt_other_app.h`, for the hub
+   only: a game does not include it.
+2. **What does not build.** `GkTune_Take` is `GkTune_Begin_At`. `GkSound_Hum(loop, halves)`
+   has one loop. Two programs with the same sounds, or a program of the game's own that
+   takes them: `add_dependencies(... make_SOUNDS)`. `GkTune_Figure`, `GkTune_Playing`,
+   `GkSound_Take`, `GkBits1_Pack` and `GkStack_*` are gone (Deep Ping keeps `gk_stack` of
+   1841b8d in its `mac`). What was one game's comes home: Midnight Freight and Tiny Thunder
+   have a patch, with its tests.
+3. **What builds and would be wrong.** `GkFile_Open` before any other `GkFile` call.
+   `GkScreen_Why` after a success is a hint, not a fault. The third menu is Edit, and GameKit
+   serves it: `SystemEdit` goes. A game that draws to its window itself, or calls
+   `GkScreen_Show_From`, draws all again on `GK_REDRAW`.
+4. **The network while a menu is held**: `GkInput_Meanwhile(work)` after `GkScreen_Open`.
+   Delete Deep Ping's `While_Menu`, `Watch_Menu` and `LMSetMenuHook`.
+5. **Text**: `GkText_Form(GK_FIELD(line), ...)`, `GkText_Copy`, `GkText_Add` for every bare
+   `sprintf`, `strcpy`, `strcat`; then `gk_bounded(...)`, so that none comes back. A test goes
+   over all sentences with the longest names and asks `GkText_Cut() == 0`. Delete the
+   game's own `text.[ch]`.
+6. **What GameKit does now**: delete `mac/enter.c` for `gk_enter` (Deep Ping), `canvas.c`
+   (Midnight Freight; `direct` is 0), `layer()` for `gk_layer`, `tools/set-bundle-bit.sh`
+   for `gk_bundle_bit`, `se.sh` and the like for `tools/start-se.sh` and
+   `tools/start-os9.sh`, `mac/leave.c` for `gk_leave`.
+7. **Tests**: `tests/help/check.h`, `gk_net.h` and `gk_odds.h`, `tests/fake_mac/disk.h` (a disk
+   whose calls fail when told to), and `gk_simulated_test` for the game's own `tools/sim68k`.
+   Run the tests as 68000 code too: a field that overflows there may not on a PC.
+8. **Look once**: `tools/start-se.sh` with the game's script, which fails at an odd address,
+   and the bench beside the old one.
+
+Not with the pin, but after it: `tools/music` out of GameKit, screens and sounds that two
+games still have of their own (the table above).
 
 ## Changes
 
@@ -181,7 +220,6 @@ After 426a4f8 (25 December 2026).
 
 *A game may now delete, or use:*
 
-- `GkTune_Why()`: why there is no music, a line for the settings page.
 - `GkSound_Hum` sees that a loop is another one though it lies at the same address: a
   game may fill one buffer anew, and need not change between two. The same again takes a
   Mac SE 0.1 ms.
@@ -201,6 +239,41 @@ After 426a4f8 (25 December 2026).
   touched up to 4 bytes to the right of the part, and past the last row of the memory.
   Whole pictures were right, and cost what they did.
 - A changed tune is in the next build: before, only a clean build had it.
+
+After e8c3dd5 (26 December 2026).
+
+*A game may now use:*
+
+- `GkInput_Meanwhile(work)`: while a menu, a pop-up or a dragged window is held, a Mac's
+  system keeps the program, and after 8 s the others take this player for gone. Now `work`
+  runs meanwhile: it polls the network and answers, draws nothing and asks for no events.
+  Deep Ping's `While_Menu` and `Watch_Menu` in `mac/main.c` go, with the `LMSetMenuHook` at
+  its end; Chess Barons, whose menus and `DragWindow` are its own, calls it once at the start.
+- `GkText_Form(GK_FIELD(line), "%s: %d of %ld", name, n, all)` as `sprintf`, but it knows
+  `%s`, `%d`, `%ld`, `%c` and `%%` only, and never writes past the field. The compiler
+  checks the arguments. 33 letters take a Mac SE 0.9 ms. `GkText_Cut()` counts what was cut
+  since the program began: a test goes over all sentences with the longest names, and asks
+  that it is 0. For Chess Barons' and Tiny Thunder's `src/rules/text.[ch]`, Deep Ping's
+  `src/text.[ch]` and every bare `sprintf`.
+- `include(${GAMEKIT_DIR}/cmake/bounded.cmake)` and `gk_bounded(src mac server)` after the
+  target `health`, whatever that is made of: a bare `strcpy`, `strcat` or `sprintf`, with an
+  `n` or a `v` too, fails it.
+- `cmake/layers.cmake`: `gk_layer(NAME FROM src/rules ON ...)` for the `layer()` that three
+  games have of their own. It turns warnings into faults, and gives a 68000 program the flag
+  against GCC's fault; `${GK_68K_C}` has it for files outside a layer.
+- `cmake/bundle.cmake`: `gk_bundle_bit(PROGRAM)` for a game's `tools/set-bundle-bit.sh`.
+- `tools/start-se.sh` always reports words at odd addresses, and fails if the game's
+  program reads or writes one: a real 68000 stops there with a bomb. `MODEL=MacII` starts
+  another Mac. `tools/start-os9.sh` starts a PowerPC program on OS 9 as a script says.
+  A game keeps its scripts, not its `se.sh`.
+- `tests/help/gk_net.h`, the pretended network, is here again, as it was: five games need
+  one. Midnight Freight deletes what it was given.
+
+*Not needed any more:*
+
+- Midnight Freight's `src/app/canvas.c`: `GkScreen_Show` no longer asks the system where
+  the pointer is. Each further area costs 1,888 cycles, of which the copy of 32 x 24 takes
+  some 1,550 (`tests/cycles.txt`). Open the screen with `direct` 0, and it has the buffer.
 
 After 2543041 (25 December 2026).
 

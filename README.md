@@ -177,9 +177,15 @@ a worktree whose repository is not in the container, CMake says that instead.
 
 For tests that need no screen, set `GAMEKIT_SDL` to `OFF`: SDL2 is then not
 looked for, and there is only `gk_core`. For a game's own tests on a PC there is
-`gk_help`, never linked into a game: `tests/help/check.h`, and `gk_odds.h`, which plays
-rounds until it is sure whether a habit beats play. The same test on a simulated 68000,
+`gk_help`, never linked into a game: `tests/help/check.h`; `gk_net.h`, a pretended
+network that delays, loses and repeats; and `gk_odds.h`, which plays rounds until it is
+sure whether a habit beats play. The same test on a simulated 68000,
 with its cycles: `cmake/sim68k.cmake`.
+
+For a game's own CMake: `cmake/layers.cmake` (a library for each layer, which finds only
+the headers of those below it), `cmake/health.cmake` (what a repo is measured by),
+`cmake/bounded.cmake` (no text past its field), `cmake/bundle.cmake` (the Finder shows the
+icon). Each says at its top how.
 
 A game never edits its copy: a fix is made here. [MIGRATION.md](MIGRATION.md)
 says why one may see or hear nothing, which traps there are, and what changed in each
@@ -226,7 +232,9 @@ in it, and `mutants` a commit: only what changed since then (`MUTANTS_SINCE`).
 On an emulated Mac SE, for the games too (each says at its top how):
 `tools/start-se.sh` runs a program as a script says, and brings back pictures and
 its report (`MAC_IMAGE` names your container with hfsutils and the emulator maxivmac; there
-is no public one); `demo/start.dbg` is such a script, and `demo/about.dbg`: About, the
+is no public one). It fails when the program reads a word at an odd address, where a real
+68000 would stop. `tools/start-os9.sh` does the same with a PowerPC program on Mac OS 9.
+`demo/start.dbg` is such a script, and `demo/about.dbg`: About, the
 Apple menu's second item, Quit. `tools/seprof.c` says from the same
 run where the time went, by routine. `tools/alone.sh` is for builds with a library
 whose version changes.
