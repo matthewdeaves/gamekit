@@ -66,13 +66,24 @@ static void Forms(void)
 /* What the compiler cannot see, from a table: it stops and says so */
 static void Unknown(void)
 {
-    static const char *const kWrong[] = { "a%x", "a%" };
+    static const char *const kWrong[] = { "a%x", "a%", "a%lx", "a%lu", "a%l" };
     const long cut = GkText_Cut();
     int i;
 
-    for (i = 0; i < 2; i++)
-        CHECK(GkText_Form(GK_FIELD(s.field), kWrong[i], 5) == 0 && Is("a"));
-    CHECK(GkText_Cut() == cut + 2);
+    for (i = 0; i < 5; i++)             /* the sanitizer minds what is read behind the last */
+        CHECK(GkText_Form(GK_FIELD(s.field), kWrong[i], 5L) == 0 && Is("a"));
+    CHECK(GkText_Cut() == cut + 5);
+}
+
+/* Whatever was in the field: it has an end, and nothing old is left, also where a number
+ * did not fit */
+static void Old_Field(void)
+{
+    char field[4];
+
+    memset(field, 'x', sizeof(field));
+    CHECK(!GkText_Add_Number(GK_FIELD(field), 5) && !strcmp(field, "xxx"));
+    CHECK(!GkText_Form(GK_FIELD(field), "%d", 1234) && !field[0]);
 }
 
 TESTS(Text)
@@ -87,4 +98,5 @@ TESTS(Text)
     Numbers();
     Forms();
     Unknown();
+    Old_Field();
 }

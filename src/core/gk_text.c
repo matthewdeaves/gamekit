@@ -63,7 +63,9 @@ static char *Put_Value(char *at, const char *last, const char *how, va_list *all
     switch (how[0]) {
     case 's': return Put(at, last, va_arg(*all, const char *));
     case 'd': return Put_Number(at, last, va_arg(*all, int));
-    case 'l': return Put_Number(at, last, va_arg(*all, long));
+    case 'l':
+        if (how[1] != 'd') break;
+        return Put_Number(at, last, va_arg(*all, long));
     case 'c': one[0] = (char)va_arg(*all, int);         /* fall through */
     case '%': return Put(at, last, one);
     }
@@ -90,6 +92,6 @@ int GkText_Form(char *to, long size, const char *form, ...)
         }
         form++;
     }
-    va_end(all);
+    va_end(all);                        /* leave-out: nothing with GCC, but C wants it */
     return to != NULL;
 }
