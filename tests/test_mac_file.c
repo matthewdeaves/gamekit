@@ -1,57 +1,14 @@
 /* test_mac_file.c -- Small files on a Mac: in which folder, and whole or not
  * at all, on a pretended disk of four. */
-#include <setjmp.h>
 #include <string.h>
 #include "check.h"
 #include "gk_data.h"
 #include "gk_file.h"
 #include "toolbox.h"
+#include "disk.h"
 
-typedef struct { char name[32]; long folder, length; OSType creator, type; char bytes[100]; } File;
-static File sDisk[4];           /* an empty name: free */
-static File *sOpened;
-static long sAt, sAsked;
-static int sSystem7, sNoFolder, sFull, sBroken, sFlushed, sLocked;
-static int sGood, sRefused;     /* so many renames that go well, and then so many that do not */
+static int sSystem7, sNoFolder;
 static long sBits = 1;          /* what Gestalt answers */
-static jmp_buf sStart;          /* where the Mac starts again */
-static int sLeft = -1;          /* changes to the disk until it stops; -1: never */
-
-/* Before each change: the Mac may stop here. */
-static void Step(void)
-{
-    if (sLeft == 0) longjmp(sStart, 1);
-    if (sLeft > 0) sLeft--;
-}
-
-/* The file, or with make a free place for it */
-static File *Find(short volume, long dir, ConstStr255Param name, int make)
-{
-    long folder = dir * 10 - volume;
-    int i;
-
-    CHECK(name[0] > 0 && name[0] <= 31);
-    for (i = 0; i < 4; i++)
-        if (strlen(sDisk[i].name) == name[0] && sDisk[i].folder == folder
-            && !memcmp(sDisk[i].name, name + 1, name[0])) return &sDisk[i];
-    for (i = 0; make && i < 4; i++) {
-        if (sDisk[i].name[0]) continue;
-        memcpy(sDisk[i].name, name + 1, name[0]);
-        sDisk[i].name[name[0]] = 0;
-        sDisk[i].folder = folder;
-        sDisk[i].length = 0;
-        return &sDisk[i];
-    }
-    return NULL;
-}
-
-static int Files(void)
-{
-    int i, n = 0;
-
-    for (i = 0; i < 4; i++) n += sDisk[i].name[0] != 0;
-    return n;
-}
 
 #define GESTALT(what) ((what) == gestaltFindFolderAttr && sSystem7 ? sBits : 0L)
 #include "traps.h"
@@ -63,106 +20,6 @@ OSErr FindFolder(short volume, OSType type, Boolean create, short *v, long *dir)
     *dir = 70;
     return (OSErr)(sNoFolder ? fnfErr : noErr);
 }
-
-OSErr HGetVol(void *name, short *volume, long *dir)
-{
-    CHECK(name == NULL);
-    *volume = -2;
-    *dir = 60;
-    return noErr;
-}
-
-OSErr HCreate(short volume, long dir, ConstStr255Param name, OSType creator, OSType type)
-{
-    File *f = Find(volume, dir, name, 0);
-
-    Step();
-    if (f) return dupFNErr;             /* it is there, and stays as it is */
-    f = Find(volume, dir, name, 1);
-    f->creator = creator;
-    f->type = type;
-    return noErr;
-}
-
-OSErr HOpen(short volume, long dir, ConstStr255Param name, int permission, short *f)
-{
-    CHECK(permission == fsRdPerm || permission == fsWrPerm);
-    CHECK(!sOpened);
-    sOpened = Find(volume, dir, name, 0);
-    if (!sOpened) return fnfErr;
-    sAt = 0;
-    *f = 5;
-    return noErr;
-}
-
-OSErr HDelete(short volume, long dir, ConstStr255Param name)
-{
-    File *f = Find(volume, dir, name, 0);
-
-    CHECK(!sOpened);
-    Step();
-    if (!f) return fnfErr;
-    if (sLocked && !strchr(f->name, '.')) return -45;   /* fLckdErr */
-    f->name[0] = 0;
-    return noErr;
-}
-
-OSErr HRename(short volume, long dir, ConstStr255Param from, ConstStr255Param to)
-{
-    File *f = Find(volume, dir, from, 0);
-
-    Step();
-    if (!f) return fnfErr;
-    if (Find(volume, dir, to, 0)) return dupFNErr;
-    if (sBroken) return ioErr;
-    if (sLocked && !strchr(f->name, '.')) return -45;
-    if (sGood > 0) sGood--;
-    else if (sRefused > 0) return (OSErr)(sRefused--, ioErr);
-    memcpy(f->name, to + 1, to[0]);
-    f->name[to[0]] = 0;
-    return noErr;
-}
-
-OSErr FSRead(short f, long *n, void *p)
-{
-    long left = sOpened->length - sAt, want = *n;
-
-    CHECK(f == 5);
-    if (*n > left) *n = left;
-    memcpy(p, sOpened->bytes + sAt, (size_t)*n);
-    return (OSErr)(want > left ? eofErr : noErr);
-}
-
-OSErr FSWrite(short f, long *n, const void *p)
-{
-    long i;
-
-    sAsked = *n;
-    CHECK(f == 5);
-    for (i = 0; i < *n; i++) {
-        if (i < 2) Step();              /* before it, and in the middle of it */
-        sOpened->bytes[sAt++] = ((const char *)p)[i];
-        if (sAt > sOpened->length) sOpened->length = sAt;
-    }
-    return (OSErr)(sFull ? -34 : noErr);        /* full: only a part of it */
-}
-
-OSErr SetEOF(short f, long size)
-{
-    CHECK(f == 5);
-    Step();
-    sOpened->length = size;
-    return noErr;
-}
-
-OSErr FSClose(short f)
-{
-    CHECK(f == 5 && sOpened);
-    sOpened = NULL;
-    return (OSErr)(sBroken ? ioErr : noErr);
-}
-
-OSErr FlushVol(void *name, short v) { CHECK(!name && v < 0); sFlushed++; return noErr; }
 
 /* ---- */
 
@@ -208,6 +65,31 @@ static void Never_Lost(void)
     CHECK(GkFile_Write("Test File", "abc", 3) && Files() == 1);
 }
 
+/* Every last call of a save may say that it did not go well: then the save says so. */
+static void Goes_Wrong(void)
+{
+    static const struct { const char *call; int times; } kCalls[] = {
+        { "SetEOF", 1 }, { "FSClose", 1 }, { "FlushVol", 2 }
+    };
+    int i, at;
+    long place = 0;
+
+    for (i = 0; i < 3; i++)
+        for (at = 0; at < kCalls[i].times; at++) {
+            sFailing = kCalls[i].call;
+            sFailsAfter = at;
+            CHECK(!GkFile_Write("Test File", "xy", 2) && Files() == 1);
+            CHECK(Holds("Test File", at ? "xy" : "abc"));       /* the last: it is there, perhaps */
+            sFailing = NULL;
+            CHECK(GkFile_Write("Test File", "abc", 3) && Files() == 1);
+        }
+    CHECK(GetFPos(5, &place) == noErr && place == 3);   /* a game's own files want it */
+    sFailing = "GetFPos";
+    sFailsAfter = 0;
+    CHECK(GetFPos(5, &place) == ioErr);
+    sFailing = NULL;
+}
+
 /* The disk refuses a name to one of a save's files: what was, is. */
 static void Refused(void)
 {
@@ -217,6 +99,9 @@ static void Refused(void)
         sGood = good;
         sRefused = 1;
         CHECK(!GkFile_Write("Test File", "xy", 2) && Holds("Test File", "abc") && Files() == 1);
+        sFull = 1;              /* and the next save fails too */
+        CHECK(!GkFile_Write("Test File", "xy", 2) && Holds("Test File", "abc") && Files() == 1);
+        sFull = 0;
         CHECK(sRefused == 0 && GkFile_Write("Test File", "abc", 3) && Files() == 1);
         CHECK(Holds("Test File", "abc"));
     }
@@ -370,6 +255,7 @@ TESTS(Mac_File)
 {
     Beside_The_Program();
     Never_Lost();
+    Goes_Wrong();
     Refused();
     Never_Lost_Twice();
     First_Save();
