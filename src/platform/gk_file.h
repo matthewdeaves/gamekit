@@ -11,14 +11,16 @@
 #define GK_FILE_NAME 27         /* letters of a name; the rest is cut off */
 
 /* First of all here: it finds the folder, and before it Read and Write give 0.
- * `creator` is the Mac's sign of the program (GK_TYPE). */
+ * `creator` is the Mac's sign of the program (GK_TYPE). A Mac has one folder for all
+ * programs: there the names below must have the game's in them, "Ball Settings". */
 void GkFile_Open(const char *program, unsigned long creator);
 
 /* How many bytes came, at most `size`; 0: there is no such file. Check them:
  * they may come from another version of the game, or from a damaged disk. */
 long GkFile_Read(const char *name, void *bytes, long size);
-/* 1: all of it is on the disk. 0: it is not, and the old file is as it was: the disk
- * is full or locked. Tell the player. */
+/* 1: all of it is on the disk. 0: that is not sure, and what is there is whole, the old
+ * file or, if only the disk's last word failed, the new one: the disk is full, locked or
+ * damaged. Tell the player. */
 int  GkFile_Write(const char *name, const void *bytes, long size);
 
 /* A text to be read by people, beside the program (elsewhere in the current

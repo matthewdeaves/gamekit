@@ -45,7 +45,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
 | A system error on a Mac with 1 MB, before anything is seen | too little memory for Retro68's own start: `gk_enter()` |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
-| No sound | `GkSound_Missing()` is not 0: too little memory, or an id that is not in the program; `GkSound_Open` gave 0 and Missing too: this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
+| No sound | one sound: too little memory for it, or its id is not in the program; `GkSound_Open` gave 0: none of them is there, or this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
 | No music | `GkTune_Open` gave 0: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
 | Fewer voices than in the composer's | a slow Mac: `GkTune_Spare` |
@@ -130,7 +130,6 @@ has one user when all six are on one version goes back.
 | `gk_screen.h` | `GkScreen_Colours` | Tiny Thunder, Midnight Freight, GameKit |
 | `gk_sound.h` | `GkSound_Close`, `GkSound_On`, `GkSound_Open`, `GkSound_Play` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_sound.h` | `GkSound_Hum` | Tiny Thunder, Midnight Freight, GameKit |
-| `gk_sound.h` | `GkSound_Missing` | GameKit |
 | `gk_speaker.h` | `GkSpeaker_Close`, `GkSpeaker_Hum`, `GkSpeaker_Open`, `GkSpeaker_Start`, `GkSpeaker_Stop` | GameKit |
 | `gk_time.h` | `GkTime_Micros` | FuseBots, Deep Ping, GameKit |
 | `gk_time.h` | `GkTime_Ms` | Tiny Thunder, Midnight Freight |
@@ -197,6 +196,40 @@ One step, one commit, the game's tests after each. Whys and details are under Ch
 Not with the pin, but after it: `tools/music` out of GameKit, screens and sounds that two
 games still have of their own (the table above).
 
+## What the games asked for
+
+The numbers are those of the wishes in the game's own `docs/library-wishes.md`; T is Tiny
+Thunder, M Midnight Freight, D Deep Ping. *Next* comes as a part of its own.
+
+| Wish | From | |
+|---|---|---|
+| A part of the game's own picture straight to the screen | T6 | `GkScreen_Show_From` |
+| Other colours while the game runs | T5, M16, M31 | `GkScreen_Colours` |
+| A motor | T8, M5 | `GkSound_Hum` |
+| Short sounds with a strength | M5 | refused: near and far are two sounds, made so |
+| A tune player that starts at a given time | M6 | `gk_tune` |
+| The pointer not asked for at each area; a dear copy | M12, M14 | done in `GkScreen_Show` |
+| A black window before the first picture | M34 | done |
+| The network answered while a menu is held | M11 | `GkInput_Meanwhile` |
+| The menu bar comes to the pointer in colour | M35 | done |
+| A look at the memory before a 68000 program starts | D | `gk_enter` |
+| The bundle bit, layers, the simulator in CMake | M18, M38, T10 | `cmake/` |
+| Two programs with the same sounds in one build | T11 | `make_SOUNDS` |
+| More machines, a clock each, one-way loss in the pretended network | M10, M25 | `tests/help/gk_net.h` |
+| A masked, clipped cell in 8 bits | M1, M15 | next: five games have their own |
+| Settings with a version and a sum | T13 | next, with it |
+| One place for a talk between two machines | M9, M27 | next, on trial with two games |
+| One tool that makes the music | all | next: `tools/music` |
+| A ground that scrolls, cells made ready, packs of pictures | T1, T3, T4, M13 | refused: one game each; it moves here when a second needs it |
+| Things that must be there once, the list of a whole picture, one clock over the network | M28, M4, M7 | refused for the same reason |
+| The beam of a Mac SE; whole-number sine and root | T7, T12 | refused for the same reason |
+| Another sound in a place, sounds for each kind of machine | M33, T9 | refused for the same reason |
+| A net parted, a machine started anew by one call | M29 | refused: a loop over `GkNet_Link` in the one test that wants it |
+| One bit on a screen of 8 made quicker | T14 | refused: 256 colours are the way there, and quicker |
+| A clock finer than a tick on System 6 | M17, T14 | refused: it means a timer of the machine's own beside the system's, for benches alone; many rounds between two ticks tell as much |
+| 32 bits and the screen's own size on a modern Mac | M2 | open: it doubles each game's pictures and drawing; no second game has asked |
+| Greetings | M8 | refused: words are the game's |
+
 ## Changes
 
 A game writes the commit it was built with into its CLAUDE.md. Whoever changes a
@@ -205,40 +238,34 @@ call here says so in this list, with what a game must do. What is new to a game:
 
 **0.1.0**, not released. The newest on top.
 
-After 426a4f8 (25 December 2026).
+After 89f197c (26 December 2026).
 
-*It builds, and does the wrong thing:*
+*It does not build until this is done:*
 
-- `GkScreen_Why` after a success now also speaks of the monitor: "Set the monitor to 256
-  colours ...". It is a hint, as before.
-- `GkFile_Read` and `GkFile_Write` before `GkFile_Open` give 0; they used to take the
-  folder that happened to be current.
-- `gk_music` stops the build when a file of the music folder is missing, and takes a
-  relative folder from the game's own.
-- A tune or a bank that is damaged, or a tune of another bank, is not loaded: that piece
-  is silent. Every folder that `compose` wrote with format 2 or 3 passes.
+- `GkSound_Missing` is gone: no game called it. `GkSound_Open` gives 0 when none of the
+  sounds is there; a build that names a sound it lacks is caught by a test of the game's.
 
-*A game may now delete, or use:*
+*It builds, and may do another thing:*
 
-- `GkSound_Hum` sees that a loop is another one though it lies at the same address: a
-  game may fill one buffer anew, and need not change between two. The same again takes a
-  Mac SE 0.1 ms.
-- `GkSound_Missing` counts sounds past the 96th too.
-- `gk_enter(TARGET)`, one line of CMake after `add_application`: a 68000 program that finds
-  less memory than its `SIZE` names as the least says so, by the game's alert 128, and
-  ends. Without it System 6 shows a system error before `main`. For every game with some
-  300 KB of pictures; the least in `SIZE` must then be true. Deep Ping's `mac/enter.c` and
-  its three lines go.
-- For a game's CMake: `gk_health` and `gk_tidy` (`cmake/health.cmake`),
-  `gk_simulated_budget` and the words DATA and AFTER (`cmake/sim68k.cmake`), and
-  `tools/box.sh` and `tools/mutants.cmake`, the same files in every repo.
+- Any key is a `GK_KEY`, on a Mac and a PC alike. F1 to F15, Home, End, Page Up and Down,
+  Help, forward Delete and a letter with an accent have `key` 0, and `code` says which it
+  is. On a PC they were not told at all, on a Mac `key` was a number that `gk_input.h` did not
+  name. A name typed by the player must skip `key` 0; "press any key" is any key now.
+- `GkText_Form` stops at `%lx` and `%lu`, and counts them as cut, as it did with `%x`;
+  a form that ended in `%l` was read past its end.
 
 *Cured or quicker, nothing to do:*
 
-- **A cell into a part of a picture** (a `GkPic` whose `w` is less than its `rowBytes`)
-  touched up to 4 bytes to the right of the part, and past the last row of the memory.
-  Whole pictures were right, and cost what they did.
-- A changed tune is in the next build: before, only a clean build had it.
+- On a black and white Mac with a buffer, what another window had covered stayed empty
+  until the game drew there. GameKit now shows the whole picture as soon as it can.
+- Letters in 8 bits are drawn by rows, in half the time: 20 take a 68000 94,696 cycles, not 182,582.
+
+*Said, and true before:*
+
+- `GkFile_Write` gives 0 also when all is written and only the disk's last word failed. What
+  is there is whole: the old file or the new.
+- On a Mac all programs keep their files in one folder: a file's name must have the game's
+  name in it, "Ball Settings".
 
 After e8c3dd5 (26 December 2026).
 
@@ -263,8 +290,8 @@ After e8c3dd5 (26 December 2026).
   that it is 0. For Chess Barons' and Tiny Thunder's `src/rules/text.[ch]`, Deep Ping's
   `src/text.[ch]` and every bare `sprintf`.
 - `include(${GAMEKIT_DIR}/cmake/bounded.cmake)` and `gk_bounded(src mac server)` after the
-  target `health`, whatever that is made of: a bare `strcpy`, `strcat` or `sprintf`, with an
-  `n` or a `v` too, fails it.
+  target `health`, whatever that is made of: a bare `strcpy`, `strcat`, `sprintf`, `strncpy`,
+  `strncat` or `vsprintf` fails it. `snprintf` knows its end and may stay.
 - `cmake/layers.cmake`: `gk_layer(NAME FROM src/rules ON ...)` for the `layer()` that three
   games have of their own. It turns warnings into faults, and gives a 68000 program the flag
   against GCC's fault; `${GK_68K_C}` has it for files outside a layer.
@@ -346,6 +373,40 @@ After 2543041 (25 December 2026).
   `$GAMEKIT_DIR/src/core/tune.c` and `gk_voice.c`, with `-I` for both folders, at the pin.
   The copies `studio/` and `player/tune.[ch]` go. What it writes must be the same files.
 
+After 426a4f8 (25 December 2026).
+
+*It builds, and does the wrong thing:*
+
+- `GkScreen_Why` after a success now also speaks of the monitor: "Set the monitor to 256
+  colours ...". It is a hint, as before.
+- `GkFile_Read` and `GkFile_Write` before `GkFile_Open` give 0; they used to take the
+  folder that happened to be current.
+- `gk_music` stops the build when a file of the music folder is missing, and takes a
+  relative folder from the game's own.
+- A tune or a bank that is damaged, or a tune of another bank, is not loaded: that piece
+  is silent. Every folder that `compose` wrote with format 2 or 3 passes.
+
+*A game may now delete, or use:*
+
+- `GkSound_Hum` sees that a loop is another one though it lies at the same address: a
+  game may fill one buffer anew, and need not change between two. The same again takes a
+  Mac SE 0.1 ms.
+- `gk_enter(TARGET)`, one line of CMake after `add_application`: a 68000 program that finds
+  less memory than its `SIZE` names as the least says so, by the game's alert 128, and
+  ends. Without it System 6 shows a system error before `main`. For every game with some
+  300 KB of pictures; the least in `SIZE` must then be true. Deep Ping's `mac/enter.c` and
+  its three lines go.
+- For a game's CMake: `gk_health` and `gk_tidy` (`cmake/health.cmake`),
+  `gk_simulated_budget` and the words DATA and AFTER (`cmake/sim68k.cmake`), and
+  `tools/box.sh` and `tools/mutants.cmake`, the same files in every repo.
+
+*Cured or quicker, nothing to do:*
+
+- **A cell into a part of a picture** (a `GkPic` whose `w` is less than its `rowBytes`)
+  touched up to 4 bytes to the right of the part, and past the last row of the memory.
+  Whole pictures were right, and cost what they did.
+- A changed tune is in the next build: before, only a clean build had it.
+
 After 1841b8d and f323945 (25 December 2026).
 
 *It does not build, or not always, until this is done:*
@@ -370,9 +431,8 @@ After 1841b8d and f323945 (25 December 2026).
 - The third menu is Edit, and its items go to a desk accessory in front; the game gets
   the others. Delete `SystemEdit` (Deep Ping's `Take_Menu`, Chess Barons' `EditMenu`,
   whose Copy stays). A game with another third menu tells us.
-- `GkSound_Open` gives 0 when none of the sounds is there. `GkSound_Missing()` says how
-  many are not, then too; 0 and 0: this Mac cannot play. A game puts that in its log, or
-  tells the player to give it more memory.
+- `GkSound_Open` gives 0 when none of the sounds is there. A game puts that
+  in its log, or tells the player to give it more memory.
 - `GkApp_Start` tells the player itself why it gives 0: delete a game's own words for
   it, or he reads two boxes.
 - Everything `gk_tune.h` lists holds when said before `GkTune_Open`, and over a
