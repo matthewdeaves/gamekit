@@ -157,8 +157,7 @@ static void Hums(void)
     GkSound_On(1);
     memset(high, 40, sizeof(high));
     for (i = 0; i < GK_SND_TICK; i++) step[i] = (signed char)(i % 90);
-    GkSound_Hum(high, 0);
-    CHECK(Heard(1000) == 40);
+    CHECK(GkSound_Hum(high, 0) && GkSound_Hum(high, 0) && Heard(1000) == 40);
     GkSound_Play(3);
     CHECK(Heard(185) == 60);
     GkSound_Hum(high, 1);
@@ -214,7 +213,7 @@ static void Cannot(void)
     GkSound_Close();
     sNoDevice = 1;
     CHECK(GkSound_Open(1000, kRank, 1) == 0 && sRuns == 0 && sLoaded == 0);
-    GkSound_Play(0);
+    CHECK(!GkSound_Play(0) && !GkSound_Hum((const signed char *)kRank, 0));
     GkSound_Close();
     sNoAudio = 1;
     CHECK(GkSound_Open(1000, kRank, 1) == 0 && sRuns == 0);

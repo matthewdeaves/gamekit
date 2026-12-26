@@ -116,25 +116,25 @@ void GkSpeaker_Start(short voice, const GkSnd *s)
 /* The Sound Manager repeats what lies between the loop's points while a note
  * plays. New samples are put where it reads, with no new command. Nobody has
  * heard this yet: the emulated Mac OS 9 has no loudspeaker. */
-void GkSpeaker_Hum(const unsigned char *loop)
+int GkSpeaker_Hum(const unsigned char *loop)
 {
     if (sSe) GkSe_Hum(loop);
-    if (sDriver) return;
+    if (sDriver) return sSe;
     if (loop == NULL) {
         if (sHums) GkMac_Command(sHum, quietCmd, 0);
         sHums = 0;
-        return;
+        return 1;
     }
     memcpy(sLoop, loop, sizeof(sLoop));
-    if (sHums) return;
-    if (sHum == NULL && SndNewChannel(&sHum, sampledSynth, initMono, NULL) != noErr) return;
+    if (sHums) return 1;
+    if (sHum == NULL && SndNewChannel(&sHum, sampledSynth, initMono, NULL) != noErr) return 0;
     sHumHead.samplePtr = (Ptr)sLoop;
     sHumHead.length = sHumHead.loopEnd = sizeof(sLoop);
     sHumHead.sampleRate = rate11khz;
     sHumHead.baseFrequency = kMiddleC;
     GkMac_Command(sHum, soundCmd, (long)&sHumHead);
     GkMac_Command(sHum, freqCmd, kMiddleC);
-    sHums = 1;
+    return sHums = 1;
 }
 
 void GkSpeaker_Close(void)

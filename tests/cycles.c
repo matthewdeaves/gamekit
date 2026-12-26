@@ -199,7 +199,7 @@ short GkSpeaker_Open(void) { return 1; }
 void GkSpeaker_Close(void) { }
 void GkSpeaker_Start(short voice, const GkSnd *s) { (void)voice; (void)s; }
 void GkSpeaker_Stop(short voice) { (void)voice; }
-void GkSpeaker_Hum(const unsigned char *loop) { (void)loop; }
+int GkSpeaker_Hum(const unsigned char *loop) { return loop != 0; }
 
 static void Hums(void)
 {

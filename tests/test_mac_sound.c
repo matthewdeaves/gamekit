@@ -213,8 +213,7 @@ static void On_An_Se(void)
     CHECK(sSeOpen == 1 && sUndo);
     GkSound_Play(1);
     CHECK(sSeEffect && sSeEffect->at == (unsigned char *)sSound[1].b + 42 && sSeEffect->length == SAMPLES);
-    GkSound_Hum(sHigh, 0);
-    CHECK(sSeHum && Right(sSeLoop, sHigh, 0));
+    CHECK(GkSound_Hum(sHigh, 0) && sSeHum && Right(sSeLoop, sHigh, 0));
     GkSound_On(0);
     CHECK(!sSeEffect && !sSeHum);
     GkSound_On(1);
@@ -239,8 +238,8 @@ static void Play(void)
     const short *form = (const short *)at;
 
     CHECK(sChannels == 0);
-    GkSound_Hum(sHigh, 0);              /* this Mac cannot */
-    GkSound_Play(1);
+    CHECK(!GkSound_Hum(sHigh, 0) && !GkSound_Hum(sHigh, 0));    /* this Mac cannot, and says so */
+    CHECK(GkSound_Play(1) && !GkSound_Play(2) && !GkSound_Play(4) && !GkSound_Play(5) && !GkSound_Play(-1));
     CHECK(sWrites == 1 && sKills == 0);
     CHECK(sRequest->ioParam.ioBuffer == at && !memcmp(at, "\0\0\0\0", 4));      /* free form, half speed */
     CHECK(form[0] == 0 && form[1] == 0 && form[2] == (short)0x8000);

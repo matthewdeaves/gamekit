@@ -19,16 +19,17 @@
 short GkSound_Open(short first, const unsigned char *rank, short count);
 void GkSound_Close(void);
 
-/* Of several at once play those that matter most first. */
-void GkSound_Play(short sound);
+/* Of several at once play those that matter most first. 0: it is not there, and more
+ * memory for the game may bring it back. */
+int  GkSound_Play(short sound);
 /* What goes on and on, a motor: a loop of GK_SND_TICK signed samples at GK_SND_RATE,
  * halved so often; NULL: none. It is copied, and stays until the next call, which may
  * come in every picture, and from the same memory filled anew: every 23rd sample is
  * looked at, and only another loop or number costs time. It takes no voice
  * from the sounds. On a Mac SE, which has one, a sound takes its place while it lasts,
  * and so does music. A pitch that goes evenly into a tick, 60.15 Hz times 1, 2, 3 ...,
- * has no seam. */
-void GkSound_Hum(const signed char *loop, short halves);
+ * has no seam. 0: this Mac has none, as one before Sound Manager 3 that is no SE. */
+int  GkSound_Hum(const signed char *loop, short halves);
 
 /* Off: silent at once. On: the hum is there again, also one that was given while it
  * was off. Say 0 at GK_AWAY and 1 at GK_BACK: other programs need the speaker of an

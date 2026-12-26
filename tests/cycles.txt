@@ -51,17 +51,17 @@ music, a tick of 1 voice, to the hardware: 13822
 music, a tick unheard: 1326
 another hum, halved once: 5582
 music, a tick to the hardware: 6460
-GkSound_Hum, a motor's next loop: 6530
-GkSound_Hum, the same again: 820
+GkSound_Hum, a motor's next loop: 6582
+GkSound_Hum, the same again: 804
 music, the demo's, looked over when it is loaded: 25610
 music, the demo's, a tick on average: 21561
 music, the demo's, the dearest tick: 37134
 an effect, a tick: 6444
-GkInput_Next, nothing new: 730
-GkInput_Next, the mouse too, at rest: 1042
-GkInput_Next, the mouse moved: 2134
+GkInput_Next, nothing new: 710
+GkInput_Next, the mouse too, at rest: 1022
+GkInput_Next, the mouse moved: 2138
 GkInput_Keys: 368
 GkScreen_Covered: 106
-GkScreen_Show, 32 x 24 out of the buffer: 2438
-GkScreen_Show, six of them: 11876
-GkScreen_Touched and _Show without a buffer: 316
+GkScreen_Show, 32 x 24 out of the buffer: 2414
+GkScreen_Show, six of them: 11852
+GkScreen_Touched and _Show without a buffer: 292

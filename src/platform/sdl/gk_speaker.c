@@ -37,12 +37,13 @@ static void Set(short voice, unsigned char *at, long length)
     SDL_UnlockAudioDevice(sDevice);
 }
 
-void GkSpeaker_Hum(const unsigned char *loop)
+int GkSpeaker_Hum(const unsigned char *loop)
 {
     SDL_LockAudioDevice(sDevice);
     if (loop) SDL_memcpy(sLoop, loop, sizeof(sLoop));
     else SDL_memset(sLoop, 128, sizeof(sLoop));
     SDL_UnlockAudioDevice(sDevice);
+    return 1;
 }
 
 short GkSpeaker_Open(void)

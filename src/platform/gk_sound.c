@@ -20,6 +20,7 @@ static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
 static short sSamples, sVoices, sOff;
 static short sHum, sHalves;     /* whether one was asked for, and how soft */
+static int sHeard;              /* this machine has one */
 #define LOOKS (GK_SND_TICK / 23 + 1)
 static signed char sLooks[LOOKS];       /* every 23rd sample of it, the last too */
 static unsigned char sLoop[GK_SND_TICK];
@@ -56,41 +57,43 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
     return sVoices;
 }
 
-void GkSound_Play(short sound)
+int GkSound_Play(short sound)
 {
     const Sample *s;
     short voice;
 
-    if (sOff || sound < 0 || sound >= sSamples) return;
+    if (sound < 0 || sound >= sSamples || sSample[sound].data == 0) return 0;
+    if (sOff) return 1;
     s = &sSample[sound];
-    if (s->data == 0) return;
     voice = GkVoice_Take(sVoice, sVoices, s->rank, GkTime_Ticks(), s->ticks);
     if (voice >= 0) GkSpeaker_Start(voice, &s->snd);
+    return 1;
 }
 
 /* What was asked for last, unless all is off */
 static void Give_Hum(void)
 {
-    GkSpeaker_Hum(sHum && !sOff ? sLoop : NULL);
+    sHeard = GkSpeaker_Hum(sHum && !sOff ? sLoop : NULL);
 }
 
-void GkSound_Hum(const signed char *loop, short halves)
+int GkSound_Hum(const signed char *loop, short halves)
 {
     const signed char *at = loop;
     int other = sHum != (loop != NULL) || halves != sHalves;
     signed char *was = sLooks;
 
-    if (sVoices == 0) return;
+    if (sVoices == 0) return 0;
     for (; loop && was < sLooks + LOOKS; was++, at += 23)  /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
         if (*was != *at) {
             *was = *at;
             other = 1;
         }
-    if (!other) return;
+    if (!other) return sHeard;
     sHum = loop != NULL;
     sHalves = halves;
     if (loop) GkSnd_Soft(sLoop, loop, halves);
     Give_Hum();
+    return sHeard;
 }
 
 void GkSound_On(int on)
