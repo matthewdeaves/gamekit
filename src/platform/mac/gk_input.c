@@ -52,12 +52,9 @@ static void Hooks(int ours)
 {
     static MenuHookUPP menu, menuWas;
     static DragGrayRgnUPP drag, dragWas;
-    static short in;
     const MenuHookUPP menuIs = LMGetMenuHook();
     const DragGrayRgnUPP dragIs = LMGetDragHook();
 
-    if (ours == in) return;
-    in = (short)ours;
     if (!ours) {
         if (menuIs == menu) LMSetMenuHook(menuWas);
         if (dragIs == drag) LMSetDragHook(dragWas);
