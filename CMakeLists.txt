@@ -14,38 +14,7 @@ else()
     set(GK_PLATFORM sdl)
 endif()
 
-# GCC 16.1 for the 68000, from -O2 on, moves an offset out of an address into the
-# accesses and forgets it where memory is copied to memory: they write elsewhere.
-# Every C file for a 68000 needs this; a game says it for its own.
-if(CMAKE_SYSTEM_NAME STREQUAL "Retro68")
-    set(GK_68K_C $<$<COMPILE_LANGUAGE:C>:-fno-fold-mem-offsets>)
-endif()
-
-# ---- The layers ----
-# Each is a library that finds only the headers of those it stands on, so that
-# a file which reaches further does not compile.
-#   gk_layer(NAME FROM file... SEES folder... [ON library...])
-function(gk_layer name)
-    cmake_parse_arguments(A "" "" "FROM;SEES;ON" ${ARGN})
-    add_library(${name} STATIC ${A_FROM})
-    target_include_directories(${name} PUBLIC ${A_SEES})
-    target_link_libraries(${name} PUBLIC ${A_ON})
-    set_target_properties(${name} PROPERTIES
-        C_STANDARD 90 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-    target_compile_options(${name} PRIVATE -Wall -Wextra -Wshadow
-        -Wstrict-prototypes -Wmissing-prototypes)
-    if(GK_OWN)
-        target_compile_options(${name} PRIVATE -Werror)
-    endif()
-    if(GK_PLATFORM STREQUAL "sdl" AND (GK_OWN OR CMAKE_BUILD_TYPE STREQUAL "Debug"))
-        target_compile_definitions(${name} PRIVATE GK_DEBUG)    # see gk_given.h
-    endif()
-    if(GK_PLATFORM STREQUAL "mac")
-        # what a game does not call is not in it
-        target_compile_options(${name} PRIVATE -O2 -ffunction-sections -fdata-sections
-            ${GK_68K_C})
-    endif()
-endfunction()
+include(cmake/layers.cmake)     # gk_layer(), for a game too
 
 # Plain C: no Toolbox, no SDL
 file(GLOB GK_CORE CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/core/*.c)
@@ -78,8 +47,8 @@ elseif(GAMEKIT_SDL)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 endif()
 
-# Help for a game's tests: is a habit worth more than play. Not there in
-# a build for a Mac, and nothing but a test or a tool links it.
+# Help for a game's tests: a pretended network, and whether a habit is worth more than
+# play. Not there in a build for a Mac, and nothing but a test or a tool links it.
 if(GK_PLATFORM STREQUAL "sdl")
     file(GLOB GK_HELP CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/help/*.c)
     gk_layer(gk_help FROM ${GK_HELP} SEES ${CMAKE_CURRENT_SOURCE_DIR}/tests/help ON gk_core)
