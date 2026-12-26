@@ -386,6 +386,7 @@ static void Effects_First(void)
     memset(data, 128 + 90, sizeof(data));
     s.at = data + 6;
     s.length = 400;
+    s.tick = 185;
     GkSpeaker_Start(0, &s);
     CHECK(sWrites == 1 && Tick() == SECOND);
     CHECK(Tick() == 90 && Tick() == 90);
@@ -426,12 +427,61 @@ static void Effect_Goes_On(void)
     for (i = 0; i < 400; i++) data[6 + i] = (unsigned char)(i * 7 + i / 185 * 50);
     s.at = data + 6;
     s.length = 400;
+    s.tick = 185;
     GkSpeaker_Start(0, &s);
     (void)Tick();                               /* what was made before it */
     for (i = 0; i < 3; i++) {
         (void)Tick();
         CHECK(Has(data + 6 + 185 * i, i < 2 ? 185 : 30));
     }
+}
+
+#include "gk_se.h"
+
+/* A sound in memory of its own, with room to grow or without */
+static char sBlock[42 + 2 * 200];
+static Ptr sAt = sBlock;
+static long sSize;
+static int sLocked = 1, sHigh, sFull;
+
+Handle RecoverHandle(Ptr p) { CHECK(p == sBlock); return &sAt; }
+void HUnlock(Handle h) { CHECK(h == &sAt && sLocked); sLocked = 0; }
+void HLock(Handle h) { CHECK(h == &sAt && sHigh); sLocked = 1; }
+void MoveHHi(Handle h) { CHECK(h == &sAt && !sLocked); sHigh = 1; }
+long GetHandleSize(Handle h) { CHECK(h == &sAt); return sSize; }
+void SetHandleSize(Handle h, long size)
+{
+    CHECK(h == &sAt && !sLocked && size == 42 + 2 * 200);
+    if (!sFull) sSize = size;
+}
+
+static void Effect_Doubled(void)
+{
+    GkSnd s;
+    int i, bad = 0;
+
+    for (i = 0; i < 200; i++) sBlock[42 + i] = (char)(i * 5 + 1);
+    s.at = (unsigned char *)sBlock + 42;
+    s.length = 200;
+    s.tick = 185;
+    sSize = 42 + 200;
+    sFull = 1;
+    CHECK(GkSe_Double(&s, (unsigned char *)sBlock) == (unsigned char *)sBlock);
+    CHECK(s.length == 200 && s.tick == 185 && sLocked);
+    sFull = 0;
+    CHECK(GkSe_Double(&s, (unsigned char *)sBlock) == (unsigned char *)sBlock);
+    CHECK(s.length == 400 && s.tick == 370 && s.at == (unsigned char *)sBlock + 42 && sLocked);
+    GkSpeaker_Start(0, &s);
+    (void)Tick();
+    (void)Tick();
+    for (i = 0; i < 370; i++) bad += sWords[2 * ((i + 12) % 370)] != (unsigned char)(i / 2 * 5 + 1);
+    CHECK(!bad && sLast == sWords[22]);
+    (void)Tick();                               /* 30 more, and silence */
+    for (i = 0; i < 370; i++)
+        bad += sWords[2 * ((i + 12) % 370)] != (i < 30 ? (unsigned char)((185 + i / 2) * 5 + 1) : 128);
+    CHECK(!bad);
+    (void)Tick();                               /* the tune, in its own way again */
+    CHECK(Tick() < 999);
 }
 
 /* The words are written where they change, and nowhere else. */
@@ -483,6 +533,7 @@ static void At_Once(void)
     memset(data, 128 + 50, sizeof(data));
     s.at = data + 6;
     s.length = 185;
+    s.tick = 185;
     GkSpeaker_Start(0, &s);
     CHECK(Tick() == 0 && Tick() == 50 && Tick() == 0);
     CHECK(Written(118) == 0 && sFills == 4);    /* two seconds from its end */
@@ -514,6 +565,7 @@ static void At_Any_Time(void)
     memset(data, 128 + 50, sizeof(data));
     s.at = data + 6;
     s.length = 185;
+    s.tick = 185;
     for (i = 112; i < 126; i++) {
         GkSpeaker_Start(0, &s);
         for (k = 0; k < i; k++) (void)Tick();
@@ -543,6 +595,7 @@ static void Hums(void)
     memset(data, 128 + 50, sizeof(data));
     s.at = data + 6;
     s.length = 370;
+    s.tick = 185;
     Loop(20);
     (void)Tick();
     CHECK(Tick() == 20 && Written(300) == 0 && Tick() == 20);
@@ -609,6 +662,7 @@ static void Somebody_Else(void)
     memset(data, 128 + 90, sizeof(data));
     s.at = data + 6;
     s.length = 400;
+    s.tick = 185;
     GkTune_Play(0, 0);
     (void)Tick();
     Beep();
@@ -665,6 +719,7 @@ TESTS(Mac_Tune)
     Plays();
     Effects_First();
     Effect_Goes_On();
+    Effect_Doubled();
     Over();
     At_Once();
     At_Any_Time();

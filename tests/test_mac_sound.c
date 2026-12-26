@@ -18,7 +18,7 @@ static ParamBlockRec *sRequest;
 static unsigned long sNow = 100;
 
 #define SAMPLES 1112            /* a tenth of a second: 6 ticks */
-typedef union { int align; char b[42 + SAMPLES]; } Sound;
+typedef union { int align; char b[42 + 2 * SAMPLES]; } Sound;
 static Sound sSound[4];
 static Ptr sMaster[4];
 static int sStuck;              /* the driver does not let go */
@@ -51,6 +51,13 @@ static int sSeHum;
 int GkSe_Open(void) { sSeOpen += sSe; return sSe; }
 void GkSe_Close(void) { CHECK(sSeOpen && !sSeEffect && !sSeHum); sSeOpen--; }
 void GkSe_Effect(const GkSnd *s) { CHECK(sSeOpen); sSeEffect = s; }
+static int sDoubled;
+unsigned char *GkSe_Double(GkSnd *s, unsigned char *data)
+{
+    CHECK(sSeOpen && s->at == data + 42);
+    sDoubled++;
+    return data;
+}
 void GkSe_Hum(const unsigned char *loop)
 {
     CHECK(sSeOpen);
@@ -91,7 +98,7 @@ void HNoPurge(Handle h) { Go(h, HERE, KEPT); }
 void MoveHHi(Handle h) { Go(h, KEPT, HIGH); }
 void HLock(Handle h) { Go(h, HIGH, LOCKED); }
 void HUnlock(Handle h) { Go(h, LOCKED, HIGH); }
-long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)sizeof(Sound); }
+long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)(42 + SAMPLES); }
 
 /* ---- The Sound Manager and the driver ---- */
 
@@ -210,7 +217,7 @@ static void On_An_Se(void)
 {
     sSe = 1;
     Open(1);
-    CHECK(sSeOpen == 1 && sUndo);
+    CHECK(sSeOpen == 1 && sUndo && !sDoubled);
     GkSound_Play(1);
     CHECK(sSeEffect && sSeEffect->at == (unsigned char *)sSound[1].b + 42 && sSeEffect->length == SAMPLES);
     CHECK(GkSound_Hum(sHigh, 0) && sSeHum && Right(sSeLoop, sHigh, 0));
@@ -229,7 +236,15 @@ static void On_An_Se(void)
     CHECK(sSeOpen == 0 && !sUndo);
     GkSound_Close();
     CHECK(sSeOpen == 0 && sLoaded == 0 && sWrites == 0 && sKills == 0);
-    sSe = 0;
+    GkSound_Quick(1);
+    Open(1);
+    CHECK(sDoubled == sLoaded && sDoubled > 1);
+    GkSound_Close();
+    sSe = sDoubled = 0;                 /* on another Mac nothing changes */
+    Open(1);
+    CHECK(!sDoubled);
+    GkSound_Close();
+    GkSound_Quick(0);
 }
 
 static void Play(void)

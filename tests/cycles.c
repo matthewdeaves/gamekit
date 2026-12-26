@@ -199,6 +199,7 @@ short GkSpeaker_Open(void) { return 1; }
 void GkSpeaker_Close(void) { }
 void GkSpeaker_Start(short voice, const GkSnd *s) { (void)voice; (void)s; }
 void GkSpeaker_Stop(short voice) { (void)voice; }
+unsigned char *GkSpeaker_Double(GkSnd *s, unsigned char *data) { (void)s; return data; }
 int GkSpeaker_Hum(const unsigned char *loop) { return loop != 0; }
 
 static void Hums(void)
@@ -282,11 +283,14 @@ static void Passes(void)
 /* What gk_se.c does in a tick of an effect */
 static void Effect(void)
 {
-    static unsigned char in[TUNE_SLOW], words[740];
+    static unsigned char in[2 * TUNE_SLOW], words[740];
     unsigned from = (unsigned)Ask(3, 0);
 
     GkSnd_Words(words, in, TUNE_SLOW);
     Within("an effect, a tick", (unsigned)Ask(3, 0) - from - sEmpty, 5);
+    from = (unsigned)Ask(3, 0);
+    GkSnd_Double_Words(words, in);
+    Within("an effect of 370 samples, a tick", (unsigned)Ask(3, 0) - from - sEmpty, 3);
 }
 
 void Sim_Main(int a, int b)

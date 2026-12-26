@@ -47,7 +47,7 @@ music=$(ls src/studio/* src/core/tune*.[ch] src/core/touch.h src/platform/gk_tun
 all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*.[ch] src/platform/mac/enter/*)
 # shellcheck disable=SC2046,SC2086
 {
-    part "the plain part and the Mac" 3450 \
+    part "the plain part and the Mac" 3490 \
         $(echo $all $music | tr ' ' '\n' | sort | uniq -u | grep -v '^src/studio\|font8x8')
     part "music" 2240 $music
     part "SDL2" 1000 src/platform/sdl/*

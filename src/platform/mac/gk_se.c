@@ -75,8 +75,9 @@ static volatile short sHum = -1;        /* which of them; -1: none */
 static volatile short sFresh;           /* it is another, though the number be the same */
 
 /* The next tick, made in the last */
-static unsigned char sTick[GK_SND_TICK];
+static unsigned char sTick[2 * GK_SND_TICK];
 static const unsigned char *volatile sFrom;      /* it is there; NULL: as the hardware has it */
+static int sDouble;             /* it is one of 370 samples */
 static int sLate;               /* not yet: the tune puts it into the words itself */
 static short sSame;             /* what it holds: SILENCE, or 0 and 1 a loop */
 static volatile short sQuiet;   /* ticks of silence so far; 0 keeps the driver */
@@ -93,6 +94,11 @@ static void Copy(void)
     unsigned char *words = SOUND_WORDS;
     const GkNextTick next = sNext;
 
+    if (sDouble) {              /* quicker, so it begins the next tick with fewer words */
+        GkSnd_Double_Words(words, sFrom);
+        LAST_BYTE = words[2 * GK_SND_LEAD - 2];
+        return;
+    }
     if (!sLate) {
         GkSnd_Words(words + 2 * LEAD, sFrom, FIRST);
         GkSnd_Words(words, sFrom + FIRST, GK_SND_TICK - FIRST);
@@ -102,12 +108,15 @@ static void Copy(void)
 
 static void Make_Effect(long n)
 {
-    if (n >= GK_SND_TICK) {     /* mull-ignore: cxx_ge_to_gt, equal is equal */
-        n = GK_SND_TICK;
+    const long tick = sEffect.tick;
+
+    sDouble = tick > GK_SND_TICK;
+    if (n >= tick) {            /* mull-ignore: cxx_ge_to_gt, equal is equal */
+        n = tick;
         sFrom = sEffect.at;
     } else {
         memcpy(sTick, sEffect.at, (size_t)n);
-        memset(sTick + n, 128, (size_t)(GK_SND_TICK - n));      /* mull-ignore: cxx_sub_to_add, the sanitizer stops */
+        memset(sTick + n, 128, (size_t)(tick - n));      /* mull-ignore: cxx_sub_to_add, the sanitizer stops */
     }
     sEffect.at += n;
     sEffect.length -= n;
@@ -121,6 +130,7 @@ static void Make(void)
     int made = 0;
 
     sFrom = sTick;
+    sDouble = 0;
     if (n <= 0 && sNext) made = (*sNext)(sTick, 0);
     sLate = made == GK_WORDS;
     if (n > 0 || made) {
@@ -136,7 +146,7 @@ static void Make(void)
     }
     sFresh = 0;
     sSame = hum;
-    if (hum < 0) memset(sTick, 128, sizeof(sTick));
+    if (hum < 0) memset(sTick, 128, GK_SND_TICK);
     else sFrom = sLoop[hum];
 }
 
@@ -250,6 +260,7 @@ void GkSe_Effect(const GkSnd *s)
     }
     sQuiet = 0;                 /* mull-ignore: cxx_assign_const, any number below LINGER does */
     sEffect.at = s->at;
+    sEffect.tick = s->tick;
     sEffect.length = s->length;
     Go();
 }
@@ -263,6 +274,20 @@ void GkSe_Hum(const unsigned char *loop)
     sHum = (short)(loop ? other : SILENCE);
     sFresh = 1;
     if (loop) Go();
+}
+
+unsigned char *GkSe_Double(GkSnd *s, unsigned char *data)
+{
+    const Handle h = RecoverHandle((Ptr)data);
+    const long head = (long)(s->at - data);
+
+    HUnlock(h);
+    SetHandleSize(h, head + 2 * s->length);     /* too little: it is as it was */
+    MoveHHi(h);
+    HLock(h);
+    s->at = (unsigned char *)*h + head;
+    if (GetHandleSize(h) >= head + 2 * s->length) GkSnd_Double(s);
+    return (unsigned char *)*h;
 }
 
 /* ---- The tune ---- */

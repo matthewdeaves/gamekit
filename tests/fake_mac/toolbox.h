@@ -66,6 +66,7 @@ void MoveHHi(Handle h);
 void HLock(Handle h);
 void HUnlock(Handle h);
 long GetHandleSize(Handle h);
+void SetHandleSize(Handle h, long size);
 
 /* Files */
 enum { fsRdPerm = 1, fsWrPerm = 2 };

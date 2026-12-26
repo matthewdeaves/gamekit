@@ -20,6 +20,7 @@ static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
 static short sSamples, sVoices, sOff;
 static short sHum, sHalves;     /* whether one was asked for, and how soft */
+static int sQuick;
 static int sHeard;              /* this machine has one */
 #define LOOKS (GK_SND_TICK / 23 + 1)
 static signed char sLooks[LOOKS];       /* every 23rd sample of it, the last too */
@@ -33,11 +34,14 @@ static void Load(Sample *s, short id)
     if (s->data == 0) return;
     if (GkSnd_Read(&s->snd, s->data, size)) {
         s->ticks = (unsigned long)(s->snd.length * GK_TICKS_A_SEC / GK_SND_RATE + 1);
+        if (sQuick) s->data = GkSpeaker_Double(&s->snd, s->data);
         return;
     }
     GkData_Free(s->data);
     s->data = 0;
 }
+
+void GkSound_Quick(int on) { sQuick = on; }
 
 short GkSound_Open(short first, const unsigned char *rank, short count)
 {

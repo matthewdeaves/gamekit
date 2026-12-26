@@ -67,6 +67,12 @@ short GkSpeaker_Open(void)
     return GK_VOICES;
 }
 
+unsigned char *GkSpeaker_Double(GkSnd *s, unsigned char *data)
+{
+    (void)s;
+    return data;
+}
+
 void GkSpeaker_Start(short voice, const GkSnd *s)
 {
     Set(voice, s->at, s->length);

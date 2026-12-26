@@ -102,6 +102,11 @@ static void Write_Out(const GkSnd *s)
     (void)PBWriteAsync(&sWrite);
 }
 
+unsigned char *GkSpeaker_Double(GkSnd *s, unsigned char *data)
+{
+    return sSe ? GkSe_Double(s, data) : data;
+}
+
 void GkSpeaker_Start(short voice, const GkSnd *s)
 {
     if (sSe) {
