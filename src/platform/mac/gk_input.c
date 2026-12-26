@@ -15,6 +15,7 @@
 
 #define LOOK_EVERY 30           /* ticks, in play */
 #define A_PASS 8                /* events, so that a pass has an end */
+#define DRY (-1)
 #define QUEUE 32                /* the system's queue has fewer */
 #define CODE_SHIFT   0x38       /* the right one too, as the system tells it */
 #define CODE_OPTION  0x3A
@@ -92,7 +93,8 @@ static int Waiting(void)
 
     /* mull-ignore-next: cxx_assign_const,cxx_lt_to_le,cxx_post_inc_to_post_dec, it ends sooner or later */
     for (n = 0; e != NULL && n < QUEUE; n++) {
-        if (e->evtQWhat == keyDown || e->evtQWhat == mouseDown) return 1;
+        if (e->evtQWhat == keyDown || e->evtQWhat == mouseDown
+            || (sPressed && e->evtQWhat == mouseUp)) return 1;
         e = (const EvQEl *)e->qLink;
     }
     return 0;
@@ -171,6 +173,20 @@ static int Take_Click(GkEvent *out, const EventRecord *e)
     return 0;
 }
 
+/* Where and when it went up: the hand may have gone on since. */
+static int Take_Up(GkEvent *out, const EventRecord *e)
+{
+    Point p = e->where;
+
+    if (!sPressed || GkMac_Window() == NULL) return 0;
+    sPressed = 0;
+    GkMac_ToPicture(&p);
+    out->what = GK_RELEASE;
+    out->x = p.h;
+    out->y = p.v;
+    return 1;
+}
+
 static int Take_Update(GkEvent *out, WindowPtr w)
 {
     int lost;
@@ -178,6 +194,7 @@ static int Take_Update(GkEvent *out, WindowPtr w)
     BeginUpdate(w);
     lost = w == GkMac_Window() && GkMac_Exposed();
     EndUpdate(w);
+    if (w == GkMac_Window()) GkMac_Mend();
     out->what = GK_REDRAW;
     return lost;
 }
@@ -199,6 +216,7 @@ static int Take(GkEvent *out, const EventRecord *e)
           (unsigned long)e->when);
     switch (e->what) {
     case mouseDown: return Take_Click(out, e);
+    case mouseUp:   return Take_Up(out, e);
     case keyDown:
     case autoKey:   return Take_Key(out, e);
     case updateEvt: return Take_Update(out, (WindowPtr)e->message);
@@ -210,8 +228,10 @@ static int Take(GkEvent *out, const EventRecord *e)
 /* ---- The pointer ---- */
 
 /* Read directly: no time is given away for it. Whether something covers the
- * picture takes a Mac SE longer than all the rest, so that comes last. */
-static int Take_Pointer(GkEvent *out)
+ * picture takes a Mac SE longer than all the rest, so that comes last. A release is
+ * told from here only if its event was lost, to a menu or another program: `dry`, the
+ * queue holds it no more. */
+static int Take_Pointer(GkEvent *out, int dry)
 {
     static Point last;
     GkKeys keys;
@@ -221,7 +241,7 @@ static int Take_Pointer(GkEvent *out)
     if (GkMac_Window() == NULL) return 0;       /* gk_screen is closed */
     GkMac_Mouse(&p);
     moved = p.h != last.h || p.v != last.v;
-    if ((!moved && (!sPressed || Button())) || GkScreen_Covered()) return 0;
+    if ((!moved && (!sPressed || !dry || Button())) || GkScreen_Covered()) return 0;
     GkInput_Keys(keys);
     Begin(out, GK_IS_DOWN(keys, CODE_SHIFT),
           GK_IS_DOWN(keys, CODE_OPTION) | GK_IS_DOWN(keys, CODE_CONTROL),
@@ -239,12 +259,12 @@ static int Take_Pointer(GkEvent *out)
 int GkInput_Next(GkEvent *out, int flags)
 {
     static unsigned long looked;
-    static short left = A_PASS;             /* events left in this pass */
+    static short left = A_PASS;             /* events left in this pass; DRY: there are no more */
     unsigned long now = GkTime_Ticks();
     EventRecord e;
 
     if (left == A_PASS && (flags & GK_BUSY) && now - looked < LOOK_EVERY
-        && !Waiting()) left = 0;
+        && !Waiting()) left = DRY;
     while (left > 0) {
         /* idle, the first may wait a tick: other programs get the time */
         long sleep = left == A_PASS && !(flags & GK_BUSY);
@@ -253,16 +273,16 @@ int GkInput_Next(GkEvent *out, int flags)
         /* a held key would never let a pass in play run dry */
         if (!WaitNextEvent(flags & GK_BUSY ? everyEvent & ~autoKeyMask
                                            : everyEvent, &e, sleep, NULL)) {
-            left = 0;
+            left = DRY;
         } else {
             left--;
-            if (Take(out, &e)) {
+            if (Take(out, &e) && (out->what != GK_RELEASE || (flags & GK_MOUSE))) {
                 if (out->what == GK_PRESS) sPressed = (short)(flags & GK_MOUSE);
                 return 1;
             }
         }
     }
-    if ((flags & GK_MOUSE) && Take_Pointer(out)) return 1;
+    if ((flags & GK_MOUSE) && Take_Pointer(out, left == DRY)) return 1;
     left = A_PASS;
     GkMac_Bar(flags & GK_BUSY);
     return 0;

@@ -16,6 +16,7 @@ int GkMac_System(short menu, short item);
 
 /* and to gk_screen.c */
 int  GkMac_Exposed(void);               /* the window is wanted again; 1: by the game */
+void GkMac_Mend(void);                  /* after EndUpdate */
 void GkMac_Suspend(int away);           /* another program came or went */
 void GkMac_ToPicture(Point *p);         /* from the screen's coordinates */
 void GkMac_Mouse(Point *p);             /* where it is now, in the picture's */

@@ -107,7 +107,7 @@ typedef struct {
 } EventRecord;
 typedef struct EvQEl { struct EvQEl *qLink; short evtQWhat; } EvQEl;
 typedef struct { EvQEl *qHead; } QHdr;
-enum { mouseDown = 1, keyDown = 3, autoKey = 5, updateEvt = 6, osEvt = 15 };
+enum { mouseDown = 1, mouseUp, keyDown = 3, autoKey = 5, updateEvt = 6, osEvt = 15 };
 enum { everyEvent = 0xFFFF, mDownMask = 2, keyDownMask = 8, autoKeyMask = 0x20 };
 enum { cmdKey = 0x100, shiftKey = 0x200, optionKey = 0x800, controlKey = 0x1000 };
 enum { charCodeMask = 0xFF, keyCodeMask = 0xFF00, resumeFlag = 1, suspendResumeMessage = 1 };

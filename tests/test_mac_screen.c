@@ -652,6 +652,7 @@ static void Away_And_Back(const GkPic *p, int direct)
     CHECK(!GkScreen_Covered() && (sBar != BAR) == hidden && !(hidden && sStrip));
     sShields = 0;
     CHECK(GkMac_Exposed() == direct);
+    GkMac_Mend();
     if (!direct) CHECK(Same(p, 0, 0, p->w, p->h));
     else CHECK(!sShields && Black(sX + 7, sY + 2));         /* the game draws all of it */
     if (sX >= 2) CHECK(Black(sX - 2, sY));          /* black around it */
@@ -674,10 +675,10 @@ static void In_Front(const GkPic *p)
     if (!GkScreen_Direct()) CHECK(!Same(p, 0, 0, p->w, p->h));  /* not over it */
     sOurs.visRgn[0]->at[40][40] = 1;
     if (GkScreen_Direct()) return;
-    GkMac_Bar(1);                       /* the pass ends, and it is gone */
+    GkMac_Mend();                       /* the update ends, and it is gone */
     CHECK(Same(p, 0, 0, p->w, p->h));
     memset(sGlass, 0x99, sizeof(sGlass));
-    GkMac_Bar(1);
+    GkMac_Mend();
     CHECK(!Same(p, 0, 0, p->w, p->h));  /* once is enough */
     sFront = &other;                    /* a box of the game's over it, and then a Show */
     (void)GkMac_Exposed();
@@ -975,8 +976,8 @@ static void No_Room(void)
     Switch_On(&kMachine[3]);            /* a Mac II with System 6 */
     CHECK(Open(0, &pic) && !pic.deep && strstr(GkScreen_Why(), "32-Bit QuickDraw"));
     GkScreen_Close();
-    Switch_On(&kMachine[2]);            /* too small, which nothing cures */
-    CHECK(Open(0, &pic) && !pic.deep && !GkScreen_Why()[0]);
+    Switch_On(&kMachine[2]);            /* a Color Classic */
+    CHECK(Open(0, &pic) && !pic.deep && strstr(GkScreen_Why(), "640 x 480"));
     GkScreen_Close();
 }
 

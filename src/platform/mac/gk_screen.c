@@ -26,7 +26,6 @@ static short sColourQD;
 static short sLeft, sTop;       /* of the picture in the window */
 static short sAway, sHidden;    /* the program; the pointer */
 static short sPassed;           /* some of the screen did not come out of sPic */
-static short sHoles;            /* an update came, and is not mended yet */
 
 /* one of these: a colour picture, a black and white one for CopyBits, or the
  * screen's own memory with or without sPic a buffer before it */
@@ -171,7 +170,8 @@ static const char *Hint(long quickdraw)
     const short depth = Big_Depth();
 
     if (quickdraw < gestalt32BitQD) return "Black and white: colours need System 7 or 32-Bit QuickDraw.";
-    if (depth > 0 && depth < 8) return "Set the monitor to 256 colours: now it shows fewer.";
+    if (depth == 0) return "Black and white: colours need a screen of 640 x 480.";
+    if (depth < 8) return "Set the monitor to 256 colours: now it shows fewer.";
 #if !defined(__powerpc__) && !defined(__ppc__)
     if (depth > 8) return "Set the monitor to 256 colours: that is much faster.";
 #endif
@@ -264,7 +264,7 @@ void GkScreen_Close(void)
     sColours = NULL;
     sBuffer = NULL;
     sGlass = NULL;
-    sChanged.n = sOthers = sPassed = sHoles = 0;
+    sChanged.n = sOthers = sPassed = 0;
     GkFull_Leave();
 }
 
@@ -401,20 +401,6 @@ static void Show(const Source *from, const GkArea *a, short n)
 
 static const Source kOurs = { &sPic, 0, 0 };
 
-/* All of the picture after an update, sHoles. CopyBits minds what is in front, and for which part
- * the update is; for the glass it is time when nothing is there and the update is over. */
-static void Mend(void)
-{
-    GkArea all;
-
-    if (sGlass && GkScreen_Covered()) return;
-    sHoles = 0;
-    all.x = all.y = 0;
-    all.w = sPic.w;
-    all.h = sPic.h;
-    Show(&kOurs, &all, 1);
-}
-
 void GkScreen_Show_From(const GkPic *from, short x, short y, const GkArea *to)
 {
     Source s;
@@ -466,7 +452,6 @@ static void Change_Colours(void)
 
 void GkScreen_Show(void)
 {
-    if (sHoles) Mend();
     if (sOthers && !GkScreen_Covered()) Change_Colours();      /* not another's */
     /* a new page: time to see to it that nothing floats above it */
     if (sPic.deep && sChanged.n == 1 && sChanged.a[0].h == sPic.h) GkFull_Keep();
@@ -518,7 +503,6 @@ void GkMac_Bar(int busy)
     Point p;
     int show = 0;
 
-    if (sHoles) Mend();
     if (sWorld == NULL || sAway || (!busy && Button())) return;
     if (!busy && !sHidden) {
         SetPort(sWindow);
@@ -528,16 +512,28 @@ void GkMac_Bar(int busy)
     GkFull_Bar(show);
 }
 
-/* Black, and on it the picture, unless the game must draw it. */
+/* Black, and on it the picture, unless the game must draw it. CopyBits minds what is in
+ * front, and for which part the update is; the glass waits for GkMac_Mend. */
 int GkMac_Exposed(void)
 {
+    GkArea all;
+
     SetPort(sWindow);
     ForeColor(blackColor);
     PaintRect(&sWindow->portRect);
     if (GkScreen_Direct() || sPassed) return 1;
-    sHoles = 1;
-    Mend();
+    all.x = all.y = 0;
+    all.w = sPic.w;
+    all.h = sPic.h;
+    if (sGlass) GkScreen_Touched(0, 0, sPic.w, sPic.h);
+    else Show(&kOurs, &all, 1);
     return 0;
+}
+
+/* The glass, once nothing is in front. Whatever leaves it brings an update. */
+void GkMac_Mend(void)
+{
+    if (sGlass && !GkScreen_Covered()) GkScreen_Show();
 }
 
 void GkMac_Suspend(int away)
@@ -545,5 +541,5 @@ void GkMac_Suspend(int away)
     sAway = (short)away;
     GkFull_MenuBar(away);
     if (away) (void)GkScreen_Pointer(1);
-    if (sHoles) Mend();
+    GkMac_Mend();
 }

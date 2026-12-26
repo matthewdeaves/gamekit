@@ -32,7 +32,7 @@ static struct Window sMenus;
 static GrafPtr sPort = &sOurs;
 static MenuHookUPP sHook, sDrag;
 static void (*sUndo)(void);
-static int sUpps, sWorked;
+static int sUpps, sWorked, sMended;
 static long sA5 = 1;            /* the program's own; a desk accessory may have another */
 
 /* ---- The rest of the platform ---- */
@@ -42,6 +42,7 @@ WindowPtr GkMac_Window(void) { return sOpen; }
 int GkMac_System(short menu, short item) { return menu == APPLE && item > 2 ? ++sOpened : 0; }
 void GkMac_Bar(int busy) { sBars++; sBusy = busy; }
 int GkMac_Exposed(void) { CHECK(sBegun == sEnded + 1); sUpdates++; return sDirect; }
+void GkMac_Mend(void) { CHECK(sBegun == sEnded); sMended++; }
 void GkMac_Suspend(int away) { sAway = away; }
 void GkMac_ToPicture(Point *p) { CHECK(sOpen); p->h -= LEFT; p->v -= TOP; }
 void GkMac_Mouse(Point *p) { *p = sMouse; GkMac_ToPicture(p); }
@@ -406,6 +407,54 @@ static void Quick(void)
     CHECK(!One(&e, GK_BUSY | GK_MOUSE));
 }
 
+static void Post_At(short what, int x, unsigned long when)
+{
+    Post(what, 0, 0);
+    sQueue[sWaiting - 1].where.h = (short)(x + LEFT);
+    sQueue[sWaiting - 1].when = when;
+}
+
+static int Told(int flags, int what, int x, unsigned long when)
+{
+    GkEvent e;
+
+    return Take_One(&e, flags) && e.what == what && e.x == x && e.when == when && e.y == 80 - TOP;
+}
+
+/* Each release after its press, with the place and the time that it had, though the
+ * hand went on. */
+static void Each_Release(void)
+{
+    GkEvent e;
+    int i;
+
+    while (Take_One(&e, GK_BUSY | GK_MOUSE)) {}
+    sWaiting = sTaken = 0;
+    for (i = 0; i < 6; i++) {
+        Post_At(mouseDown, 40 * i, 800UL + i);
+        Post_At(mouseUp, 40 * i + 7, 850UL + i);
+    }
+    for (i = 0; i < 6; i++) {
+        CHECK(Told(GK_BUSY | GK_MOUSE, GK_PRESS, 40 * i, 800UL + i));
+        CHECK(Told(GK_BUSY | GK_MOUSE, GK_RELEASE, 40 * i + 7, 850UL + i));
+        if (i == 3) CHECK(!Take_One(&e, GK_BUSY | GK_MOUSE));   /* a pass has eight */
+    }
+    CHECK(!One(&e, GK_BUSY | GK_MOUSE));
+    Post_At(mouseDown, 40, 900);
+    CHECK(Told(GK_BUSY | GK_MOUSE, GK_PRESS, 40, 900) && !Take_One(&e, GK_BUSY));
+    Post_At(mouseUp, 41, 901);          /* asked for at the press, and not now: it is gone */
+    CHECK(!One(&e, 0) && !One(&e, GK_MOUSE));
+    Post_At(mouseUp, 41, 901);          /* of a press that the game never saw */
+    CHECK(!One(&e, GK_MOUSE));
+    /* one that comes in play is asked for at once, and not taken from the pointer */
+    sButton = true;
+    Post_At(mouseDown, 40, 902);
+    CHECK(Told(GK_BUSY | GK_MOUSE, GK_PRESS, 40, 902) && !Take_One(&e, GK_BUSY | GK_MOUSE));
+    sButton = false;
+    Post_At(mouseUp, 44, 903);
+    CHECK(Told(GK_BUSY | GK_MOUSE, GK_RELEASE, 44, 903) && !One(&e, GK_BUSY | GK_MOUSE));
+}
+
 static void Clicks_Elsewhere(void)
 {
     GkEvent e;
@@ -449,7 +498,7 @@ static void Windows_And_Programs(void)
     Post(updateEvt, (unsigned long)&sOurs, 0);
     CHECK(One(&e, 0) && e.what == GK_REDRAW && sUpdates == 2);
     Post(updateEvt, (unsigned long)&sTheirs, 0);
-    CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3);
+    CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3 && sMended == 2);
     Post(osEvt, 1UL << 24, 0);
     CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
     memset(keys, 0xFF, sizeof(keys));
@@ -511,6 +560,7 @@ TESTS(Mac_Input)
     Dragged();
     Released();
     Quick();
+    Each_Release();
     Clicks_Elsewhere();
     No_Picture();
     Windows_And_Programs();
