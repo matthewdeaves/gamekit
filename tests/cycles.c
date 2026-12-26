@@ -28,6 +28,7 @@
 static unsigned char sScreen[ROW * HIGH], sBuffer[ROW * HIGH];
 static unsigned char sCell[32 * 8];
 static const GkPic kScreen = { sScreen, ROW, 512, HIGH, 0 };
+static const GkPic kDeep = { sScreen, 176, 176, 120, 1 };      /* a part of a colour one */
 static unsigned sFrom, sEmpty;
 
 /* the C beside the assembler, see twins.c */
@@ -112,6 +113,9 @@ static void Text(void)
     BOTH("20 letters between bytes", GkFont_Text, (&kScreen, 19, 40, kLine, GK_BLACK, GK_WHITE, 1));
     BOTH("3 letters", GkFont_Text, (&kScreen, 16, 40, "120", GK_BLACK, GK_WHITE, 1));
     BOTH("3 letters between bytes", GkFont_Text, (&kScreen, 19, 40, "120", GK_BLACK, GK_WHITE, 1));
+    COST("20 letters in 8 bits", GkFont_Text(&kDeep, 5, 40, kLine, GK_BLACK, GK_WHITE, 1));
+    COST("20 letters in 8 bits over a picture", GkFont_Text(&kDeep, 5, 40, kLine, GK_BLACK, GK_NO_PAPER, 1));
+    COST("10 large letters in 8 bits", GkFont_Text(&kDeep, 5, 40, kLine + 10, GK_BLACK, GK_WHITE, 2));
     BOTH("20 large letters", GkFont_Text, (&kScreen, 16, 40, kLine, GK_BLACK, GK_WHITE, 2));
 }
 
@@ -131,6 +135,7 @@ static void Rest(void)
     BOTH("fill 24 x 16 at 8", GkPic_Fill, (&kScreen, 8, 16, 24, 16, GK_BLACK));
     BOTH("fill 100 x 1 at 5", GkPic_Fill, (&kScreen, 5, 16, 100, 1, GK_WHITE));
     BOTH("fill the screen", GkPic_Fill, (&kScreen, 0, 0, 512, HIGH, GK_WHITE));
+    COST("fill 64 x 64 in 8 bits", GkPic_Fill(&kDeep, 16, 16, 64, 64, GK_BLACK));
     COST("frame 64 x 64", GkPic_Frame(&kScreen, 16, 16, 64, 64, GK_BLACK));
     COST("dirty, a new one", GkDirty_Add(&dirty, 20, 20, 16, 16));
     COST("dirty, joined", GkDirty_Add(&dirty, 30, 24, 16, 16));

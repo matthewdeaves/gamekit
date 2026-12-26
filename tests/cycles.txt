@@ -1,15 +1,15 @@
-cell 16, on the word grid: 2328, in C: 3046
-cell 16, off it by 5: 2906, in C: 3366
-cell 16, off it by 12: 3354, in C: 3814
-cell 24, on it: 3088, in C: 4078
-cell 24, off it by 12: 4696, in C: 10104
-cell 32, on it: 3848, in C: 5110
-cell 32, off it by 5: 7314, in C: 13160
-cell 32, over the left edge: 5696, in C: 15320
-cell 32, over the right edge: 6174, in C: 12116
-cell 32 of two sheets, on it: 4098, in C: 5110
-cell 24 without a mask, on it: 2768, in C: 3234
-cell 24 without a mask, off it by 12: 3868, in C: 6904
+cell 16, on the word grid: 2328, in C: 5662
+cell 16, off it by 5: 2906, in C: 5822
+cell 16, off it by 12: 3354, in C: 6046
+cell 24, on it: 3088, in C: 8062
+cell 24, off it by 12: 4696, in C: 10270
+cell 32, on it: 3848, in C: 10462
+cell 32, off it by 5: 7314, in C: 13406
+cell 32, over the left edge: 5696, in C: 15406
+cell 32, over the right edge: 6174, in C: 12248
+cell 32 of two sheets, on it: 4098, in C: 10462
+cell 24 without a mask, on it: 2768, in C: 4402
+cell 24 without a mask, off it by 12: 3868, in C: 6702
 copy 16 x 16: 902, in C: 4978
 copy 24 x 24: 1476, in C: 7766
 copy 48 x 24: 1634, in C: 9350
@@ -18,18 +18,22 @@ copy 128 x 64: 6726, in C: 32806
 copy 64 x 64 in 8 bits: 25826, in C: 50088
 copy the screen: 108942, in C: 265816
 copy 512 x 100 out of 1024: 32340, in C: 78024
-20 letters: 6884, in C: 45410
-20 letters over a picture: 8820, in C: 45376
-20 letters between bytes: 12134, in C: 46992
-3 letters: 1988, in C: 7658
-3 letters between bytes: 4478, in C: 7892
-20 large letters: 14238, in C: 211318
-fill 64 x 64: 4962, in C: 7436
-fill 16 x 16 at 7: 1240, in C: 1584
-fill 200 x 20 at 19: 3104, in C: 5762
-fill 24 x 16 at 8: 1222, in C: 1558
-fill 100 x 1 at 5: 864, in C: 1392
-fill the screen: 80792, in C: 156988
+20 letters: 6944, in C: 44510
+20 letters over a picture: 8868, in C: 44468
+20 letters between bytes: 12182, in C: 46104
+3 letters: 2070, in C: 7620
+3 letters between bytes: 4560, in C: 7854
+20 letters in 8 bits: 94696
+20 letters in 8 bits over a picture: 86732
+10 large letters in 8 bits: 177620
+20 large letters: 14284, in C: 205480
+fill 64 x 64: 4962, in C: 7444
+fill 16 x 16 at 7: 1236, in C: 1576
+fill 200 x 20 at 19: 3108, in C: 5762
+fill 24 x 16 at 8: 1210, in C: 1566
+fill 100 x 1 at 5: 864, in C: 1396
+fill the screen: 80796, in C: 156988
+fill 64 x 64 in 8 bits: 55084
 frame 64 x 64: 6508
 dirty, a new one: 664
 dirty, joined: 998
@@ -38,7 +42,7 @@ put 16: 326
 put 32: 396
 get 32: 346
 tidy a name: 936
-a line of 33 letters with a number and a name: 6734
+a line of 33 letters with a number and a name: 6738
 music, a tick of 2 voices and a drum: 21924
 music, a tick of 1 voice: 12508
 music, unheard, 3 notes begin: 4638
@@ -53,11 +57,11 @@ music, the demo's, looked over when it is loaded: 25610
 music, the demo's, a tick on average: 21561
 music, the demo's, the dearest tick: 37134
 an effect, a tick: 6444
-GkInput_Next, nothing new: 706
-GkInput_Next, the mouse too, at rest: 1018
+GkInput_Next, nothing new: 730
+GkInput_Next, the mouse too, at rest: 1042
 GkInput_Next, the mouse moved: 2134
 GkInput_Keys: 368
 GkScreen_Covered: 106
-GkScreen_Show, 32 x 24 out of the buffer: 2414
-GkScreen_Show, six of them: 11852
-GkScreen_Touched and _Show without a buffer: 292
+GkScreen_Show, 32 x 24 out of the buffer: 2438
+GkScreen_Show, six of them: 11876
+GkScreen_Touched and _Show without a buffer: 316

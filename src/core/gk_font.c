@@ -20,6 +20,11 @@ static const unsigned char *Letter(char c)
     return kGkFont[n < GK_FONT_COUNT ? n : '?' - GK_FONT_FIRST];
 }
 
+static const unsigned char kDouble[16] = {      /* 4 bits, each twice */
+    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
+    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
+};
+
 #ifdef FOR_68000
 /* In gk_font_68000.S. On whole bytes small letters go straight into the picture.
  * All others go into a room on the stack first, columns of eight words, 16 pixels
@@ -80,11 +85,6 @@ static void Bits(const GkPic *to, short x, short y, const char *text, short n,
     }
 }
 #else
-static const unsigned char kDouble[16] = {      /* 4 bits, each twice */
-    0x00, 0x03, 0x0C, 0x0F, 0x30, 0x33, 0x3C, 0x3F,
-    0xC0, 0xC3, 0xCC, 0xCF, 0xF0, 0xF3, 0xFC, 0xFF
-};
-
 /* What the assembler draws, for every other machine: byte by byte across the text,
  * a letter's `left` highest bits in the byte at `top`, the others in the next */
 static void Bits(const GkPic *to, short x, short y, const char *text, short n,
@@ -113,21 +113,27 @@ static void Bits(const GkPic *to, short x, short y, const char *text, short n,
 }
 #endif
 
+/* A dot is a byte */
 static void Deep(unsigned char *top, const char *text, short n, short size,
                  short row, short ink, short paper)
 {
-    short side = (short)(8 * size), half = (short)(size - 1), r, b;
+    const short side = (short)(8 * size), skip = (short)(row - side);
+    short r, b;
 
     for (; n > 0; n--, top += side) {
         const unsigned char *g = Letter(*text++);
         unsigned char *p = top;
 
-        for (r = 0; r < side; r++, p += row)
-            for (b = 0; b < side; b++) {
-                short colour = (g[r >> half] & (128U >> (b >> half))) ? ink : paper;
+        for (r = 0; r < side; r++, p += skip) {
+            const unsigned char bits = g[size == 2 ? r >> 1 : r];
+            short dots = (short)(size == 2
+                ? kDouble[bits >> 4] << 8 | kDouble[bits & 15] : bits << 8);
 
-                if (colour != GK_NO_PAPER) p[b] = (unsigned char)colour;
+            for (b = side; b > 0; b--, p++, dots = (short)(dots * 2)) {
+                if (dots < 0) *p = (unsigned char)ink;
+                else if (paper != GK_NO_PAPER) *p = (unsigned char)paper;
             }
+        }
     }
 }
 
@@ -139,8 +145,8 @@ void GkFont_Text(const GkPic *to, short x, short y, const char *text,
 
     if (y < 0 || y + side > to->h) return;
     for (; x < 0 && *text; text++) x = (short)(x + side);
-    room = (short)(to->w - x);          /* and not x + side, which may not fit in a short */
-    for (n = 0; text[n] && room >= side; n++) room = (short)(room - side);
+    room = (short)((to->w - x) >> (size + 2));  /* 8 or 16 dots a letter */
+    for (n = 0; n < room && text[n]; n++) {}
     if (n == 0) return;
     if (to->deep) {
         Deep(to->bits + (long)to->rowBytes * y + x, text, n, size, to->rowBytes, ink, paper);
