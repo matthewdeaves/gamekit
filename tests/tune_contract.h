@@ -86,6 +86,34 @@ static void Break_Ends_With_It(void)
     CHECK(Is_Heard());
 }
 
+/* Said after a GkTune_Play it is the new piece's, whether that sounds yet or not. */
+static void Break_Of_The_New(void)
+{
+    GkTune_Play(GK_SILENCE, 0);
+    CHECK(Silence_Comes());
+    GkTune_Play(LOOPS, 0);                      /* both between two ticks */
+    GkTune_Break(6000);
+    CHECK(Silence_Comes());
+    GkTune_Break(0);
+    CHECK(Is_Heard());
+    GkTune_On(0);
+    GkTune_Play(LOOPS, 0);
+    GkTune_Break(6000);
+    GkTune_On(1);
+    CHECK(Silence_Comes());
+    GkTune_Break(0);
+    CHECK(Is_Heard());
+    GkTune_Play(LOOPS, 40);                     /* what sounds fades, and then */
+    GkTune_Break(6000);
+    CHECK(Loudest(24) > 0);
+    (void)Loudest(24);
+    CHECK(Silence_Comes());
+    GkTune_Play(LOOPS, 40);
+    GkTune_Break(6000);
+    GkTune_Play(LOOPS, 0);                      /* not that one's */
+    CHECK(Is_Heard());
+}
+
 static void Off_And_On(void)
 {
     GkTune_On(0);
@@ -147,6 +175,7 @@ static void Contract(void)
     Given();
     Said_Before();
     Break_Ends_With_It();
+    Break_Of_The_New();
     Off_And_On();
     Fades_And_Ends();
     Closed_Is_Silent();

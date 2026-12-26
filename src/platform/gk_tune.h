@@ -15,8 +15,8 @@
 #define GK_TUNE_MOST 64         /* pieces; more do not build: gk_music() */
 
 /* After GkSound_Open, before GkSound_Close; all the memory is taken here, some
- * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where music takes an eighth of the
- * time while it sounds, or what GkTune_Spare allows, and fewer voices play. With
+ * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where one voice takes 12 to
+ * 20 % of the time while it sounds, whatever GkTune_Spare says, and all of them 18 to 23. With
  * GK_SILENCE nothing of it runs. GK_TUNE_NONE, 0: no music here, the other calls do
  * nothing or give 0. There was too little memory, or it is a Mac II or later without Sound
  * Manager 3, as with System 7.0. */
@@ -39,10 +39,11 @@ void GkTune_Layers(short bits);
  * While a piece sounds it is measured, and where a bar ends it loses voices, the
  * composer's last ones first, until it fits; one always stays. It has them back
  * after GkTune_Open. Where only the player waits, say 400. On a Mac SE 125 is one
- * voice, 200 two. A PC does its work beforehand and loses none. */
+ * voice, 200 two; what the interrupt takes besides is not in it. A PC does its work beforehand and loses none. */
 void GkTune_Spare(short thousandths);
 
-/* Silence in what sounds, its time goes on; 0 ends one that was said before. */
+/* Silence in what sounds, its time goes on; 0 ends one that was said before. After a
+ * GkTune_Play it is the new piece's, from where that begins. */
 void GkTune_Break(short ticks);
 
 void GkTune_Volume(short percent);      /* of the sounds'; not on a Mac SE */

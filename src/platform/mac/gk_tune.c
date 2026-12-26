@@ -41,6 +41,13 @@ static volatile short sWaits;   /* sNext comes after the fade */
 
 /* ---- At interrupt level ---- */
 
+/* A break that was said after an order waits for its piece, as Tune_Start ends all others. */
+static void Rest(void)
+{
+    if (sBreak >= 0) Tune_Break(&sTune, sBreak);
+    sBreak = -1;                        /* nothing said; mull-ignore: cxx_assign_const, as all below 0 */
+}
+
 static void Begin(void)
 {
     sWaits = 0;
@@ -48,6 +55,7 @@ static void Begin(void)
     Tune_Start(&sTune, &sBank, sPiece[sNext.piece]);
     Tune_Take(&sTune, sNext.take);
     Tune_Layers(&sTune, (unsigned char)sLayers);
+    Rest();
     sHas = sVoices + sNext.piece;
     /* mull-ignore-next: cxx_gt_to_ge, equal is equal */
     if (*sHas > sTune.voices) *sHas = sTune.voices;
@@ -84,8 +92,7 @@ static void Obey(void)
         Tune_Fade(&sTune, sNext.fade);
     }
     Tune_Layers(&sTune, (unsigned char)sLayers);
-    if (sBreak >= 0) Tune_Break(&sTune, sBreak);
-    sBreak = -1;                        /* nothing said; mull-ignore: cxx_assign_const, as all below 0 */
+    if (!sWaits) Rest();
 }
 
 static int Next(unsigned char *out, short last)
@@ -206,6 +213,7 @@ void GkTune_Play(short piece, short fade)
     sOrder.piece = piece;
     sOrder.fade = fade;
     sOrder.take = sTake;
+    sBreak = -1;                        /* that was the last piece's; mull-ignore: cxx_assign_const, as all below 0 */
     sGiven = 1;
     if (!sOff && piece >= 0 && !sOut->running()) sOut->go(Next);
 }

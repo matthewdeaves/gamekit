@@ -28,6 +28,7 @@ static struct {
     int take;                   /* for `next` */
     int heard;                  /* the layers until the bar ends */
     long at, bar, toBar, rest;  /* samples */
+    long owed;                  /* the rest of `next` */
     float fade, level, open;    /* fade: a sample's part of it */
     float gain[STUDIO_LAYERS];
 } sNow;
@@ -72,7 +73,8 @@ static void Begin(void)
     sNow.piece = sNow.next;
     sNow.next = -1;                     /* mull-ignore: cxx_assign_const, all below 0 are none */
     sNow.fade = 0;
-    sNow.rest = 0;
+    sNow.rest = sNow.owed;
+    sNow.owed = 0;
     if (sNow.piece < 0) return;
     shape = &kGkTunes.shape[sNow.piece];
     sNow.level = 1;
@@ -208,6 +210,7 @@ void GkTune_Play(short piece, short fade)
     if (piece >= 0) Shelf_Want(&sShelf, piece);     /* before the others */
     SDL_LockAudioDevice(sDevice);
     sNow.next = piece;
+    sNow.owed = 0;
     sNow.take = sSaid.take;
     if (!sSaid.off && sNow.piece >= 0 && Shelf_Ready(&sShelf, sNow.piece))
         /* mull-ignore-next: cxx_gt_to_ge,cxx_lt_to_le, 1 / 0 is not less than anything, and equal is equal */
@@ -239,7 +242,7 @@ void GkTune_Break(short ticks)
 {
     GK_GIVEN(ticks >= 0);
     SDL_LockAudioDevice(sDevice);
-    sNow.rest = Samples_Of(ticks);
+    *(sNow.fade > 0 ? &sNow.owed : &sNow.rest) = Samples_Of(ticks);
     SDL_UnlockAudioDevice(sDevice);
 }
 
