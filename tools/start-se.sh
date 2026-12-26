@@ -27,8 +27,8 @@ set -eu
 macs=$(cd "${MACS:?a folder with MacSE.ROM and se.hfs}" && pwd)
 model=${MODEL:-MacSE}
 case $model in
-MacII*) system=${SYSTEM:-ii.hfs} memory=8M screen=640x480x8 ;;
-*)      system=${SYSTEM:-se.hfs} memory=4M screen= ;;
+MacII*) system=${SYSTEM:-ii.hfs} memory=8M screen=640x480x8 odd= ;;
+*)      system=${SYSTEM:-se.hfs} memory=4M screen= odd=--report-odd-access ;;    # only a 68000 minds
 esac
 for file in "$model.ROM" "$system"; do
     [ -f "$macs/$file" ] || { echo "$0: no $file in $macs" >&2; exit 2; }
@@ -58,21 +58,21 @@ if docker run --rm --network none --cpu-shares 64 --cpus 1 --memory 1g \
         fi
         humount
         maxivmac --headless --silent --model="$4" --rom="/macs/$4.ROM" --ram="$6" \
-            ${7:+--screen="$7"} --speed="$1" --eth=none --report-odd-access --dbg-script=script.dbg \
+            ${7:+--screen="$7"} --speed="$1" --eth=none $8 --dbg-script=script.dbg \
             /tmp/system.hfs /tmp/program.hfs >said 2>&1
         [ -n "$3" ] || exit 0
         hmount /tmp/program.hfs >/dev/null
         hcopy -t ":$3" /tmp/report
         humount
         tr "\r" "\n" </tmp/report >report' \
-    sh "${SPEED:-0}" "${FREE:-}" "${4:-}" "$model" "$system" "$memory" "$screen"; then
+    sh "${SPEED:-0}" "${FREE:-}" "${4:-}" "$model" "$system" "$memory" "$screen" "$odd"; then
     :
 else
     tail -12 "$out/said"
     echo "on a $model: FAILED, see $out"
     exit 1
 fi
-if [ -z "$screen" ]; then
+if [ -n "$odd" ]; then
     # The ROM makes one such access at the start: without it nobody has looked
     grep -aq "^odd access: " "$out/said" || { echo "the emulator does not report odd addresses" >&2; exit 2; }
     # Its own floppy driver reads its cell at $E19 now and then, whatever program runs
