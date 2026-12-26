@@ -42,7 +42,7 @@ put 16: 326
 put 32: 396
 get 32: 346
 tidy a name: 936
-a line of 33 letters with a number and a name: 6738
+a line of 33 letters with a number and a name: 6746
 music, a tick of 2 voices and a drum: 21924
 music, a tick of 1 voice: 12508
 music, unheard, 3 notes begin: 4638

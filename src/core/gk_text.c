@@ -87,13 +87,14 @@ int GkText_Form(char *to, long size, const char *form, ...)
 
     *to = 0;
     va_start(all, form);
-    for (; *form; form++) {
+    while (*form) {
         if (*form == '%') {
             to = Put_Value(to, last, ++form, &all);
             form += *form == 'l';       /* and its d */
         } else {
             to = Put_Letter(to, last, *form);
         }
+        form++;
         if (!to) break;
     }
     va_end(all);                        /* leave-out: nothing with GCC, but C wants it */
