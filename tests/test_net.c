@@ -62,6 +62,37 @@ static void In_Order(void)
     CHECK(!GkNet_Next(&sNet));
 }
 
+/* The clock goes over its end. */
+static void Over_The_End(void)
+{
+    GkNet_Open(&sNet, 40, 0, 1);
+    sNet.now = 0UL - 100;
+    GkNet_Link(&sNet, 0, 1, 1);
+    Send(0, 1, 1, 0);                   /* due 60 before the end */
+    CHECK(!GkNet_Next(&sNet));
+    sNet.now += 40;
+    CHECK(Number(GkNet_Next(&sNet)) == 1);
+    sNet.now += 50;                     /* 10 before it */
+    Send(0, 1, 2, 0);                   /* due 30 behind it */
+    GkNet_Link(&sNet, 0, 1, 1);         /* it is, already */
+    sNet.delay = 5;
+    Send(0, 1, 3, 0);                   /* would be there first */
+    sNet.now += 39;
+    CHECK(!GkNet_Next(&sNet));
+    sNet.now++;
+    CHECK(Number(GkNet_Next(&sNet)) == 2 && Number(GkNet_Next(&sNet)) == 3);
+    GkNet_Open(&sNet, 40, 0, 1);
+    sNet.now = 0UL - 10;
+    GkNet_Link(&sNet, 0, 1, 1);
+    Send(0, 1, 4, 0);
+    GkNet_Link(&sNet, 0, 1, 0);         /* lost, and what comes next need not wait for it */
+    GkNet_Link(&sNet, 0, 1, 1);
+    sNet.delay = 1;
+    Send(0, 1, 5, 0);
+    sNet.now++;
+    CHECK(Number(GkNet_Next(&sNet)) == 5);
+}
+
 /* How 1,000 fast ones arrive: of each number how many, and how many too late */
 static void Fast(short loss, int *none, int *twice, int *late)
 {
@@ -184,6 +215,7 @@ TESTS(Net)
     Clocks();
     Delayed();
     In_Order();
+    Over_The_End();
     Lost_And_Found();
     Too_Much();
     Poor_And_Still();

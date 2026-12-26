@@ -25,7 +25,8 @@ typedef struct {
 } GkPacket;
 
 typedef struct {
-    unsigned long now;                  /* the test's clock, in its own steps */
+    unsigned long now;                  /* the test's clock, in its own steps; set it before
+                                           the first link, and only forward from then on */
     unsigned long delay;                /* these two may change at any time */
     short loss;                         /* percent */
     short waiting;

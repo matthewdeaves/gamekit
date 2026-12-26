@@ -40,6 +40,9 @@ void GkNet_Rate(GkNet *net, short node, short percent)
     net->start[node] += was - GkNet_Clock(net, node);
 }
 
+/* Also when the clock went over its end in between */
+static int Is_Before(unsigned long a, unsigned long b) { return (long)(a - b) < 0; }
+
 static void Remove(GkNet *net, short i)
 {
     const short which = net->turn[i];
@@ -53,6 +56,8 @@ void GkNet_Link(GkNet *net, short a, short b, int on)
 {
     short i;
 
+    /* nothing is under way to be behind of */
+    if (on && !net->linked[a][b]) net->last[a][b] = net->last[b][a] = net->now;
     net->linked[a][b] = net->linked[b][a] = (unsigned char)(on != 0);
     for (i = net->waiting; i-- > 0;) {
         const GkPacket *p = &net->packet[net->turn[i]];
@@ -101,7 +106,7 @@ void GkNet_Send(GkNet *net, short from, short to, short type,
     p.len = len;
     p.due = net->now + net->delay;
     if (!fast) {                        /* never before an earlier one */
-        if (p.due < net->last[from][to]) p.due = net->last[from][to];
+        if (Is_Before(p.due, net->last[from][to])) p.due = net->last[from][to];
         net->last[from][to] = p.due;
         Put(net, &p, bytes);
         return;
@@ -123,7 +128,8 @@ const GkPacket *GkNet_Next(GkNet *net)
     for (i = 0; i < net->waiting; i++) {
         const GkPacket *p = &net->packet[turn[i]];
 
-        if (p->due > net->now || net->still[p->to] || (out && p->due >= out->due)) continue;
+        if (Is_Before(net->now, p->due) || net->still[p->to]) continue;
+        if (out && !Is_Before(p->due, out->due)) continue;
         out = p;
         first = i;
     }
