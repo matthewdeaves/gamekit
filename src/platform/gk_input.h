@@ -17,7 +17,9 @@ enum {
                                    Quit is an item of the game's own menu */
 };
 
-/* `key` is the letter as typed, or one of these. ` is Esc: some Macs have none.
+/* `key` is the letter as typed, or one of these; 0: another key, as F1, Home or an
+ * accent, which `code` tells apart: any key is a GK_KEY. ` is Esc: some Macs have none.
+ * With Option or Control a Mac gives another letter or 0, a PC the plain one.
  * On a PC Ctrl-Q or Cmd-Q is GK_QUIT, and Alt-Return, which gives no event,
  * changes between a window and the whole screen. */
 enum {
@@ -51,10 +53,9 @@ int GkInput_Next(GkEvent *e, int flags);
 
 /* While the player holds a menu, a pop-up or a window he drags, a Mac's system keeps the
  * program, and after some seconds the others in a network take it for gone. `work` is then
- * called again and again, and 0 ends that. It hears and answers the network; it draws
- * nothing, and asks for no events. A PC's system keeps nobody: there nothing calls it. A game
- * that asks the Mac for its events itself gives 0 when another program comes to the
- * front, and `work` again when it is back: GkInput_Next does so. */
+ * called again and again; it hears and answers the network, draws nothing and asks for no
+ * events. 0 ends that: a game that asks the Mac for its events itself gives 0 when another
+ * program comes in front, and `work` when it is back. A PC never calls it. */
 void GkInput_Meanwhile(void (*work)(void));
 
 /* The keys that are down now, a bit for each of a Mac's key codes; none while

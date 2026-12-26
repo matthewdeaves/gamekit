@@ -421,7 +421,9 @@ static void Own_Keys(void)
     CHECK(Key('~', GK_CODE_SPACE));
     Push_Letter('~', KMOD_LALT);
     CHECK(Key('~', GK_CODE_SPACE));
-    Push_Letter(127, KMOD_LALT);
+    Push_Letter(0xE9, KMOD_LALT);
+    CHECK(Key(0, GK_CODE_SPACE));
+    Push_Key(SDL_SCANCODE_LALT, KMOD_LALT, 0);
     CHECK(None(GK_BUSY));
     SDL_SetModState(KMOD_NONE);
 }
@@ -453,8 +455,21 @@ static void More_Keys(void)
 
     Push_Text("`");
     CHECK(Next(&e, GK_BUSY) && e.key == GK_ESC);
-    Push_Text("\xC3\xA9");
+    Push_Key(SDL_SCANCODE_E, 0, 0);
+    Push_Text("\xC3\xA9");               /* an accent: a key, and no letter */
+    CHECK(Key(0, 0x0E) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_F5, 0, 0);    /* the first and the last such code but the arrows */
+    CHECK(Key(0, 0x60) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_F1, 0, 0);
+    CHECK(Key(0, 0x7A) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_F1, KMOD_LALT, 0);
+    CHECK(Key(0, 0x7A));
+    SDL_SetModState(KMOD_NONE);
+    Push_Key(SDL_SCANCODE_PRINTSCREEN, 0, 0);   /* no Mac has it */
     CHECK(None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_KP_9, 0, 0);          /* it types, and that comes by itself */
+    Push_Text("9");
+    CHECK(Key('9', 0x5C) && None(GK_BUSY));
     Push_Key(SDL_SCANCODE_5, KMOD_LCTRL, 0);
     CHECK(Next(&e, GK_BUSY) && e.key == '5' && e.code == 23
           && e.held == GK_OPTION);

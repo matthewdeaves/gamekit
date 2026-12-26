@@ -250,11 +250,25 @@ static void Digits_And_Held(void)
     CHECK(Key(&e, 0xC1, 18, optionKey) && e.key == '1' && e.held == GK_OPTION);
     CHECK(Key(&e, 0x1F, 25, controlKey) && e.key == '9' && e.held == GK_OPTION);
     CHECK(Key(&e, 0xBC, 29, optionKey) && e.key == '0');
-    CHECK(Key(&e, 0xC1, 18, 0) && e.key == 0xC1);
+    CHECK(Key(&e, 0xC1, 18, 0) && !e.key);      /* typed so, it is no letter here */
     Post(autoKey, 'x', 0);
     CHECK(One(&e, 0) && e.again && e.key == 'x');
     Post(autoKey, 'x', 0);
     CHECK(!One(&e, GK_BUSY));
+}
+
+/* Home, End, Help, page up and down, the function keys, forward delete, an accent: a key,
+ * and no letter; and all that gk_input.h names is itself. */
+static void Any_Key(void)
+{
+    static const unsigned char kNone[] = { 0, 1, 2, 4, 5, 7, 10, 11, 12, 14, 16, 26, 127, 128, 0x8E, 255 };
+    static const unsigned char kNamed[] = { GK_ENTER, GK_DELETE, GK_TAB, GK_RETURN, GK_ESC,
+        GK_LEFT, GK_RIGHT, GK_UP, GK_DOWN, ' ', '~' };
+    GkEvent e;
+    unsigned i;
+
+    for (i = 0; i < sizeof(kNone); i++) CHECK(Key(&e, kNone[i], 0x73, 0) && !e.key);
+    for (i = 0; i < sizeof(kNamed); i++) CHECK(Key(&e, kNamed[i], 0x24, 0) && e.key == kNamed[i]);
 }
 
 static void Menus(void)
@@ -463,6 +477,7 @@ TESTS(Mac_Input)
     Keys();
     Plus();
     Digits_And_Held();
+    Any_Key();
     Menus();
     Apple_Menu();
     Menu_Bar();

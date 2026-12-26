@@ -40,6 +40,7 @@ static const unsigned char kCode[] = {
     SDL_SCANCODE_RIGHT, SDL_SCANCODE_DOWN, SDL_SCANCODE_UP
 };
 #define CODES ((int)sizeof(kCode))
+#define CODE_F5 0x60            /* from here on none types: function keys, Home, End ... */
 
 /* The keys that type no letter */
 static const struct { unsigned char scan, key; } kOther[] = {
@@ -88,18 +89,19 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
         out->key = kOther[i].key;
         return 1;
     }
+    if (out->code >= CODE_F5 && out->code != GK_CODE_NONE) return 1;
     sTyping = out->code;
-    out->key = (unsigned char)key;      /* with these keys no text comes */
-    return (out->held & GK_OPTION) && key >= ' ' && key <= '~';
+    out->key = (unsigned char)(key <= '~' ? key : 0);   /* with these keys no text comes */
+    return (out->held & GK_OPTION) && key >= ' ' && !(key & SDLK_SCANCODE_MASK);
 }
 
 static int Take_Text(GkEvent *out, const char *text)
 {
     unsigned char c = (unsigned char)text[0];
 
-    if (c < ' ' || c > '~' || (out->held & GK_OPTION)) return 0;
+    if (c < ' ' || (out->held & GK_OPTION)) return 0;
     out->what = GK_KEY;
-    out->key = (unsigned char)(c == '`' ? GK_ESC : c);
+    out->key = (unsigned char)(c == '`' ? GK_ESC : c <= '~' ? c : 0);
     out->code = sTyping;
     out->again = sAgain;
     return 1;

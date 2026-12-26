@@ -107,6 +107,13 @@ static int Take_Menu(GkEvent *out, long choice)
     return out->menu != 0 && !GkMac_System(out->menu, out->item);
 }
 
+/* What gk_input.h names, or 0: Home comes as 1, F1 as 16, an accent as 128 and more. */
+static unsigned char Named(unsigned char c)
+{
+    if ((c >= ' ' && c <= '~') || (c >= GK_ESC && c <= GK_DOWN)) return c;
+    return c == GK_ENTER || c == GK_DELETE || c == GK_TAB || c == GK_RETURN ? c : 0;
+}
+
 static int Take_Key(GkEvent *out, const EventRecord *e)
 {
     static const unsigned char kDigit[10] = {   /* the keys 0 to 9 */
@@ -118,7 +125,7 @@ static int Take_Key(GkEvent *out, const EventRecord *e)
     if (e->modifiers & cmdKey)
         return e->what == keyDown && Take_Menu(out, MenuKey((char)key));
     out->what = GK_KEY;
-    out->key = key;
+    out->key = Named(key);
     out->again = (unsigned char)(e->what == autoKey);
     out->code = (unsigned char)((e->message & keyCodeMask) >> 8);
     for (n = 0; n < 4; n++)             /* mull-ignore: cxx_lt_to_le, the sanitizer stops */
