@@ -738,12 +738,14 @@ static void Load(const char *path)
         t = file + B4(s + 16);
         str = file + B4(file + B4(file + 32) + B4(s + 24) * 40 + 16);
         sym = calloc(B4(s + 20) / 16, sizeof(*sym));
+        if (!sym) exit(2);
         for (k = 0; k < B4(s + 20) / 16; k++, t += 16) {
             if ((t[12] & 15) != 2 && !((t[12] & 15) == 0 && t[12] >> 4 == 1)) continue;
             sym[syms].at = B4(t + 4);
             sym[syms].size = B4(t + 8);
             sym[syms++].name = (const char *)str + B4(t);
         }
+        break;                          /* there is one table */
     }
 }
 static int ByAt(const void *a, const void *b)

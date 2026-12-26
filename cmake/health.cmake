@@ -1,6 +1,7 @@
 # What a repo is measured by, one for all our games. Whatever is over a limit fails.
 #   include(${GAMEKIT_DIR}/cmake/health.cmake)
-#   gk_tidy(FROM file.c... SEES -Ifolder...)        as often as the flags differ
+#   gk_tidy([ANALYZE] FROM file.c... SEES -Ifolder...)      as often as the flags differ;
+#                                                   ANALYZE: gcc -fanalyzer too
 #   gk_health(SOURCES src tests tools SCRIPTS tools/box.sh...)
 # and cmake --build <dir> --target health: complexity 15, 80 lines a function, 7
 # parameters (as many as a copy between two pictures has); no function that nothing
@@ -17,16 +18,21 @@ include_guard()
 
 # A file is looked at again when it or a header is another than the last time.
 function(gk_tidy)
-    cmake_parse_arguments(A "" "" "FROM;SEES" ${ARGN})
+    cmake_parse_arguments(A "ANALYZE" "" "FROM;SEES" ${ARGN})
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.h
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.h)
     foreach(file ${A_FROM})
+        set(analyze)
+        if(A_ANALYZE)
+            set(analyze COMMAND gcc -std=gnu99 -O1 -fanalyzer -Werror -c -o /dev/null ${A_SEES} ${file})
+        endif()
         string(REPLACE "/" "_" done ${file})
         set(done ${CMAKE_CURRENT_BINARY_DIR}/tidy_${done}.ok)
         # strcpy and the like are not wrong by themselves, and C89 has no others
         add_custom_command(OUTPUT ${done} DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${file} ${headers}
             COMMAND clang-tidy --quiet --warnings-as-errors=*
                 --checks=-clang-analyzer-security.insecureAPI.* ${file} -- -std=gnu99 ${A_SEES}
+            ${analyze}
             COMMAND ${CMAKE_COMMAND} -E touch ${done}
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} VERBATIM)
         set_property(DIRECTORY APPEND PROPERTY GK_TIDIED ${done})

@@ -1,0 +1,67 @@
+cell 16, on the word grid: 2324
+cell 16, off it by 5: 2902
+cell 16, off it by 12: 3350
+cell 24, on it: 3084
+cell 24, off it by 12: 4696
+cell 32, on it: 3844
+cell 32, off it by 5: 7314
+cell 32, over the left edge: 5696
+cell 32, over the right edge: 6170
+cell 32 of two sheets, on it: 4094
+cell 24 without a mask, on it: 2764
+cell 24 without a mask, off it by 12: 3868
+copy 16 x 16: 902
+copy 24 x 24: 1464
+copy 48 x 24: 1622
+copy 64 x 64: 4154
+copy 128 x 64: 6714
+copy 64 x 64 in 8 bits: 25814
+copy the screen: 108906
+copy 512 x 100 out of 1024: 32312
+20 letters: 6884
+20 letters over a picture: 8808
+20 letters between bytes: 12122
+3 letters: 1976, because the count of letters that fit is a shift: 20 letters win 276 by it, 3 lose 30; the rest is what letters in 8 bits, twice as fast, took of the registers
+3 letters between bytes: 4466, because of the same
+20 letters in 8 bits: 94696
+20 letters in 8 bits over a picture: 86732
+10 large letters in 8 bits: 177620
+20 large letters: 14226
+fill 64 x 64: 4962
+fill 16 x 16 at 7: 1236
+fill 200 x 20 at 19: 3100
+fill 24 x 16 at 8: 1210
+fill 100 x 1 at 5: 860
+fill the screen: 80788
+fill 64 x 64 in 8 bits: 55084
+frame 64 x 64: 6500
+dirty, a new one: 664
+dirty, joined: 998
+put 8: 232, because GkWire_Read lends constant bytes, and each Put must ask
+put 16: 292, because GkWire_Read lends constant bytes, and each Put must ask
+put 32: 358, because GkWire_Read lends constant bytes, and each Put must ask
+get 32: 342, because tests/cycles.c, not the routine, changed in 1312115: one instruction, as on other lines
+tidy a name: 936
+a line of 33 letters with a number and a name: 6734
+music, a tick of 2 voices and a drum: 21924
+music, a tick of 1 voice: 12508
+music, unheard, 3 notes begin: 4638
+music, the same in format 3: 4824
+music, a tick of 1 voice, to the hardware: 13822
+music, a tick unheard: 1326
+another hum, halved once: 5582
+music, a tick to the hardware: 6460
+GkSound_Hum, a motor's next loop: 6522
+GkSound_Hum, the same again: 804
+music, the demo's, looked over when it is loaded: 25610
+music, the demo's, a tick on average: 21561
+music, the demo's, the dearest tick: 37134
+an effect, a tick: 6444
+GkInput_Next, nothing new: 706
+GkInput_Next, the mouse too, at rest: 1010, because a release that the queue lost is told of only when the queue is dry
+GkInput_Next, the mouse moved: 2134
+GkInput_Keys: 364, because tests/cycles.c, not the routine, changed in 1312115: one instruction, as on other lines
+GkScreen_Covered: 106
+GkScreen_Show, 32 x 24 out of the buffer: 2414
+GkScreen_Show, six of them: 11852
+GkScreen_Touched and _Show without a buffer: 292
