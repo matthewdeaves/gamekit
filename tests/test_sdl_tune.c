@@ -248,10 +248,20 @@ static void Short_Piece(void)
     Studio_Close(s);
 }
 
+/* Opened, and the loudest sample is so many percent */
+static int At_Volume(int percent)
+{
+    int i, k = 0;
+
+    CHECK(Open_Tunes());
+    GkTune_Play(MUSIC_BALL, 0);
+    Mix(1000);
+    for (i = 0; i < 1000; i++) if (sLayer[0][i] > sLayer[0][k]) k = i;
+    return sLayer[0][k] > 100 && Near(100 / percent * sOut[k], sLayer[0][k]);
+}
+
 TESTS(Sdl_Tune)
 {
-    int i, k;
-
     Make_Expected();
     Short_Piece();
     None();
@@ -272,12 +282,10 @@ TESTS(Sdl_Tune)
     CHECK(Same(0, 1000, 0, 1) == 1000);
     GkTune_Volume(50);
     GkTune_Close();
-    GkTune_Volume(50);
-    CHECK(Open_Tunes());
-    GkTune_Play(MUSIC_BALL, 0);
-    Mix(1000);
-    for (i = k = 0; i < 1000; i++) if (sLayer[0][i] > sLayer[0][k]) k = i;
-    CHECK(sLayer[0][k] > 100 && Near(2 * sOut[k], sLayer[0][k]));
+    CHECK(At_Volume(50));               /* said before it was closed */
+    GkTune_Close();
+    GkTune_Volume(25);
+    CHECK(At_Volume(25));               /* and while it was */
     GkTune_Volume(100);
     GkTune_Close();
     Contract();

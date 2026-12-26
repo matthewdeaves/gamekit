@@ -194,11 +194,13 @@ static void Other_Colours(void)
     CHECK(Seen());
 }
 
-/* A dot that was drawn comes into the window. */
-static int Touched_Is_Shown(void)
+/* A dot that was drawn, and nobody said so; and at first nothing is there to show. */
+static int Untouched_Is_Shown(void)
 {
     int before, after, shown = sPresents;
 
+    GkScreen_Show();
+    CHECK(sPresents == shown);
     GkPic_Fill(&sPic, 0, 0, sPic.w, sPic.h, GK_WHITE);
     GkScreen_Touched(0, 0, sPic.w, sPic.h);
     GkScreen_Show();
@@ -225,7 +227,7 @@ static void No_Colours(void)
     ask.direct = 0;
     CHECK(GkScreen_Open(&ask, &sPic));
     CHECK(!sPic.deep && sPic.w == GK_SMALL_W && sPic.h == GK_SMALL_H);
-    CHECK(!Touched_Is_Shown());
+    CHECK(!Untouched_Is_Shown());
     GkScreen_Touched(0, 0, 16, 16);
     GkScreen_Show();
     CHECK(Seen());                              /* and is black */
@@ -798,7 +800,7 @@ static void Again(void)
         if (i == 2) CHECK(SDL_GetNumAllocations() == was);
         was = SDL_GetNumAllocations();
         CHECK(Open(0, &sPic));
-        CHECK(!Touched_Is_Shown());
+        CHECK(!Untouched_Is_Shown());
     }
 }
 
