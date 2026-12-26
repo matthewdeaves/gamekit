@@ -248,7 +248,14 @@ After e8c3dd5 (26 December 2026).
   system keeps the program, and after 8 s the others take this player for gone. Now `work`
   runs meanwhile: it polls the network and answers, draws nothing and asks for no events.
   Deep Ping's `While_Menu` and `Watch_Menu` in `mac/main.c` go, with the `LMSetMenuHook` at
-  its end; Chess Barons, whose menus and `DragWindow` are its own, calls it once at the start.
+  its end; Chess Barons, whose event loop is its own, calls `GkInput_Meanwhile(0)` when it is suspended and
+  `GkInput_Meanwhile(work)` at the start and when it is back: else its `work` would be called
+  from the menus of the other program.
+  While another program is in front `GkInput_Next` keeps the hooks out, so `work` runs only for the
+  game's own menus; and it always has the game's A5.
+- With no memory for its callback the Sound Manager's channel is not opened: `GkTune_Open`
+  gives 0, where a Power Macintosh played 0.13 s and then nothing.
+- `gk_net`: `net.now` may go over the end of an unsigned long. Set it before the first link.
 - `GkText_Form(GK_FIELD(line), "%s: %d of %ld", name, n, all)` as `sprintf`, but it knows
   `%s`, `%d`, `%ld`, `%c` and `%%` only, and never writes past the field. The compiler
   checks the arguments. 33 letters take a Mac SE 0.9 ms. `GkText_Cut()` counts what was cut
