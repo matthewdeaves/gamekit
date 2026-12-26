@@ -43,6 +43,7 @@ What has one user when all six are on one version goes back.
 | `gk_screen.h` | `GkScreen_Direct`, `GkScreen_Pointer` | Deep Ping, Tiny Thunder, GameKit |
 | `gk_screen.h` | `GkScreen_Show_From` | nobody yet; made for Tiny Thunder's race and Chess Barons' pages |
 | `gk_sound.h` | `GkSound_Close`, `GkSound_On`, `GkSound_Open` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
+| `gk_sound.h` | `GkSound_Quick` | FuseBots, 404 / 693 ticks in its bench, not 404 / 695 with its own filler; open to Battle Clans, 2 % while a blow sounds |
 | `gk_sound.h` | `GkSound_Hum` | Tiny Thunder, Midnight Freight, GameKit |
 | `gk_sound.h` | `GkSound_Play` | FuseBots, Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_speaker.h` | `GkSpeaker_Close`, `GkSpeaker_Hum`, `GkSpeaker_Open`, `GkSpeaker_Start`, `GkSpeaker_Stop` | GameKit |
@@ -67,7 +68,6 @@ What a game still has of its own though GameKit has the same, and why:
 
 | Game | Its own | GameKit's | Why, and what is to be done |
 |---|---|---|---|
-| FuseBots | `src/sound_mac.c`, the driver of the SE (`Fill` and around it) | `gk_sound`, `gk_se` | older than GameKit's, which came from it and takes 5 % of the time, not 20: move |
 | FuseBots | `src/input*.c`, `src/renderer*.c` | `gk_input`, `gk_screen` | four players on one keyboard, and 64-pixel art on a PC: stay |
 | Chess Barons | `mac/leave.c`, `mac/sound.c`, the opening half of `mac/gfx_mac.c`, `mac/files.c` | `gk_leave`, `gk_sound`, `gk_screen`, `gk_file` | written before GameKit: move, one part a commit; the games' files that a player names stay |
 | Battle Clans | `mac/video.c`, `mac/fullscreen.c`, `mac/sound.c`, `src/rects.c` | `gk_screen`, `gk_full`, `gk_sound`, `gk_dirty` | copies out of FuseBots and Deep Ping from before GameKit: move |

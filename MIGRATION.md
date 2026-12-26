@@ -163,8 +163,8 @@ After 5b09fd7 (26 December 2026).
   not loaded, by its number or for want of memory: a line in the log. Whoever does not look
   changes nothing.
 - `GkSound_Quick(1)` before `GkSound_Open`: on a Mac SE a tick of an effect takes 3,436 cycles
-  to copy, not 6,444, for twice the memory: another 11 KB for each second. FuseBots alone
-  asked for it, and its SE filler goes; if no second game does, it goes back there.
+  to copy, not 6,444, for twice the memory: another 11 KB for each second. A sound that
+  finds no room for that stays as it is, but those loaded after it have less.
 - `gk_tidy(ANALYZE FROM ...)` has `gcc -fanalyzer` look at the files too. Without the word all
   is as it was.
 
