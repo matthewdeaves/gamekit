@@ -28,6 +28,11 @@ static Point sMouse;
 static Boolean sButton;
 static short sPart;
 static long sChoice;
+static struct Window sMenus;
+static GrafPtr sPort = &sOurs;
+static MenuHookUPP sHook, sDrag;
+static void (*sUndo)(void);
+static int sUpps, sWorked;
 
 /* ---- The rest of the platform ---- */
 
@@ -88,7 +93,23 @@ void SelectWindow(WindowPtr w) { sFront = w; }
 void SystemClick(const EventRecord *e, WindowPtr w) { (void)e; (void)w; sDeskClicks++; }
 void BeginUpdate(WindowPtr w) { (void)w; sBegun++; }
 void EndUpdate(WindowPtr w) { (void)w; sEnded++; }
-long MenuSelect(Point p) { (void)p; return sChoice; }
+/* A port of the Menu Manager's; the hook is asked while the button is down */
+long MenuSelect(Point p)
+{
+    (void)p;
+    sPort = &sMenus;
+    if (sHook) sHook(), sHook();
+    CHECK(sPort == &sMenus);
+    return sChoice;
+}
+void GetPort(GrafPtr *p) { *p = sPort; }
+void SetPort(GrafPtr p) { sPort = p; }
+MenuHookUPP NewMenuHookUPP(MenuHookUPP p) { sUpps++; return p; }
+DragGrayRgnUPP NewDragGrayRgnUPP(DragGrayRgnUPP p) { sUpps++; return p; }
+void LMSetMenuHook(MenuHookUPP p) { sHook = p; }
+void LMSetDragHook(DragGrayRgnUPP p) { sDrag = p; }
+void GkLeave_Do(void (*undo)(void)) { CHECK(!sUndo); sUndo = undo; }
+void GkLeave_Forget(void (*undo)(void)) { if (sUndo == undo) sUndo = NULL; }
 long MenuKey(char c) { return c == 'q' ? (129L << 16 | 5) : 0; }
 void HiliteMenu(short id) { CHECK(id == 0); sLit++; }
 /* ---- */
@@ -120,6 +141,27 @@ static int Key(GkEvent *e, int key, int code, unsigned short modifiers)
 {
     Post(keyDown, (unsigned long)(code << 8 | key), modifiers);
     return One(e, 0) && e->what == GK_KEY && e->code == code;
+}
+
+static void Work(void) { sWorked++; sPort = &sOurs; }
+
+/* While a menu is held the network goes on */
+static void Meanwhile(void)
+{
+    GkEvent e;
+
+    sPart = inMenuBar;
+    sChoice = 0;
+    GkInput_Meanwhile(Work);
+    GkInput_Meanwhile(Work);
+    CHECK(sUpps == 2 && sHook && sDrag == sHook && sUndo);
+    Post(mouseDown, 0, 0);
+    CHECK(!One(&e, 0) && sWorked == 2);
+    sUndo();                            /* the program ends */
+    CHECK(!sHook && !sDrag);
+    GkInput_Meanwhile(Work);
+    GkInput_Meanwhile(0);
+    CHECK(!sHook && !sDrag && !sUndo && sUpps == 2);
 }
 
 static void Keys(void)
@@ -389,6 +431,7 @@ TESTS(Mac_Input)
     No_Picture();
     Windows_And_Programs();
     Seldom();
+    Meanwhile();
     GkInput_Keys(keys);
     CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT) && !GK_IS_DOWN(keys, GK_CODE_RIGHT));
 }

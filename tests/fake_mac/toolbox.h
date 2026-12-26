@@ -82,6 +82,7 @@ OSErr HRename(short volume, long dir, ConstStr255Param from, ConstStr255Param to
 OSErr FSRead(short f, long *n, void *p);
 OSErr FSWrite(short f, long *n, const void *p);
 OSErr SetEOF(short f, long size);
+OSErr GetFPos(short f, long *at);
 OSErr FSClose(short f);
 OSErr FlushVol(void *name, short volume);
 
@@ -127,6 +128,12 @@ void SystemClick(const EventRecord *e, WindowPtr w);
 void BeginUpdate(WindowPtr w);
 void EndUpdate(WindowPtr w);
 long MenuSelect(Point p);
+typedef void (*MenuHookUPP)(void);
+typedef MenuHookUPP DragGrayRgnUPP;
+MenuHookUPP NewMenuHookUPP(MenuHookUPP p);
+DragGrayRgnUPP NewDragGrayRgnUPP(DragGrayRgnUPP p);
+void LMSetMenuHook(MenuHookUPP p);
+void LMSetDragHook(DragGrayRgnUPP p);
 long MenuKey(char c);
 void HiliteMenu(short id);
 MenuHandle GetMenuHandle(short id);

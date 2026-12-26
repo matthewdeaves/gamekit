@@ -49,6 +49,12 @@ typedef struct {
 enum { GK_BUSY = 1, GK_MOUSE = 2 };
 int GkInput_Next(GkEvent *e, int flags);
 
+/* While the player holds a menu, a pop-up or a window he drags, a Mac's system keeps the
+ * program, and after some seconds the others in a network take it for gone. `work` is then
+ * called again and again, and 0 ends that. It hears and answers the network; it draws
+ * nothing, and asks for no events. A PC's system keeps nobody: there nothing calls it. */
+void GkInput_Meanwhile(void (*work)(void));
+
 /* The keys that are down now, a bit for each of a Mac's key codes; none while
  * another program is in front. Without the system's leave: as fast as it gets. The
  * arrows of a Mac Plus, which have codes of their own there, come as these. */

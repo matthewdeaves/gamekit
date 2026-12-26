@@ -203,3 +203,5 @@ void GkInput_Keys(GkKeys keys)
         if (code != GK_CODE_NONE) keys[code >> 3] |= (unsigned char)(1 << (code & 7));
     }
 }
+
+void GkInput_Meanwhile(void (*work)(void)) { (void)work; }

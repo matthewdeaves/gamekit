@@ -1,11 +1,14 @@
 /* gk_input.c -- see gk_input.h. From Crown and Tusk mac/main.c 15eb569 and
  * Deep Ping mac/main.c 8a3c798. */
 #include <Events.h>
+#include <LowMem.h>
 #include <Menus.h>
 #include <OSUtils.h>
+#include <Quickdraw.h>
 #include <Windows.h>
 #include <string.h>
 #include "gk_input.h"
+#include "gk_leave.h"
 #include "gk_mac.h"
 #include "gk_screen.h"
 #include "gk_time.h"
@@ -202,6 +205,45 @@ int GkInput_Next(GkEvent *out, int flags)
     GkMac_Bar(flags & GK_BUSY);
     return 0;
 }
+
+/* ---- While the system keeps the program ---- */
+
+static void (*sWork)(void);
+
+/* The menu's own drawing goes on in the port that it left */
+static pascal void Held(void)
+{
+    GrafPtr port;
+
+    GetPort(&port);
+    sWork();
+    SetPort(port);
+}
+
+/* It must not outlive the program: the next one would call it. */
+static void Not_Held(void)
+{
+    LMSetMenuHook(NULL);
+    LMSetDragHook(NULL);
+}
+
+void GkInput_Meanwhile(void (*work)(void))
+{
+    static MenuHookUPP menu;
+    static DragGrayRgnUPP drag;
+
+    Not_Held();
+    GkLeave_Forget(Not_Held);
+    sWork = work;
+    if (work == NULL) return;
+    if (menu == NULL) menu = NewMenuHookUPP(Held);
+    if (drag == NULL) drag = NewDragGrayRgnUPP(Held);
+    LMSetMenuHook(menu);
+    LMSetDragHook(drag);
+    GkLeave_Do(Not_Held);
+}
+
+/* ---- */
 
 void GkInput_Keys(GkKeys keys)
 {

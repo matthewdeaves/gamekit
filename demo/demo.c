@@ -50,19 +50,6 @@ static unsigned char sLaunches;
 
 /* ---- Text ---- */
 
-/* A line has LETTERS + 1 bytes */
-static void Add(char *line, const char *text)
-{
-    (void)GkText_Add(line, LETTERS + 1, text);
-}
-
-static void Add_Number(char *line, const char *before, long n, const char *after)
-{
-    Add(line, before);
-    (void)GkText_Add_Number(line, LETTERS + 1, n);
-    Add(line, after);
-}
-
 static void Write_Line(short line, const char *text)
 {
     short y = (short)(line * 12), w = (short)(LETTERS * 8);
@@ -105,25 +92,22 @@ static void Behind(short x, short y, short w, short h)
 static void Draw_Page(void)
 {
     static const char *const kMusic[] = {
-        "",                             /* GkTune_Why says it */
+        "No music here: too little memory, or no Sound Manager 3",
         "M: music, slow here  L: its layer  E: its end",
         "M: music  L: its layer  E: its end"
     };
-    char line[LETTERS + 1] = "GameKit demo: ", name[24];
-    const char *why = GkScreen_Why()[0] ? GkScreen_Why() : GkTune_Why();
+    char line[LETTERS + 1], name[24];
+    const char *why = GkScreen_Why();
     short i;
 
     GkPic_Fill(&sPic, 0, 0, sPic.w, FIELD, GK_WHITE);
     Behind(0, FIELD, sPic.w, (short)(sPic.h - FIELD));
     GkScreen_Touched(0, 0, sPic.w, sPic.h);
-    Add_Number(line, "", sPic.w, " x ");
-    Add_Number(line, "", sPic.h, sPic.deep ? ", colours" : ", 1 bit");
-    Add(line, GkScreen_Direct() ? ", no buffer" : ", a buffer");
+    (void)GkText_Form(GK_FIELD(line), "GameKit demo: %d x %d, %s, %s buffer", sPic.w, sPic.h,
+                      sPic.deep ? "colours" : "1 bit", GkScreen_Direct() ? "no" : "a");
     Write_Line(LINE_TITLE, line);
-    line[0] = 0;
-    Add_Number(line, "Launch ", sLaunches, ", speed class ");
-    Add_Number(line, "", GkApp_Speed(), ", owner ");
-    Add(line, GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
+    (void)GkText_Form(GK_FIELD(line), "Launch %d, speed class %d, owner %s", sLaunches,
+                      GkApp_Speed(), GkApp_Owner(name, sizeof(name), GK_ASCII) ? name : "unknown");
     Write_Line(LINE_WHO, line);
     Write_Line(LINE_KEYS, "Space: bell  H: hum  S: sound  B: bench  D: buffer  C: evening");
     Write_Line(LINE_MUSIC, why[0] ? why : kMusic[sTunes]);
@@ -272,20 +256,19 @@ static void Bench(void)
         { "another hum", Shift_Gear }, { "a frame, a hum", Frame },
         { "other colours", Evening }
     };
-    char line[LETTERS + 1] = "";
+    char line[LETTERS + 1];
     unsigned long ticks;
     long n;
     short i;
 
     GkTune_Spare(IN_PLAY);
     n = Count(Frame, &ticks);
-    Add_Number(line, "cells a second: ", n * CELLS * 60 / (long)ticks, "");
+    (void)GkText_Form(GK_FIELD(line), "cells a second: %ld", n * CELLS * 60 / (long)ticks);
     GkReport_Line(line);
     for (i = 0; i < BENCHES; i++) {
         n = Count(kWhat[i].what, &ticks);
-        line[0] = 0;
-        Add(line, kWhat[i].name);
-        Add_Number(line, ": ", (long)(ticks * 16626UL / (unsigned long)n), " us");
+        (void)GkText_Form(GK_FIELD(line), "%s: %ld us", kWhat[i].name,
+                          (long)(ticks * 16626UL / (unsigned long)n));
         GkReport_Line(line);
     }
     GkReport_Line(GkReport_Save(REPORT) & GK_REPORT_SAVED
@@ -300,6 +283,16 @@ static void Bench(void)
 
 /* ---- What happened ---- */
 
+static unsigned long sHeldFrom, sHeldLast;
+static long sCalls;
+
+/* A menu is held: a game would hear its network here. */
+static void Held(void)
+{
+    sHeldLast = GkTime_Ticks();
+    if (sCalls++ == 0) sHeldFrom = sHeldLast;
+}
+
 static void Note(const GkEvent *e)
 {
     static const char *const kWhat[] = {
@@ -310,15 +303,15 @@ static void Note(const GkEvent *e)
     short i;
 
     if (e->what == GK_MOVE) return;
-    Add(line, kWhat[e->what]);
-    if (e->what == GK_KEY) Add_Number(line, "", e->key, ", ");
-    if (e->what == GK_KEY) Add_Number(line, "code ", e->code, e->again ? " again" : "");
-    if (e->what == GK_MENU) Add_Number(line, "", e->menu, ", ");
-    if (e->what == GK_MENU) Add_Number(line, "", e->item, "");
-    if (e->what == GK_PRESS || e->what == GK_RELEASE) {
-        Add_Number(line, "", e->x, ", ");
-        Add_Number(line, "", e->y, "");
-    }
+    (void)GkText_Copy(GK_FIELD(line), kWhat[e->what]);
+    if (e->what == GK_KEY)
+        (void)GkText_Form(GK_FIELD(line), "key %d, code %d%s", e->key, e->code, e->again ? " again" : "");
+    if (e->what == GK_MENU)
+        (void)GkText_Form(GK_FIELD(line), "menu %d, %d, held for %ld ticks, %ld calls", e->menu,
+                          e->item, (long)(sHeldLast - sHeldFrom), sCalls);
+    sCalls = 0;
+    if (e->what == GK_PRESS || e->what == GK_RELEASE)
+        (void)GkText_Form(GK_FIELD(line), "%s%d, %d", kWhat[e->what], e->x, e->y);
     for (i = 0; i < EVENTS - 1; i++) (void)GkText_Copy(GK_FIELD(sEvent[i]), sEvent[i + 1]);
     (void)GkText_Copy(GK_FIELD(sEvent[i]), line);
     if (GkScreen_Covered()) return;
@@ -466,6 +459,7 @@ int main(int argc, char **argv)
     Make_Ball();
     Start_Cells();
     sQuit = !Open();
+    GkInput_Meanwhile(Held);
     (void)GkSound_Open(1000, kRank, 1);
     if (GkSound_Missing()) (void)GkText_Copy(GK_FIELD(sEvent[0]), "a sound is missing");
     sTunes = GkTune_Open();

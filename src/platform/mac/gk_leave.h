@@ -8,7 +8,7 @@
 #ifndef GK_LEAVE_H
 #define GK_LEAVE_H
 
-/* The last one given is called first. Three are GameKit's own; three more fit. */
+/* The last one given is called first. Four are GameKit's own; two more fit. */
 void GkLeave_Do(void (*undo)(void));
 void GkLeave_Forget(void (*undo)(void));    /* it is done, or was never given */
 
