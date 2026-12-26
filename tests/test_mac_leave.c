@@ -24,6 +24,25 @@ static int Ends(const char *done)
     return sExits > exits && sTrap == &sExit && !strcmp(sDone, done);
 }
 
+static UniversalProcPtr sBelow;
+static void Another(void) { strcat(sDone, "o"); ((void (*)(void))sBelow)(); }
+
+/* Somebody's patch over ours stays, and ours below it still does its work, or none. */
+static void Under_Another(void)
+{
+    GkLeave_Do(A);
+    sBelow = sTrap;
+    sTrap = (UniversalProcPtr)Another;
+    GkLeave_Forget(A);
+    CHECK(Ends("o"));
+    GkLeave_Do(A);
+    sBelow = sTrap;
+    sTrap = (UniversalProcPtr)Another;
+    GkLeave_Forget(A);
+    GkLeave_Do(B);
+    CHECK(sTrap == (UniversalProcPtr)Another && Ends("ob"));
+}
+
 TESTS(Mac_Leave)
 {
     CHECK(Ends(""));
@@ -50,4 +69,5 @@ TESTS(Mac_Leave)
     GkLeave_Do(A);
     GkLeave_Forget(A);
     CHECK(sTrap == &sExit && Ends(""));
+    Under_Another();
 }

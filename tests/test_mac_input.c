@@ -112,9 +112,11 @@ long SetA5(long a5)
     sA5 = a5;
     return was;
 }
-void SetPort(GrafPtr p) { sPort = p; }
+void SetPort(GrafPtr p) { CHECK(sA5 == 1); sPort = p; }
 MenuHookUPP NewMenuHookUPP(MenuHookUPP p) { sUpps++; return p; }
 DragGrayRgnUPP NewDragGrayRgnUPP(DragGrayRgnUPP p) { sUpps++; return p; }
+MenuHookUPP LMGetMenuHook(void) { return sHook; }
+DragGrayRgnUPP LMGetDragHook(void) { return sDrag; }
 void LMSetMenuHook(MenuHookUPP p) { sHook = p; }
 void LMSetDragHook(DragGrayRgnUPP p) { sDrag = p; }
 void GkLeave_Do(void (*undo)(void)) { CHECK(!sUndo || sUndo == undo); sUndo = undo; }
@@ -205,6 +207,30 @@ static void Meanwhile_Away(void)
     CHECK(Switch(0));
     GkInput_Meanwhile(0);
     CHECK(Switch(resumeFlag) && !sHook && !sDrag);
+}
+
+/* What was there before us comes back, what came after us stays. */
+static void Others_Hooks(void)
+{
+    MenuHookUPP ours;
+
+    sHook = sDrag = Theirs;
+    GkInput_Meanwhile(Work);
+    ours = sHook;
+    CHECK(ours != Theirs && sDrag == ours);
+    CHECK(Switch(0) && sHook == Theirs && sDrag == Theirs && Switch(resumeFlag));
+    GkInput_Meanwhile(0);
+    CHECK(sHook == Theirs && sDrag == Theirs);
+    sHook = sDrag = NULL;
+    GkInput_Meanwhile(Work);
+    sHook = sDrag = Theirs;
+    GkInput_Meanwhile(0);
+    CHECK(sHook == Theirs && sDrag == Theirs);
+    sHook = sDrag = ours;               /* he gave back what he found: it is no one's */
+    GkInput_Meanwhile(Work);
+    GkInput_Meanwhile(0);
+    CHECK(sHook != ours && sDrag != ours);
+    sHook = sDrag = NULL;
 }
 
 static void Keys(void)
@@ -491,6 +517,7 @@ TESTS(Mac_Input)
     Seldom();
     Meanwhile();
     Meanwhile_Away();
+    Others_Hooks();
     GkInput_Keys(keys);
     CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT) && !GK_IS_DOWN(keys, GK_CODE_RIGHT));
 }

@@ -133,6 +133,8 @@ typedef void (*MenuHookUPP)(void);
 typedef MenuHookUPP DragGrayRgnUPP;
 MenuHookUPP NewMenuHookUPP(MenuHookUPP p);
 DragGrayRgnUPP NewDragGrayRgnUPP(DragGrayRgnUPP p);
+MenuHookUPP LMGetMenuHook(void);
+DragGrayRgnUPP LMGetDragHook(void);
 void LMSetMenuHook(MenuHookUPP p);
 void LMSetDragHook(DragGrayRgnUPP p);
 long MenuKey(char c);

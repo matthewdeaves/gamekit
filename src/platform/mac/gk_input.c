@@ -46,19 +46,29 @@ static pascal void Held(void)
 }
 
 /* The system has the two once, for all programs: with another one in front they are
- * not ours, neither to be called from its menus nor to be cleared. */
+ * not ours, neither to be called from its menus nor to be cleared. What was there
+ * comes back, unless another has put its own over ours. */
 static void Hooks(int ours)
 {
-    static MenuHookUPP menu;
-    static DragGrayRgnUPP drag;
+    static MenuHookUPP menu, menuWas;
+    static DragGrayRgnUPP drag, dragWas;
     static short in;
+    const MenuHookUPP menuIs = LMGetMenuHook();
+    const DragGrayRgnUPP dragIs = LMGetDragHook();
 
     if (ours == in) return;
     in = (short)ours;
-    if (ours && menu == NULL) menu = NewMenuHookUPP(Held);
-    if (ours && drag == NULL) drag = NewDragGrayRgnUPP(Held);
-    LMSetMenuHook(ours ? menu : NULL);
-    LMSetDragHook(ours ? drag : NULL);
+    if (!ours) {
+        if (menuIs == menu) LMSetMenuHook(menuWas);
+        if (dragIs == drag) LMSetDragHook(dragWas);
+        return;
+    }
+    if (menu == NULL) menu = NewMenuHookUPP(Held);
+    if (drag == NULL) drag = NewDragGrayRgnUPP(Held);
+    if (menuIs != menu) menuWas = menuIs;
+    if (dragIs != drag) dragWas = dragIs;
+    LMSetMenuHook(menu);
+    LMSetDragHook(drag);
 }
 
 /* They must not outlive the program: the next one would call them. */

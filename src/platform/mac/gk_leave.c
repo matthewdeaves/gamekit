@@ -51,5 +51,6 @@ void GkLeave_Forget(void (*undo)(void))
     for (i = 0; i < sMany; i++)
         if (sUndo[i] != undo) sUndo[kept++] = sUndo[i];
     sMany = kept;
-    if (sMany == 0) Put_Back();
+    /* not from under another patch: Leave then has nothing to undo */
+    if (sMany == 0 && NGetTrapAddress(EXIT, ToolTrap) == sOurs) Put_Back();
 }

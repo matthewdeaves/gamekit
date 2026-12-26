@@ -258,6 +258,9 @@ After 89f197c (26 December 2026).
 
 - On a black and white Mac with a buffer, what another window had covered stayed empty
   until the game drew there. GameKit now shows the whole picture as soon as it can.
+- `GkInput_Meanwhile` gives back the hooks that a system extension had there, and touches
+  no other's. A patch of `ExitToShell` that came after ours stays.
+- `tests/help/gk_net.h`: `GkNet_Clock` goes on evenly when `now` goes over its end.
 - Letters in 8 bits are drawn by rows, in half the time: 20 take a 68000 94,696 cycles, not 182,582.
 
 *Said, and true before:*
