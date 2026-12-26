@@ -457,7 +457,7 @@ static void Keys(void)
     CHECK(Key(GK_RETURN, 0x24));
 }
 
-static void More_Keys(void)
+static void Mute_Keys(void)
 {
     static const struct { SDL_Scancode scan; int code; } kNone[] = {    /* no letter, no text */
         { SDL_SCANCODE_KP_1, 0x53 }, { SDL_SCANCODE_KP_0, 0x52 }, { SDL_SCANCODE_KP_PERIOD, 0x41 },
@@ -467,21 +467,8 @@ static void More_Keys(void)
         { SDL_SCANCODE_F13, 0x69 }, { SDL_SCANCODE_F16, GK_CODE_NONE },
         { SDL_SCANCODE_F24, GK_CODE_NONE }, { SDL_SCANCODE_APPLICATION, GK_CODE_NONE }
     };
-    GkEvent e;
     int i;
 
-    Push_Text("`");
-    CHECK(Next(&e, GK_BUSY) && e.key == GK_ESC);
-    Push_Key(SDL_SCANCODE_E, 0, 0);
-    Push_Text("\xC3\xA9");               /* an accent: a key, and no letter */
-    CHECK(Key(0, 0x0E) && None(GK_BUSY));
-    Push_Key(SDL_SCANCODE_F5, 0, 0);    /* the first and the last such code but the arrows */
-    CHECK(Key(0, 0x60) && None(GK_BUSY));
-    Push_Key(SDL_SCANCODE_F1, 0, 0);
-    CHECK(Key(0, 0x7A) && None(GK_BUSY));
-    Push_Key(SDL_SCANCODE_F1, KMOD_LALT, 0);
-    CHECK(Key(0, 0x7A));
-    SDL_SetModState(KMOD_NONE);
     for (i = 0; i < (int)(sizeof(kNone) / sizeof(kNone[0])); i++) {
         Push_Key(kNone[i].scan, 0, 0);
         CHECK(Key(0, kNone[i].code) && None(GK_BUSY));
@@ -496,6 +483,24 @@ static void More_Keys(void)
     Push_Key(SDL_SCANCODE_CAPSLOCK, KMOD_LCTRL, 0);
     Push_Key(SDL_SCANCODE_VOLUMEUP, 0, 0);
     CHECK(None(GK_BUSY));
+    SDL_SetModState(KMOD_NONE);
+}
+
+static void More_Keys(void)
+{
+    GkEvent e;
+
+    Push_Text("`");
+    CHECK(Next(&e, GK_BUSY) && e.key == GK_ESC);
+    Push_Key(SDL_SCANCODE_E, 0, 0);
+    Push_Text("\xC3\xA9");               /* an accent: a key, and no letter */
+    CHECK(Key(0, 0x0E) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_F5, 0, 0);    /* the first and the last such code but the arrows */
+    CHECK(Key(0, 0x60) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_F1, 0, 0);
+    CHECK(Key(0, 0x7A) && None(GK_BUSY));
+    Push_Key(SDL_SCANCODE_F1, KMOD_LALT, 0);
+    CHECK(Key(0, 0x7A));
     SDL_SetModState(KMOD_NONE);
     Push_Key(SDL_SCANCODE_KP_PLUS, 0, 0);
     Push_Text("+");
@@ -935,6 +940,7 @@ TESTS(Sdl)
     Held_Letter();
     Waits();
     Codes();
+    Mute_Keys();
     More_Keys();
     Own_Keys();
     Other_Keys();
