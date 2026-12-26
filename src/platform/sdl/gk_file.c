@@ -1,5 +1,7 @@
 /* gk_file.c -- see gk_file.h. */
 #include <SDL.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <unistd.h>
 #include "gk_file.h"
@@ -52,6 +54,16 @@ static int Fill(const char *path, const void *bytes, long size)
     return fclose(f) == 0 && ok;
 }
 
+/* The new name is in the folder, which must be on the disk too, if the disk can. */
+static int Keep_Folder(void)
+{
+    int f = open(sFolder, O_RDONLY);
+    int ok = f >= 0 && (fsync(f) == 0 || errno == EINVAL);
+
+    if (f >= 0) close(f);
+    return ok;
+}
+
 /* Into a new file, which then takes the old one's place: whoever stops in the
  * middle keeps the old one. */
 int GkFile_Write(const char *name, const void *bytes, long size)
@@ -61,7 +73,7 @@ int GkFile_Write(const char *name, const void *bytes, long size)
     if (!sFolder[0]) return 0;
     SDL_snprintf(path, sizeof(path), "%s" NAMED, sFolder, CUT(name));
     SDL_snprintf(fresh, sizeof(fresh), "%s" NAMED ".new", sFolder, CUT(name));
-    if (Fill(fresh, bytes, size) && rename(fresh, path) == 0) return 1;
+    if (Fill(fresh, bytes, size) && rename(fresh, path) == 0) return Keep_Folder();
     remove(fresh);
     return 0;
 }

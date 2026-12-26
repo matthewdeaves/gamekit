@@ -4,6 +4,7 @@
 #define _GNU_SOURCE             /* RTLD_NEXT */
 #include <SDL.h>
 #include <dlfcn.h>
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +57,7 @@ int SDL_ShowSimpleMessageBox(Uint32 kind, const char *title, const char *line, S
 
 /* A save is on the disk itself before it takes the old one's place. */
 static int sSynced, sNoSync;
+static int sFolders, sNoFolder;         /* its folder too, once the name is in it; or errno */
 static off_t sOnDisk;
 
 int fsync(int f)
@@ -63,6 +65,12 @@ int fsync(int f)
     struct stat s;
 
     CHECK(fstat(f, &s) == 0);
+    if (S_ISDIR(s.st_mode)) {
+        CHECK(!sSynced);                /* after the rename */
+        sFolders++;
+        errno = sNoFolder;
+        return sNoFolder ? -1 : 0;
+    }
     sOnDisk = s.st_size;
     sSynced = !sNoSync;
     return sSynced - 1;
@@ -647,8 +655,15 @@ static void Files(void)
     CHECK(GkFile_Write("A name that has 27 letters,", "333", 3));
     CHECK(GkFile_Read("A name that has 27 letters, another", b, 8) == 3 && GkFile_Read("A name that has 27 letters", b, 8) == 1);
     sNoSync = 1;
-    CHECK(!GkFile_Write("Settings", "lost", 4) && GkFile_Read("Settings", b, 8) == 3);
+    sFolders = 0;
+    CHECK(!GkFile_Write("Settings", "lost", 4) && GkFile_Read("Settings", b, 8) == 3 && !sFolders);
     sNoSync = 0;
+    CHECK(GkFile_Write("Settings", "xyz", 3) && sFolders == 1);
+    sNoFolder = EINVAL;                 /* this disk knows no such thing */
+    CHECK(GkFile_Write("Settings", "xyz", 3));
+    sNoFolder = EIO;
+    CHECK(!GkFile_Write("Settings", "xyz", 3));
+    sNoFolder = 0;
 }
 
 /* It is written beside the old one, never into it. */
