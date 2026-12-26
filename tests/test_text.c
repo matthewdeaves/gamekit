@@ -17,7 +17,7 @@ static void Texts(void)
     CHECK(GkText_Copy(GK_FIELD(s.field), "Anna") == 1 && Is("Anna"));
     CHECK(GkText_Add(GK_FIELD(s.field), "bel") == 1 && Is("Annabel"));
     CHECK(GkText_Add(GK_FIELD(s.field), "") == 1 && Is("Annabel"));
-    CHECK(GkText_Add(GK_FIELD(s.field), "l") == 0 && Is("Annabel"));
+    CHECK(GkText_Add(GK_FIELD(s.field), "l") == 0 && Is("Annabel") && GkText_Cut() == 1);
     CHECK(GkText_Copy(GK_FIELD(s.field), "Evanders") == 0 && Is("Evander"));
     CHECK(GkText_Copy(GK_FIELD(s.field), "") == 1 && Is(""));
     CHECK(GkText_Copy(s.field, 1, "A") == 0 && Is(""));

@@ -32,11 +32,10 @@ static char *Put_Number(char *at, const char *last, long n)
     return at ? Put(at, last, first) : NULL;
 }
 
-/* A field without an end gets one */
+/* Where its text ends, also of a field without an end: Put gives it one */
 static char *End(char *to, const char *last)
 {
     while (to < last && *to) to++;
-    *to = 0;
     return to;
 }
 

@@ -672,6 +672,7 @@ static void In_Front(const GkPic *p)
     CHECK(GkScreen_Covered());
     memset(sGlass, 0x99, sizeof(sGlass));
     (void)GkMac_Exposed();
+    GkMac_Mend();
     if (!GkScreen_Direct()) CHECK(!Same(p, 0, 0, p->w, p->h));  /* not over it */
     sOurs.visRgn[0]->at[40][40] = 1;
     if (GkScreen_Direct()) return;

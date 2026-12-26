@@ -74,7 +74,7 @@ static void Begin(void)
     sNow.next = -1;                     /* mull-ignore: cxx_assign_const, all below 0 are none */
     sNow.fade = 0;
     sNow.rest = sNow.owed;
-    sNow.owed = 0;
+    if (sNow.owed) sNow.open = 0;       /* as in GkTune_Break */
     if (sNow.piece < 0) return;
     shape = &kGkTunes.shape[sNow.piece];
     sNow.level = 1;
@@ -243,6 +243,7 @@ void GkTune_Break(short ticks)
     GK_GIVEN(ticks >= 0);
     SDL_LockAudioDevice(sDevice);
     *(sNow.fade > 0 ? &sNow.owed : &sNow.rest) = Samples_Of(ticks);
+    if (sSaid.off) sNow.open = 0;       /* silent from the first sample on */
     SDL_UnlockAudioDevice(sDevice);
 }
 

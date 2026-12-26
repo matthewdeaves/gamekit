@@ -58,9 +58,11 @@ static int Fill(const char *path, const void *bytes, long size)
 static int Keep_Folder(void)
 {
     int f = open(sFolder, O_RDONLY);
-    int ok = f >= 0 && (fsync(f) == 0 || errno == EINVAL);
+    int ok;
 
-    if (f >= 0) close(f);
+    if (f < 0) return 0;                /* mull-ignore: cxx_lt_to_le, 0 is the keyboard's */
+    ok = fsync(f) == 0 || errno == EINVAL;
+    close(f);
     return ok;
 }
 

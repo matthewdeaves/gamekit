@@ -43,7 +43,8 @@ void GkTune_Layers(short bits);
 void GkTune_Spare(short thousandths);
 
 /* Silence in what sounds, its time goes on; 0 ends one that was said before. After a
- * GkTune_Play it is the new piece's, from where that begins. */
+ * GkTune_Play it is the new piece's, from where that begins; if music is on and nothing
+ * fades, its first ticks may have been made by then: put both between On(0) and On(1). */
 void GkTune_Break(short ticks);
 
 void GkTune_Volume(short percent);      /* of the sounds'; not on a Mac SE */

@@ -5,6 +5,7 @@
 #include <SDL.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,6 +58,7 @@ int SDL_ShowSimpleMessageBox(Uint32 kind, const char *title, const char *line, S
 
 /* A save is on the disk itself before it takes the old one's place. */
 static int sSynced, sNoSync;
+static int sFolder;                     /* as fsync got it: closed again? */
 static int sFolders, sNoFolder;         /* its folder too, once the name is in it; or errno */
 static off_t sOnDisk;
 
@@ -68,6 +70,7 @@ int fsync(int f)
     if (S_ISDIR(s.st_mode)) {
         CHECK(!sSynced);                /* after the rename */
         sFolders++;
+        sFolder = f;
         errno = sNoFolder;
         return sNoFolder ? -1 : 0;
     }
@@ -481,6 +484,7 @@ static void Mute_Keys(void)
         CHECK(None(GK_BUSY));
     }
     Push_Key(SDL_SCANCODE_CAPSLOCK, KMOD_LCTRL, 0);
+    Push_Key(SDL_SCANCODE_MUTE, 0, 0);
     Push_Key(SDL_SCANCODE_VOLUMEUP, 0, 0);
     CHECK(None(GK_BUSY));
     SDL_SetModState(KMOD_NONE);
@@ -663,7 +667,7 @@ static void Files(void)
     sFolders = 0;
     CHECK(!GkFile_Write("Settings", "lost", 4) && GkFile_Read("Settings", b, 8) == 3 && !sFolders);
     sNoSync = 0;
-    CHECK(GkFile_Write("Settings", "xyz", 3) && sFolders == 1);
+    CHECK(GkFile_Write("Settings", "xyz", 3) && sFolders == 1 && fcntl(sFolder, F_GETFD) == -1);
     sNoFolder = EINVAL;                 /* this disk knows no such thing */
     CHECK(GkFile_Write("Settings", "xyz", 3));
     sNoFolder = EIO;

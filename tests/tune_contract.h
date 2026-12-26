@@ -93,14 +93,16 @@ static void Break_Of_The_New(void)
     CHECK(Silence_Comes());
     GkTune_Play(LOOPS, 0);                      /* both between two ticks */
     GkTune_Break(6000);
-    CHECK(Silence_Comes());
+    CHECK(Silence_Comes());                     /* after what was made at once */
     GkTune_Break(0);
     CHECK(Is_Heard());
+    GkTune_Play(GK_SILENCE, 0);
+    CHECK(Silence_Comes());
     GkTune_On(0);
     GkTune_Play(LOOPS, 0);
     GkTune_Break(6000);
     GkTune_On(1);
-    CHECK(Silence_Comes());
+    CHECK(Loudest(24) == 0);                    /* not even its first tick */
     GkTune_Break(0);
     CHECK(Is_Heard());
     GkTune_Play(LOOPS, 40);                     /* what sounds fades, and then */
