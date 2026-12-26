@@ -54,6 +54,7 @@ enum { kPascalStackBased = 0 };
 #define GetCurrentArchitecture() 0
 UniversalProcPtr NewRoutineDescriptor(ProcPtr p, int kind, int cpu);
 long SetCurrentA5(void);
+long SetA5(long a5);
 void Microseconds(UnsignedWide *now);
 
 /* Handles and resources */

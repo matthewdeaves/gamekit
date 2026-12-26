@@ -33,6 +33,7 @@ static GrafPtr sPort = &sOurs;
 static MenuHookUPP sHook, sDrag;
 static void (*sUndo)(void);
 static int sUpps, sWorked;
+static long sA5 = 1;            /* the program's own; a desk accessory may have another */
 
 /* ---- The rest of the platform ---- */
 
@@ -102,13 +103,21 @@ long MenuSelect(Point p)
     CHECK(sPort == &sMenus);
     return sChoice;
 }
-void GetPort(GrafPtr *p) { *p = sPort; }
+void GetPort(GrafPtr *p) { CHECK(sA5 == 1); *p = sPort; }
+long SetCurrentA5(void) { return SetA5(1); }
+long SetA5(long a5)
+{
+    const long was = sA5;
+
+    sA5 = a5;
+    return was;
+}
 void SetPort(GrafPtr p) { sPort = p; }
 MenuHookUPP NewMenuHookUPP(MenuHookUPP p) { sUpps++; return p; }
 DragGrayRgnUPP NewDragGrayRgnUPP(DragGrayRgnUPP p) { sUpps++; return p; }
 void LMSetMenuHook(MenuHookUPP p) { sHook = p; }
 void LMSetDragHook(DragGrayRgnUPP p) { sDrag = p; }
-void GkLeave_Do(void (*undo)(void)) { CHECK(!sUndo); sUndo = undo; }
+void GkLeave_Do(void (*undo)(void)) { CHECK(!sUndo || sUndo == undo); sUndo = undo; }
 void GkLeave_Forget(void (*undo)(void)) { if (sUndo == undo) sUndo = NULL; }
 long MenuKey(char c) { return c == 'q' ? (129L << 16 | 5) : 0; }
 void HiliteMenu(short id) { CHECK(id == 0); sLit++; }
@@ -143,7 +152,7 @@ static int Key(GkEvent *e, int key, int code, unsigned short modifiers)
     return One(e, 0) && e->what == GK_KEY && e->code == code;
 }
 
-static void Work(void) { sWorked++; sPort = &sOurs; }
+static void Work(void) { CHECK(sA5 == 1); sWorked++; sPort = &sOurs; }
 
 /* While a menu is held the network goes on */
 static void Meanwhile(void)
@@ -160,8 +169,42 @@ static void Meanwhile(void)
     sUndo();                            /* the program ends */
     CHECK(!sHook && !sDrag);
     GkInput_Meanwhile(Work);
+    sA5 = 2;
+    sDrag();
+    CHECK(sA5 == 2 && sWorked == 3);
+    sA5 = 1;
     GkInput_Meanwhile(0);
     CHECK(!sHook && !sDrag && !sUndo && sUpps == 2);
+}
+
+static int Switch(unsigned long back)
+{
+    GkEvent e;
+
+    Post(osEvt, 1UL << 24 | back, 0);
+    return One(&e, 0) && e.what == (back ? GK_BACK : GK_AWAY);
+}
+
+static void Theirs(void) { }
+
+/* The system has these two once, for all programs: in another's menu ours is not
+ * called, and what another put there meanwhile is not touched. */
+static void Meanwhile_Away(void)
+{
+    GkInput_Meanwhile(Work);
+    CHECK(sHook && Switch(0) && !sHook && !sDrag);
+    CHECK(Switch(resumeFlag) && sHook && sDrag == sHook);
+    CHECK(Switch(0));
+    sHook = sDrag = Theirs;
+    GkInput_Meanwhile(Work);            /* set while away: when we are back */
+    CHECK(sHook == Theirs && sDrag == Theirs);
+    sUndo();                            /* it ends while away */
+    CHECK(sHook == Theirs && sDrag == Theirs);
+    sHook = sDrag = NULL;
+    CHECK(Switch(resumeFlag) && sHook && sDrag);
+    CHECK(Switch(0));
+    GkInput_Meanwhile(0);
+    CHECK(Switch(resumeFlag) && !sHook && !sDrag);
 }
 
 static void Keys(void)
@@ -432,6 +475,7 @@ TESTS(Mac_Input)
     Windows_And_Programs();
     Seldom();
     Meanwhile();
+    Meanwhile_Away();
     GkInput_Keys(keys);
     CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT) && !GK_IS_DOWN(keys, GK_CODE_RIGHT));
 }

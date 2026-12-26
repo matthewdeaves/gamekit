@@ -28,6 +28,53 @@ static const unsigned char kPlus[4][2] = {
 static short sAway;             /* another program is in front */
 static short sPressed;          /* a press was told, and is owed its release */
 
+/* ---- While the system keeps the program ---- */
+
+static void (*sWork)(void);
+
+/* The menu's own drawing goes on in the port that it left. A desk accessory may have
+ * an A5 of its own, and Quickdraw wants ours. */
+static pascal void Held(void)
+{
+    const long theirs = SetCurrentA5();
+    GrafPtr port;
+
+    GetPort(&port);
+    sWork();
+    SetPort(port);
+    (void)SetA5(theirs);
+}
+
+/* The system has the two once, for all programs: with another one in front they are
+ * not ours, neither to be called from its menus nor to be cleared. */
+static void Hooks(int ours)
+{
+    static MenuHookUPP menu;
+    static DragGrayRgnUPP drag;
+    static short in;
+
+    if (ours == in) return;
+    in = (short)ours;
+    if (ours && menu == NULL) menu = NewMenuHookUPP(Held);
+    if (ours && drag == NULL) drag = NewDragGrayRgnUPP(Held);
+    LMSetMenuHook(ours ? menu : NULL);
+    LMSetDragHook(ours ? drag : NULL);
+}
+
+/* They must not outlive the program: the next one would call them. */
+static void Not_Held(void)
+{
+    Hooks(0);
+}
+
+void GkInput_Meanwhile(void (*work)(void))
+{
+    if (work) GkLeave_Do(Not_Held);
+    else GkLeave_Forget(Not_Held);
+    sWork = work;
+    Hooks(work && !sAway);
+}
+
 /* ---- What the system says ---- */
 
 /* Only reads its queue: no time is given away. */
@@ -126,6 +173,7 @@ static int Take_Switch(GkEvent *out, unsigned long message)
     if ((message >> 24 & 0xFF) != suspendResumeMessage) return 0;
     sAway = (message & resumeFlag) == 0;
     GkMac_Suspend(sAway);
+    Hooks(sWork && !sAway);
     out->what = (short)(sAway ? GK_AWAY : GK_BACK);
     return 1;
 }
@@ -204,43 +252,6 @@ int GkInput_Next(GkEvent *out, int flags)
     left = A_PASS;
     GkMac_Bar(flags & GK_BUSY);
     return 0;
-}
-
-/* ---- While the system keeps the program ---- */
-
-static void (*sWork)(void);
-
-/* The menu's own drawing goes on in the port that it left */
-static pascal void Held(void)
-{
-    GrafPtr port;
-
-    GetPort(&port);
-    sWork();
-    SetPort(port);
-}
-
-/* It must not outlive the program: the next one would call it. */
-static void Not_Held(void)
-{
-    LMSetMenuHook(NULL);
-    LMSetDragHook(NULL);
-}
-
-void GkInput_Meanwhile(void (*work)(void))
-{
-    static MenuHookUPP menu;
-    static DragGrayRgnUPP drag;
-
-    Not_Held();
-    GkLeave_Forget(Not_Held);
-    sWork = work;
-    if (work == NULL) return;
-    if (menu == NULL) menu = NewMenuHookUPP(Held);
-    if (drag == NULL) drag = NewDragGrayRgnUPP(Held);
-    LMSetMenuHook(menu);
-    LMSetDragHook(drag);
-    GkLeave_Do(Not_Held);
 }
 
 /* ---- */
