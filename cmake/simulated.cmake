@@ -4,7 +4,8 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Retro68")
     return()
 endif()
 include(cmake/sim68k.cmake)
-foreach(name bits1 pic font wire name text dirty voice tune)
+set(plain bits1 pic font wire name text dirty voice tune)
+foreach(name ${plain})
     gk_simulated_test(${name} FROM tests/test_${name}.c ON gk_core)
 endforeach()
 gk_simulated_test(snd FROM tests/test_snd.c src/platform/mac/gk_se_words.c ON gk_core)
@@ -26,6 +27,13 @@ add_test(NAME cycles COMMAND ${CMAKE_COMMAND} -DSIM=${GK_SIM} -DELF=cycles.elf
     -DWANT=${CMAKE_CURRENT_SOURCE_DIR}/tests/cycles.txt -DGOT=cycles.txt
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/same_output.cmake)
 gk_limit(cycles)
+
+# All of these and none of the Mac's own files, which need Apple's headers:
+#   cmake --build <dir> --target simulated && ctest --test-dir <dir> -R "68000|cycles"
+add_custom_target(simulated DEPENDS simulator cycles_elf snd_elf)
+foreach(name ${plain})
+    add_dependencies(simulated ${name}_elf)
+endforeach()
 
 #   WHERE=GkDirty_Add cmake --build <dir> --target profile
 add_custom_target(profile COMMAND ${CMAKE_COMMAND} -E env PROFILE=1 ${GK_SIM} cycles.elf
