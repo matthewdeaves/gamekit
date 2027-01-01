@@ -10,7 +10,8 @@ static long sRoom;              /* in units of 1024, but for sLess bytes */
 static int sLess, sBegun, sBoxes, sLeft, sNone, sUnloaded, sReady;
 
 Ptr LMGetApplZone(void) { return sMemory; }
-Ptr LMGetCurrentA5(void) { return sMemory + sRoom * 1024 - sLess; }
+/* far beyond the 2 KB there are: a number, and never looked at */
+Ptr LMGetCurrentA5(void) { return (Ptr)((unsigned long)sMemory + (unsigned long)(sRoom * 1024 - sLess)); }
 
 Handle GetResource(ResType type, short id)
 {

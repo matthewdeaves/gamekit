@@ -109,7 +109,7 @@ static const char *Said(const char *wishes)
     FILE *f;
     size_t n;
 
-    sprintf(line, "%s seprof.log seprof.elf %s 2>&1", SEPROF, wishes);
+    snprintf(line, sizeof(line), "%s seprof.log seprof.elf %s 2>&1", SEPROF, wishes);
     f = popen(line, "r");
     n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
     text[n] = 0;

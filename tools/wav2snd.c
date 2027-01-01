@@ -85,7 +85,7 @@ static int Write(const Wave *w, int id, const char *folder, FILE *rez)
     long i;
 
     if (strlen(folder) > sizeof(path) - 20) return 0;
-    sprintf(path, "%s/snd -%d", folder, id);
+    snprintf(path, sizeof(path), "%s/snd -%d", folder, id);
     data = fopen(path, "wb");
     if (!data) return 0;
     fprintf(rez, "data 'snd ' (%d) {", id);

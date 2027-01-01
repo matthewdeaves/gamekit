@@ -10,6 +10,14 @@ if(SANITIZE)
             target_link_options(${layer} PUBLIC -fsanitize=address,undefined)
         endif()
     endforeach()
+    # Homebrew's SDL2 is a layer over SDL3, which it does not find by itself in such a program:
+    # it opens a box, and waits for a click
+    if(APPLE AND TARGET gk_platform)
+        pkg_check_modules(SDL3 QUIET sdl3)
+        if(SDL3_FOUND)
+            target_link_options(gk_core PUBLIC "LINKER:-rpath,${SDL3_LIBDIR}")
+        endif()
+    endif()
 endif()
 
 #   gk_test(NAME [FROM more files...] [ON library...] [SEES folder...] [WITH definition...])

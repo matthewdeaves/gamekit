@@ -25,7 +25,24 @@
 static GkPic sPic;
 static int sPresents, sWaits;
 
-/* Two of SDL's calls lead through here, as the program comes before the
+/* Text goes through SDL's queue as a number: sdl2-compat, which a new Mac has for
+ * SDL2, crashes when a program pushes text. */
+static char sText[8][SDL_TEXTINPUTEVENT_TEXT_SIZE];
+static int sTexts;
+
+static int With_Text(int got, SDL_Event *e)
+{
+    int which;
+
+    if (!got || e->type != SDL_USEREVENT) return got;
+    which = e->user.code;
+    SDL_zerop(e);
+    e->type = SDL_TEXTINPUT;
+    SDL_strlcpy(e->text.text, sText[which], sizeof(e->text.text));
+    return got;
+}
+
+/* Some of SDL's calls lead through here, as the program comes before the
  * library: what a player sees and hears of them no other call tells. */
 void SDL_RenderPresent(SDL_Renderer *r)
 {
@@ -36,6 +53,14 @@ void SDL_RenderPresent(SDL_Renderer *r)
     real(r);
 }
 
+int SDL_PollEvent(SDL_Event *e)
+{
+    int (*real)(SDL_Event *);
+
+    *(void **)&real = dlsym(RTLD_NEXT, "SDL_PollEvent");
+    return With_Text(real(e), e);
+}
+
 int SDL_WaitEventTimeout(SDL_Event *e, int ms)
 {
     int (*real)(SDL_Event *, int);
@@ -43,7 +68,7 @@ int SDL_WaitEventTimeout(SDL_Event *e, int ms)
     *(void **)&real = dlsym(RTLD_NEXT, "SDL_WaitEventTimeout");
     CHECK(ms > 0 && ms <= 17);          /* a tick, not for ever */
     sWaits++;
-    return real(e, ms);
+    return With_Text(real(e, ms), e);
 }
 
 static char sSaid[200], sOver[20];      /* what the box says, and its title */
@@ -307,8 +332,10 @@ static void Push_Text(const char *text)
     SDL_Event e;
 
     SDL_zero(e);
-    e.type = SDL_TEXTINPUT;
-    SDL_strlcpy(e.text.text, text, sizeof(e.text.text));
+    e.type = SDL_USEREVENT;
+    e.user.code = sTexts;
+    SDL_strlcpy(sText[sTexts], text, sizeof(sText[0]));
+    sTexts = (sTexts + 1) % 8;
     SDL_PushEvent(&e);
 }
 

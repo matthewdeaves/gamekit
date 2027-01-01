@@ -6,6 +6,9 @@ file(COPY ${GAMEKIT_DIR}/tests/music_again/ DESTINATION ${DIR})
 file(COPY ${GAMEKIT_DIR}/demo/music/ DESTINATION ${DIR}/music PATTERN scores EXCLUDE)
 
 function(build sum)
+    if(CMAKE_HOST_APPLE)                # its make sees whole seconds only
+        execute_process(COMMAND ${CMAKE_COMMAND} -E sleep 1.1)
+    endif()
     execute_process(COMMAND ${CMAKE_COMMAND} --build ${DIR}/b OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
     file(SHA1 ${DIR}/b/${OUT} made)
     set(${sum} ${made} PARENT_SCOPE)
