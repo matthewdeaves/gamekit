@@ -23,6 +23,7 @@ jobs:
   tests:
     if: github.event_name != 'pull_request' || github.event.label.name == 'run-ci'
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {os: ubuntu-24.04, sanitize: 'OFF'}

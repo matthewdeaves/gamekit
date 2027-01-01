@@ -20,7 +20,11 @@
 #define ABOVE (32 * 1024L)      /* the most that lies above A5, or is the system's */
 
 /* The one place in the first segment that a program's own file can name */
+#ifdef __MACH__                 /* the test on a new Mac, which has no such names */
+#define FIRST __attribute__((used, noinline))
+#else
 #define FIRST __attribute__((section(".relocvars"), used, noinline))
+#endif
 
 extern void _start(void);
 
