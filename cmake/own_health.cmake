@@ -2,8 +2,8 @@
 # lines, no routine slower without a reason, and no call that we know to be broken.
 include(cmake/health.cmake)
 file(GLOB plain RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/core/*.c src/platform/*.c
-    src/platform/mac/*.c src/platform/mac/enter/*.c tests/help/*.c tools/*.c tools/sim68k/*.c)
-file(GLOB scripts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tools/*.sh)
+    src/platform/mac/*.c src/platform/mac/enter/*.c tests/help/*.c tools/*.c tools/release/*.c tools/sim68k/*.c)
+file(GLOB scripts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tools/*.sh tools/release/*.sh tests/*.sh)
 file(GLOB sdl RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/platform/sdl/*.c
     src/studio/*.c demo/demo.c)
 set(se src/platform/mac/gk_se.c)

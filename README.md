@@ -243,3 +243,19 @@ whose version changes.
 
 The demo is then `out/68k/GameKitDemo.bin`, `out/ppc/GameKitDemo.bin` and
 `out/pc/GameKitDemo`. On Linux `GAMEKIT_SCREEN=se` gives the Mac SE's picture.
+
+## Giving a game out
+
+`tools/release` makes a game's downloads, all from one small table of the game's own,
+`release.conf` (`tools/release/common.sh` says what stands in it):
+
+```sh
+tools/release/classic.sh GAME/release.conf BUILDS OUT        # MacBinary programs and an 800K floppy
+tools/release/mac.sh GAME/release.conf 1.0.0 OUT PROGRAM...  # one signed, notarised disk image for
+                                                             # PowerPC, Intel and Apple Silicon
+tools/release/check.sh GAME/release.conf v1.0.0              # every file of the release, looked at
+```
+
+The first needs `hfsutils`, the other two a current Mac. Who signs is never in a repo:
+`mac.sh` takes it from `SIGN_ID` and `NOTARY_PROFILE`. The floppy holds only the game, and
+nothing of Apple's. `app.sh` makes the app alone, not signed, to try it.

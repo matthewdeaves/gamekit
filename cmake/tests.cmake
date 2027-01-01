@@ -93,3 +93,8 @@ endif()
 add_executable(seprof tools/seprof.c)
 target_compile_options(seprof PRIVATE -std=gnu99 -O2 -Wall -Wextra -Werror)
 gk_test(seprof WITH SEPROF="$<TARGET_FILE:seprof>")
+
+# The downloads of a game: tools/release, but for what needs Apple
+add_test(NAME release COMMAND ${CMAKE_COMMAND} -E env CC=${CMAKE_C_COMPILER}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/release.sh ${CMAKE_CURRENT_BINARY_DIR}/release)
+gk_limit(release)
