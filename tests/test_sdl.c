@@ -815,8 +815,10 @@ static void Data(void)
     char path[300];
     unsigned char *p, *other;
     long size = 77;
+    int next = dup(0);                  /* the number of the next file: none stays open */
     FILE *f;
 
+    close(next);
     SDL_snprintf(path, sizeof(path), "%s/TEST-129", SDL_getenv("GAMEKIT_DATA"));
     f = fopen(path, "wb");
     CHECK(f && fwrite("data", 1, 4, f) == 4);
@@ -840,6 +842,7 @@ static void Data(void)
     CHECK(GkData_Into(GK_TYPE('T', 'E', 'S', 'T'), 129, into, 4) == 4);
     CHECK(into[0] == 'd' && !memcmp(into + 1, p + 1, 3) && into[4] == '.');     /* as it ships */
     CHECK(GkData_Into(GK_TYPE('T', 'E', 'S', 'T'), 130, into, 6) == 0);
+    CHECK(dup(0) == next && close(next) == 0);
     GkData_Free(NULL);
     GkData_Free(p);                     /* once, for all */
     CHECK(GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 128, &size) == other);

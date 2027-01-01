@@ -39,7 +39,8 @@ long GkData_Into(unsigned long type, short id, void *to, long room)
     h = GetResource((ResType)type, id);
     SetResLoad(true);
     if (h == NULL) return 0;
-    size = GetResourceSizeOnDisk(h);             /* -1: the disk is out */
+    size = GetResourceSizeOnDisk(h);    /* -1: the disk is out */
+    /* mull-ignore-next: cxx_lt_to_le, none of 0 bytes */
     if (size < 0 || (to && (size > room || !Read_Out(h, to, size)))) size = 0;
     if (*h == NULL) ReleaseResource(h); /* else somebody has it, and keeps it */
     return size;

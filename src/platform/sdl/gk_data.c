@@ -67,6 +67,7 @@ long GkData_Into(unsigned long type, short id, void *to, long room)
 
     if (!file) return 0;
     size = (long)SDL_RWsize(file);
+    /* mull-ignore-next: cxx_lt_to_le, none of 0 bytes */
     if (size < 0 || (to && (size > room || SDL_RWread(file, to, 1, (size_t)size) != (size_t)size))) size = 0;
     SDL_RWclose(file);
     return size;
