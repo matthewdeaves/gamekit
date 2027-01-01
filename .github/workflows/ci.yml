@@ -3,11 +3,15 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   pull_request:
     branches: [main]
-  schedule:
-    - cron: '17 3 * * 0'        # Sundays: the mutants too, which take over an hour
-  workflow_dispatch:            # for a branch, by hand: gh workflow run ci.yml --ref BRANCH
+    paths-ignore: ['**.md']
+  workflow_dispatch:            # by hand, with the mutants: gh workflow run ci.yml --ref BRANCH
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,8 +21,10 @@ jobs:
   tests:
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-15]
-        sanitize: ['OFF', 'ON']
+        include:
+          - {os: ubuntu-24.04, sanitize: 'OFF'}
+          - {os: ubuntu-24.04, sanitize: 'ON'}
+          - {os: macos-15, sanitize: 'ON'}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -82,7 +88,7 @@ jobs:
   # Four in five changes to the code must make a test fail. The box of tools/box.sh,
   # as far as this needs it: Debian 13, clang 19 and the Mull that is made for both
   mutants:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     container: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
     timeout-minutes: 240

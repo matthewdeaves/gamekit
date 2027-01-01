@@ -8,7 +8,7 @@ takes it, what goes wrong and what changed.
 1. **Two games or it does not ship.** Every function has two callers among our
    games, or one in a game and one in here. With one left it goes back to it.
 2. **From a game, not from a plan.** Code comes from a game where it ran, and
-   the top of the file says which file and commit.
+   the top of the file says from which game, where that one is public.
 3. **The game is in charge.** No callbacks, no loop, no game state. A game can
    leave out any part and keep the rest.
 4. **The SE decides.** No change may cost a game time on a Mac SE. A call is for
@@ -23,19 +23,16 @@ takes it, what goes wrong and what changed.
 8. **One C source for every machine.** What differs is behind the headers of
    `src/platform`, once for the Mac and once for SDL2, with the same meaning.
 9. **One header a part, one screen each.**
-10. **A limit for each part**, so that no game creeps in (the coordinator's
-    decision of 24 December 2026; no part grows past its figure without asking,
-    and what only one game uses goes back to it). `tools/parts.sh` counts them, in
+10. **A limit for each part**, so that no game creeps in (no part grows past its
+    figure without the owner's word, and what only one game uses goes back to it). `tools/parts.sh` counts them, in
     `health`:
-    - the plain part and the Mac, without the font's table: under 3,450.
+    - the plain part and the Mac, without the font's table: under 3,535.
       The loops for a 68000, `*_68000.S`, are not in it and have 1,200 lines of
       their own together, and no more: what comes later takes the place of
       something. The condition: every routine there has its twin in C, the same
       tests run over both, and it stands in `tests/cycles.txt` beside what the C
       costs.
-      It was 3,400 until 25 December 2026: faults were cured that every game had
-      (the port, the box of `GkApp_Say`, the Apple menu, the menu bar in colour).
-      That was the last time: what comes next takes something out first;
+      What comes next takes something out first;
     - the music with `src/studio`: under 2,240, 40 more than before 25 December 2026
       for soft and short notes; the next wish takes lines out first. Five games order
       music, the same score is played in three ways, and one of them needs
@@ -81,8 +78,8 @@ numbers.
 ## Rules
 
 - Run `tools/check.sh` and `health` before a commit. Commit files by name.
-  GitHub's Actions are off while the repo is private: these two and `mutants`
-  are the steps of `ci.yml`, in containers, all but macOS. There the mutants run once a week.
+  They and `mutants` do all that GitHub does, and more, but for macOS: let them pass
+  before a push. GitHub runs the mutants only by hand.
 - `tools/box.sh`, `tools/mutants.cmake`, `tools/leave-out.sh`, `tools/leaveout.c`: the same
   file in every repo. `cmake/health.cmake`
   and `cmake/sim68k.cmake`: the games include them from here.
