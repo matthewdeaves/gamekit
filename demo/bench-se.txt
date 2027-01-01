@@ -18,6 +18,7 @@ another hum           1,984 us    1,984 us      2,078 us
 a frame of six cells 14,116 us    7,595 us      8,501 us    10,537 with all voices and the loops in C
 the same, a sound on 15,114 us    7,959 us      8,221 us
 the same, a hum on   13,480 us    7,444 us      8,649 us    it repeats by itself
+5 KB read                                14,387 us    GkData_Into, from the emulator's disk; a real floppy is slower
 
 GameKit's own share of input, covered and show, without what the system takes, is in
 tests/cycles.txt, with a budget. Since d7eb3f3 a show out of the buffer takes 56 us more:

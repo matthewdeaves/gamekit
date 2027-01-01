@@ -30,6 +30,7 @@ What has one user when all six are on one version goes back.
 | `gk_wire.h` | `GkWire_Put16`, `GkWire_Read` | FuseBots, Midnight Freight |
 | `gk_app.h` | `GkApp_Check`, `GkApp_End`, `GkApp_Owner`, `GkApp_Say`, `GkApp_Speed`, `GkApp_Start` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_data.h` | `GkData_Free` | Tiny Thunder, Midnight Freight, GameKit |
+| `gk_data.h` | `GkData_Into` | Tiny Thunder, whose races took 230 KB from a heap cut in pieces; Midnight Freight next, for its towns |
 | `gk_data.h` | `GkData_Load` | Deep Ping, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_file.h` | `GkFile_Open`, `GkFile_Read`, `GkFile_Write` | FuseBots, Deep Ping, Battle Clans, Tiny Thunder, Midnight Freight, GameKit |
 | `gk_file.h` | `GkFile_Text` | GameKit |

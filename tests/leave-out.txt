@@ -18,6 +18,7 @@ src/platform/mac/gk_data.c mac_sound
 src/platform/mac/gk_file.c mac_file
 src/platform/mac/gk_full.c mac_screen old_mac_screen
 src/platform/mac/gk_input.c mac_input
+src/platform/mac/gk_into.c mac_into
 src/platform/mac/gk_leave.c mac_leave mac_screen
 src/platform/mac/gk_screen.c old_mac_screen mac_screen
 src/platform/mac/gk_se.c old_mac_tune old_mac_sound

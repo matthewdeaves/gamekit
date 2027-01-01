@@ -25,7 +25,7 @@
 #define LETTERS 64              /* in a line */
 #define FIELD  112              /* the first row of pixels below the text */
 #define EVENTS 4                /* the last ones shown */
-#define BENCHES 13              /* things measured besides the cells */
+#define BENCHES 14              /* things measured besides the cells */
 #define SETTINGS "GameKit Demo Settings"
 #define REPORT "GameKit Demo Report"
 
@@ -183,6 +183,12 @@ static void Pass_Keys(void) { GkEvent e; while (GkInput_Next(&e, GK_BUSY)) {} }
 static void Pass_Mouse(void) { GkEvent e; while (GkInput_Next(&e, GK_BUSY | GK_MOUSE)) {} }
 static void Pass_Idle(void) { GkEvent e; while (GkInput_Next(&e, 0)) {} }
 static void Held_Keys(void) { GkKeys k; GkInput_Keys(k); }
+static void Read_Bell(void)
+{
+    static unsigned char bell[6000];
+
+    (void)GkData_Into(GK_TYPE('s', 'n', 'd', ' '), 1000, bell, sizeof(bell));
+}
 static void Is_Covered(void) { (void)GkScreen_Covered(); }
 static void Show_One(void) { GkScreen_Touched(100, 200, SIDE, SIDE); GkScreen_Show(); }
 static void Bell(void) { GkSound_Play(0); }     /* each cuts off the one before */
@@ -254,7 +260,7 @@ static void Bench(void)
         { "show all", Show_All }, { "a sound begun", Bell },
         { "a frame", Frame }, { "a frame, a sound playing", Frame_And_Bell },
         { "another hum", Shift_Gear }, { "a frame, a hum", Frame },
-        { "other colours", Evening }
+        { "other colours", Evening }, { "5 KB read", Read_Bell }
     };
     char line[LETTERS + 1];
     unsigned long ticks;

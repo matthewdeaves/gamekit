@@ -82,6 +82,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | Sounds must have their header at byte 20 and 11127 Hz (`gk_snd.h`) | `gk_sounds()` makes them so from WAV files |
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down, no more than there are voices |
 | All sounds are in memory, 11 KB a second | a program that needs the memory opens them only while they are on |
+| Packs that change in play, loaded and freed, cut the memory up: a Mac SE had 379 KB free after three races of a racing game, the largest piece 199, and the next pack needed 230 | memory for the largest is had once, at the start, and `GkData_Into` fills it. A squeezed pack is read to the end of that memory and unpacked to its beginning, if the unpacking never overtakes what it reads |
 | A program that is measured at night must be silent | `GkData_Load` each `'snd '` before `GkSound_Open` and set its bytes from 42 on to 128: it is the same memory, so do not free it |
 | `GetGWorldPixMap` gives a wrong handle up to 32-Bit QuickDraw 1.2 | `world->portPixMap`, which is right wherever there is a `GWorld` |
 | With MacTCP open, a Mac SE plays the first 1 ms of one sound tick in nine wrong, and all of a tick while AppleTalk sends | neither the game nor GameKit holds interrupts back there: open no network where none is wanted |
@@ -136,6 +137,13 @@ call here says so in this list, with what a game must do. What is new to a game:
 `git diff ITS_COMMIT NEW_COMMIT -- MIGRATION.md`, run in this repo.
 
 **0.1.0**, not released. The newest on top.
+
+After a2cc307 (1 January 2027).
+
+*A game may now use:*
+
+- `GkData_Into(type, id, to, room)` reads a pack into memory that the game has, and tells
+  how long it is when `to` is 0. Why and when: under Traps, "Packs that change in play".
 
 After 5b09fd7 (26 December 2026).
 

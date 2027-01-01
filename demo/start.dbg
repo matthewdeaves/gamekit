@@ -17,7 +17,7 @@ samples
 type "h"
 wait for 1s
 type "b"
-wait for 36s
+wait for 39s
 screenshot "/out/bench.png"
 key space
 wait for 2s

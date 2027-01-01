@@ -60,6 +60,10 @@ void Microseconds(UnsignedWide *now);
 /* Handles and resources */
 Handle GetResource(ResType type, short id);
 void ReleaseResource(Handle h);
+void SetResLoad(Boolean load);
+long GetResourceSizeOnDisk(Handle h);
+long RsrcMapEntry(Handle h);
+short HomeResFile(Handle h);
 Handle RecoverHandle(Ptr p);
 void HNoPurge(Handle h);
 void MoveHHi(Handle h);
@@ -69,7 +73,7 @@ long GetHandleSize(Handle h);
 void SetHandleSize(Handle h, long size);
 
 /* Files */
-enum { fsRdPerm = 1, fsWrPerm = 2 };
+enum { fsRdPerm = 1, fsWrPerm = 2, fsFromStart = 1 };
 #define gestaltFindFolderAttr 'fold'
 #define kPreferencesFolderType 'pref'
 #define kOnSystemDisk (-32768)
@@ -85,6 +89,7 @@ OSErr FSRead(short f, long *n, void *p);
 OSErr FSWrite(short f, long *n, const void *p);
 OSErr SetEOF(short f, long size);
 OSErr GetFPos(short f, long *at);
+OSErr SetFPos(short f, short from, long at);
 OSErr FSClose(short f);
 OSErr FlushVol(void *name, short volume);
 
