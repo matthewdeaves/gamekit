@@ -25,7 +25,7 @@ jobs:
 
       - name: Install deps (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake libsdl2-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake libsdl2-dev pkg-config hfsutils
 
       - name: Install deps (macOS)
         if: runner.os == 'macOS'
@@ -37,15 +37,18 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  # In Debian 13, as tools/box.sh: another version of a checker finds other things
   static-analysis:
     runs-on: ubuntu-24.04
+    container: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - name: Install the checkers
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cppcheck clang-tidy shellcheck libsdl2-dev pkg-config
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev make cmake \
+              cppcheck clang-tidy shellcheck libsdl2-dev pkg-config python3-venv
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q lizard==1.24.3
           echo /tmp/venv/bin >> "$GITHUB_PATH"
           curl -sSfLo /tmp/jscpd.tgz https://registry.npmjs.org/jscpd-linux-x64-musl/-/jscpd-linux-x64-musl-5.4.4.tgz
@@ -55,29 +58,26 @@ jobs:
       - name: Sizes, dead code, findings and copies
         run: cmake -B build && cmake --build build --target health
 
-  # The 68000 tests run in a simulator, and their cycles are compared
+  # The plain part on the simulated 68000, with its cycles, and built for a PowerPC. Not
+  # the Mac's own files: they need Apple's headers, which are not in this public compiler.
+  # tools/check.sh builds those, where somebody has them.
   classic:
-    strategy:
-      matrix:
-        include:
-          - mac: 68k
-            toolchain: m68k-apple-macos/cmake/retro68.toolchain.cmake
-          - mac: ppc
-            toolchain: powerpc-apple-macos/cmake/retroppc.toolchain.cmake
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/matthewdeaves/retro68@sha256:cb5e53206f742cc49f4c7e6d5e12ef31928c309321479e7b6c5e5e0524e6ad3b
+      image: ghcr.io/autc04/retro68@sha256:4209fcd19d391ea8b5323f8e74453ec4e12f8e1c1b496070e77b009c43e70096
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - name: Build for ${{ matrix.mac }}
-        run: |
-          cmake -B build -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/${{ matrix.toolchain }}
-          cmake --build build -j4
-
       - name: Test on the simulated 68000
-        if: matrix.mac == '68k'
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          cmake -B 68k -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/m68k-apple-macos/cmake/retro68.toolchain.cmake
+          cmake --build 68k -j4 --target simulated
+          ctest --test-dir 68k --output-on-failure -R '68000|cycles'
+
+      - name: Build for a PowerPC
+        run: |
+          cmake -B ppc -DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
+          cmake --build ppc -j4 --target gk_core
 
   # Four in five changes to the code must make a test fail. The box of tools/box.sh,
   # as far as this needs it: Debian 13, clang 19 and the Mull that is made for both
