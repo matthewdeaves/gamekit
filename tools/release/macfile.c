@@ -38,15 +38,20 @@ static void Fail(const char *name, const char *why)
     exit(1);
 }
 
+/* The bytes stay until the program ends: no command reads more than MOST_SLICES files */
 static File Read(const char *name)
 {
+    static unsigned char *kept[MOST_SLICES];
+    static int files;
     File f;
     FILE *in = fopen(name, "rb");
 
     f.name = name;
-    if (!in || fseek(in, 0, SEEK_END) || (f.n = ftell(in)) < 0) Fail(name, "cannot be read");
-    rewind(in);
-    f.at = (unsigned char *)malloc((size_t)f.n + 1);
+    if (files == MOST_SLICES) Fail(name, "is one too many");
+    if (!in || fseek(in, 0, SEEK_END) || (f.n = ftell(in)) < 0 || fseek(in, 0, SEEK_SET)) {
+        Fail(name, "cannot be read");
+    }
+    f.at = kept[files++] = (unsigned char *)malloc((size_t)f.n + 1);
     if (!f.at || fread(f.at, 1, (size_t)f.n, in) != (size_t)f.n) Fail(name, "cannot be read");
     fclose(in);
     return f;
