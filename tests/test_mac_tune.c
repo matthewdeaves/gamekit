@@ -438,16 +438,24 @@ static void Effect_Goes_On(void)
 
 #include "gk_se.h"
 
-/* A sound in memory of its own, with room to grow or without */
-static char sBlock[42 + 2 * 200];
+/* A sound in memory of its own, with room to grow or without; it moves as it is put high */
+static char sBlock[42 + 2 * 200], sMoved[42 + 2 * 200];
 static Ptr sAt = sBlock;
 static long sSize;
 static int sLocked = 1, sHigh, sFull;
 
-Handle RecoverHandle(Ptr p) { CHECK(p == sBlock); return &sAt; }
+Handle RecoverHandle(Ptr p) { CHECK(p == sAt); return &sAt; }
 void HUnlock(Handle h) { CHECK(h == &sAt && sLocked); sLocked = 0; }
 void HLock(Handle h) { CHECK(h == &sAt && sHigh); sLocked = 1; }
-void MoveHHi(Handle h) { CHECK(h == &sAt && !sLocked); sHigh = 1; }
+void MoveHHi(Handle h)
+{
+    CHECK(h == &sAt && !sLocked);
+    sHigh = 1;
+    if (sAt == sMoved) return;
+    memcpy(sMoved, sBlock, sizeof(sMoved));
+    memset(sBlock, 0, sizeof(sBlock));
+    sAt = sMoved;
+}
 long GetHandleSize(Handle h) { CHECK(h == &sAt); return sSize; }
 void SetHandleSize(Handle h, long size)
 {
@@ -466,11 +474,11 @@ static void Effect_Doubled(void)
     s.tick = 185;
     sSize = 42 + 200;
     sFull = 1;
-    CHECK(GkSe_Double(&s, (unsigned char *)sBlock) == (unsigned char *)sBlock);
-    CHECK(s.length == 200 && s.tick == 185 && sLocked);
+    CHECK(GkSe_Double(&s, (unsigned char *)sBlock) == (unsigned char *)sMoved);
+    CHECK(s.length == 200 && s.tick == 185 && s.at == (unsigned char *)sMoved + 42 && sLocked);
     sFull = 0;
-    CHECK(GkSe_Double(&s, (unsigned char *)sBlock) == (unsigned char *)sBlock);
-    CHECK(s.length == 400 && s.tick == 370 && s.at == (unsigned char *)sBlock + 42 && sLocked);
+    CHECK(GkSe_Double(&s, (unsigned char *)sMoved) == (unsigned char *)sMoved);
+    CHECK(s.length == 400 && s.tick == 370 && s.at == (unsigned char *)sMoved + 42 && sLocked);
     GkSpeaker_Start(0, &s);
     (void)Tick();
     (void)Tick();
