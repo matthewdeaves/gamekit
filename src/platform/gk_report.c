@@ -1,6 +1,5 @@
 /* gk_report.c -- see gk_report.h. The same for every platform. After
- * mac/bench.c in Deep Ping 7a62e43, PeerChess f09ef92, Crown and Tusk 7376174
- * and FuseBots src/bench.c eacd0f9. */
+ * FuseBots src/bench.c eacd0f9. */
 #include <string.h>
 #include "gk_file.h"
 #include "gk_font.h"

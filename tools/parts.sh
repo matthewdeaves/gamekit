@@ -2,8 +2,7 @@
 # How many lines each part has, and whether that is more than CLAUDE.md, rule 10,
 # allows it. The font's table counts nowhere.
 #   tools/parts.sh users FOLDER@BRANCH...
-# the table in MAINTAINING.md: which games call which functions (rule 1). On the
-# machine itself, where the games' repos are.
+# a table of which games call which functions, from their git repos (rule 1).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -45,9 +44,8 @@ music=$(ls src/studio/* src/core/tune*.[ch] src/core/touch.h src/platform/gk_tun
     src/platform/mac/gk_tune.c src/platform/mac/gk_channel.c src/platform/mac/gk_music.h \
     src/platform/mac/gk_se*)
 all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*.[ch] src/platform/mac/enter/*)
-# The plain part: 40 more since 26 December, for GkSound_Quick, by which FuseBots drops
-# 357 lines of its own; if it goes back there, so do they. And 45 for GkData_Into, for
-# heaps cut to pieces by packs that change in play.
+# In the plain part 40 are for GkSound_Quick, by which FuseBots drops 357 lines of its
+# own, and 45 for GkData_Into, for heaps cut to pieces by packs that change in play.
 # shellcheck disable=SC2046,SC2086
 {
     part "the plain part and the Mac" 3535 \

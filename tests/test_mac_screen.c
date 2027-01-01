@@ -1039,7 +1039,7 @@ static void Black_Twice(void)
     memset(sColours[1], 0, 3);
     memset(sColours[254], 255, 3);
     memset(sColours[255], 0, 3);
-    memset(sColours[20], 0, 3 * 8);             /* Deep Ping has nine */
+    memset(sColours[20], 0, 3 * 8);             /* a game had nine */
     ask.title = "Test";
     ask.colours = (const unsigned char (*)[3])sColours;
     ask.direct = 0;

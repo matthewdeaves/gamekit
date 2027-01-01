@@ -1,5 +1,4 @@
-/* gk_file.c -- see gk_file.h. From PeerChess mac/files.c 82bf55c; Deep Ping
- * has the like. */
+/* gk_file.c -- see gk_file.h. */
 #include <Files.h>
 #include <Folders.h>
 #include <Gestalt.h>

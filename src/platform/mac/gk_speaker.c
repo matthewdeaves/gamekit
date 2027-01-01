@@ -1,6 +1,5 @@
 /*
- * gk_speaker.c -- see gk_speaker.h. From Deep Ping mac/sound.c eb48e4a, after
- * FuseBots. With Sound Manager 3: three channels, bufferCmd. Before it, a Mac
+ * gk_speaker.c -- see gk_speaker.h. After FuseBots. With Sound Manager 3: three channels, bufferCmd. Before it, a Mac
  * SE with System 6 above all: straight to the Sound Driver, one voice, an
  * asynchronous Write of a free-form record and KillIO to stop it. Where gk_se.c
  * knows the driver, as on an SE, that plays them for a quarter of the work.

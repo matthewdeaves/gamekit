@@ -1,5 +1,4 @@
-/* gk_app.c -- see gk_app.h. The games' mac/main.c began like this;
- * from Deep Ping's 8a3c798. */
+/* gk_app.c -- see gk_app.h. */
 #include <Devices.h>
 #include <Dialogs.h>
 #include <Events.h>

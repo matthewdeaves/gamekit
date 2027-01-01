@@ -1,5 +1,4 @@
-/* gk_font.c -- see gk_font.h. From Deep Ping src/gfx.c 4bc7eef; Crown and Tusk
- * has the same letters. */
+/* gk_font.c -- see gk_font.h. */
 #include "gk_font.h"
 
 #if defined(__GNUC__) && defined(__mc68000__)

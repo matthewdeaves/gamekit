@@ -3,7 +3,6 @@
 # told otherwise, as a script says: it plays a minute, or a bench. Fails when the script
 # does, when a report was asked for and is not there, or when the program read or wrote a
 # word at an odd address: the emulated 68000 goes on, a real one stops with a bomb.
-# After PeerChess tools/start-se.sh and Tiny Thunder tools/se.sh.
 #
 #   MACS=folder tools/start-se.sh PROGRAM.bin SCRIPT.dbg OUT [REPORT]
 #
@@ -23,7 +22,7 @@
 # The disk is called Game and the program Program: on the SE a double click at 471 105
 # opens the disk, one at 109 108 the program.
 set -eu
-[ $# -ge 3 ] || { sed -n '8,27s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -ge 3 ] || { sed -n '7,23s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 macs=$(cd "${MACS:?a folder with MacSE.ROM and se.hfs}" && pwd)
 model=${MODEL:-MacSE}
 case $model in

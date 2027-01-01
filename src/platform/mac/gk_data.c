@@ -1,4 +1,4 @@
-/* gk_data.c -- see gk_data.h. As in Crown and Tusk mac/main.c 15eb569. */
+/* gk_data.c -- see gk_data.h. */
 #include <Memory.h>
 #include <Resources.h>
 #include "gk_data.h"

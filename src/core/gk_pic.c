@@ -1,5 +1,4 @@
-/* gk_pic.c -- see gk_pic.h. From Crown and Tusk src/gfx.c a2ccc47, which Deep
- * Ping has too; now four bytes at a time, the edges as well. */
+/* gk_pic.c -- see gk_pic.h. Four bytes at a time, the edges as well. */
 #include <string.h>
 #include "gk_clip.h"
 #include "gk_pic.h"

@@ -1,4 +1,4 @@
-/* gk_wire.c -- see gk_wire.h. The cursor from PeerChess src/rules/wire.c faecee9. */
+/* gk_wire.c -- see gk_wire.h. */
 #include "gk_wire.h"
 
 void GkWire_Open(GkWire *w, void *bytes, long size)

@@ -1,5 +1,4 @@
-/* gk_net.c -- see gk_net.h. From Crown and Tusk tests/test_net.c 7376174 and
- * Deep Ping tests/pretend_net.h 7a62e43. */
+/* gk_net.c -- see gk_net.h. */
 #include <string.h>
 #include "gk_net.h"
 

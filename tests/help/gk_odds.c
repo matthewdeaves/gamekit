@@ -1,5 +1,4 @@
-/* gk_odds.c -- see gk_odds.h. From Deep Ping tests/test_balance.c and Battle Clans
- * tools/habits.c, for the gameplay judge. */
+/* gk_odds.c -- see gk_odds.h. */
 #include <string.h>
 #include "gk_odds.h"
 

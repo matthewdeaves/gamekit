@@ -1,6 +1,5 @@
-/* gk_screen.c -- see gk_screen.h. From Crown and Tusk mac/video.c c1dbaad and
- * Deep Ping mac/video.c 7e38ec0; the look at the visible region from FuseBots
- * src/renderer.c. The palette and the colour table's seed are used so that
+/* gk_screen.c -- see gk_screen.h. The look at the visible region is from
+ * FuseBots src/renderer.c. The palette and the colour table's seed are used so that
  * CopyBits need not translate colours. */
 #include <Events.h>
 #include <Gestalt.h>

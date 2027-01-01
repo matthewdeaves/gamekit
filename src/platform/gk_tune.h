@@ -2,7 +2,7 @@
  * gk_tune.h -- Music: one piece at a time, under the sounds of gk_sound.h,
  * which always win. A Mac plays notes, a PC makes the same pieces richer before
  * they are wanted. CMake's gk_music() puts what the composer's program made
- * (README.md, "Music") into a game, with a header music.h that numbers the pieces: MUSIC_TITLE ...
+ * into a game (cmake/music.cmake), with a header music.h that numbers the pieces: MUSIC_TITLE ...
  * Call it from the game's loop alone, never from an interrupt.
  *
  * Every machine does the same with these calls; tests/tune_contract.h is played to

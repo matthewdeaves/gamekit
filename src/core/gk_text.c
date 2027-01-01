@@ -1,4 +1,4 @@
-/* gk_text.c -- see gk_text.h. GkText_Form after Tiny Thunder's src/rules/text.c. */
+/* gk_text.c -- see gk_text.h. */
 #include <stdarg.h>
 #include <string.h>
 #include "gk_text.h"

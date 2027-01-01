@@ -1,6 +1,6 @@
 #!/bin/sh
 # What tools/start-os9.sh runs in its container, with the names of the files that must be
-# there afterwards. From Chess Barons tests/mac/os9.sh.
+# there afterwards.
 truncate -s 8M /tmp/program.hfs
 hformat -l Zzgame /tmp/program.hfs >/dev/null
 hmount /tmp/program.hfs >/dev/null

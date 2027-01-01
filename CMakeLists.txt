@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-    project(gamekit VERSION 0.1.0 LANGUAGES C)
+    project(gamekit VERSION 0.9.0 LANGUAGES C)
     set(GK_OWN ON)              # not taken in by a game
 else()
     set(GK_OWN OFF)

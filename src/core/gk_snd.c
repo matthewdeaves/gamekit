@@ -1,4 +1,4 @@
-/* gk_snd.c -- see gk_snd.h. From Load in Deep Ping mac/sound.c eb48e4a. */
+/* gk_snd.c -- see gk_snd.h. */
 #include "gk_snd.h"
 #include "gk_wire.h"
 

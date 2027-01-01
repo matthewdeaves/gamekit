@@ -1,5 +1,4 @@
-/* gk_input.c -- see gk_input.h. From Crown and Tusk mac/main.c 15eb569 and
- * Deep Ping mac/main.c 8a3c798. */
+/* gk_input.c -- see gk_input.h. */
 #include <Events.h>
 #include <LowMem.h>
 #include <Menus.h>

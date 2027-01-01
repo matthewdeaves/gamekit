@@ -1,8 +1,8 @@
 /*
  * gk_enter.c -- The very first code of a program for a 68000, before Retro68's own.
  * That copies the program's data through the heap and does not look for room: with too
- * little the player saw a system error, and no main ever ran. From Deep Ping
- * mac/enter.c 819ed25. cmake/enter.cmake puts it into a game.
+ * little the player saw a system error, and no main ever ran.
+ * cmake/enter.cmake puts it into a game.
  *
  * Nothing is relocated yet: only locals, the Toolbox and resources, no global and no
  * string.

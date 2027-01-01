@@ -1,4 +1,4 @@
-/* gk_voice.c -- see gk_voice.h. From Deep Ping mac/sound.c eb48e4a. */
+/* gk_voice.c -- see gk_voice.h. */
 #include "gk_voice.h"
 
 short GkVoice_Take(GkVoice *v, short n, short rank, unsigned long now,

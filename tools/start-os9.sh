@@ -2,7 +2,7 @@
 # Runs a PowerPC program on a lone emulated Mac with OS 9, without a network, as a
 # script says. Fails when the disk or the program does not open, or when the files that
 # only the program writes are not on the system's disk afterwards. Takes ten minutes, most
-# of them until the desktop is at rest; look at the pictures. After Chess Barons.
+# of them until the desktop is at rest; look at the pictures.
 #
 #   MACS=folder tools/start-os9.sh PROGRAM.bin SCRIPT OUT [FILE...]
 #
@@ -10,7 +10,7 @@
 # SCRIPT   a line each: `shot NAME`, `wait SECONDS`, or what macvm.py knows: `key ret`,
 #          `key cmd-q`, `type Ann`, `click 100 200`. It begins when the program is open
 # OUT      gets the pictures, NAME.png, and `said`
-# FILE     a name, as "Chess Barons Settings", that the system's disk must have afterwards;
+# FILE     a name, as "Ball Settings", that the system's disk must have afterwards;
 #          the program's own disk is a CD, and takes nothing
 # MAC_IMAGE a container with QEMU, hfsutils and /opt/mac-vms/macvm.py, which boots that
 #          disk and moves its mouse: the default is ours and not public

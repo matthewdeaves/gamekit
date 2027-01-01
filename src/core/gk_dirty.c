@@ -1,5 +1,4 @@
-/* gk_dirty.c -- see gk_dirty.h. From Crown and Tusk src/rects.c c1dbaad, after
- * Video_Touched in Deep Ping mac/video.c. It runs for every cell: all of it in
+/* gk_dirty.c -- see gk_dirty.h. It runs for every cell: all of it in
  * 16 bits, for which a 68000 takes half the time of 32. */
 #include "gk_clip.h"
 #include "gk_dirty.h"

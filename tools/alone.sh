@@ -3,11 +3,10 @@
 # when a library's files are others than the last time: make goes by dates, and
 # those of another version may be older than what was built of the one before.
 # Halves of two PeerTalks in one program jumped into nowhere on a Mac SE.
-# From PeerChess tools/build-classic.sh cbe31be.
 #
 #   tools/alone.sh BUILD LIBRARY... -- COMMAND...
 set -eu
-[ $# -ge 4 ] || { sed -n '8s/^# *//p' "$0" >&2; exit 2; }
+[ $# -ge 4 ] || { sed -n '7s/^# *//p' "$0" >&2; exit 2; }
 build=$1
 shift
 made=$build.made

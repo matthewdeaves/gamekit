@@ -1,5 +1,4 @@
-/* gk_sound.c -- see gk_sound.h. From Deep Ping mac/sound.c eb48e4a, after
- * FuseBots. How long a voice stays busy comes from the length of its sample, so
+/* gk_sound.c -- see gk_sound.h. After FuseBots. How long a voice stays busy comes from the length of its sample, so
  * no machine has to say when a sound ends. */
 #include <stddef.h>
 #include "gk_data.h"

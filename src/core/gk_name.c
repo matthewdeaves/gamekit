@@ -1,5 +1,4 @@
-/* gk_name.c -- see gk_name.h. From Own_Name in Deep Ping mac/main.c 8a3c798
- * and PeerChess mac/main.c b16b04a. */
+/* gk_name.c -- see gk_name.h. */
 #include "gk_name.h"
 
 int GkName_Tidy(char *out, int size, const char *from, int n, int last)
