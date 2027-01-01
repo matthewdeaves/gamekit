@@ -1,4 +1,5 @@
 /* gk_data.c -- see gk_data.h. */
+#include <stdlib.h>
 #include <SDL.h>
 #include "gk_data.h"
 
@@ -9,7 +10,7 @@ static Piece *sPieces;
 /* The file, open; NULL: there is none */
 static SDL_RWops *Open_File(unsigned long type, short id)
 {
-    const char *own = SDL_getenv("GAMEKIT_DATA");
+    const char *own = getenv("GAMEKIT_DATA");     /* SDL 3 would tell what was at the start */
     char *base = own ? NULL : SDL_GetBasePath();
     char path[1024];
 

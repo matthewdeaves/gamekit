@@ -501,6 +501,12 @@ static void Mute_Keys(void)
 
     for (i = 0; i < (int)(sizeof(kNone) / sizeof(kNone[0])); i++) {
         Push_Key(kNone[i].scan, 0, 0);
+#ifdef __APPLE__
+        if (kNone[i].scan >= SDL_SCANCODE_KP_1 && kNone[i].scan <= SDL_SCANCODE_KP_PERIOD) {
+            CHECK(None(GK_BUSY));       /* a Mac's keypad always types: it waits for the text */
+            continue;
+        }
+#endif
         CHECK(Key(0, kNone[i].code) && None(GK_BUSY));
     }
     Push_Key(SDL_SCANCODE_KP_7, KMOD_NUM | KMOD_LCTRL, 0);      /* no text comes with it */
