@@ -81,11 +81,18 @@ NAME=Ball CREATOR=BALL REPO=someone/ball BUNDLE_ID=com.example.ball
 ICON=ball.icns DATA=tiles DATA_FROM=art
 CLASSIC="se:SE ppc:PPC" FLOPPY=SE SLICES="ppc i386 x86_64 arm64"
 NETWORK="Ball plays with others."
+README=new.txt README_CLASSIC=old.txt LICENSE=terms
 T
+echo 'Ball @VERSION@ for new Macs' >game/new.txt
+printf 'Ball @VERSION@\nfor old Macs\n' >game/old.txt
+echo 'Do as you like.' >game/terms
 "$release/app.sh" game/release.conf 1.2.3 out four >/dev/null
 cmp four out/Ball.app/Contents/MacOS/Ball
 cmp game/art/tiles/one.bmp out/Ball.app/Contents/Resources/tiles/one.bmp
 cmp game/ball.icns out/Ball.app/Contents/Resources/Ball.icns
+[ "$(cat out/Ball.app/Contents/Resources/README.txt)" = 'Ball 1.2.3 for new Macs' ] ||
+  die 'another README in the app'
+cmp game/terms out/Ball.app/Contents/Resources/LICENSE.txt
 for word in com.example.ball 1.2.3 BALL 'Ball plays with others.'; do
   grep -qF "<string>$word</string>" out/Ball.app/Contents/Info.plist || die "no $word in Info.plist"
 done
@@ -95,6 +102,12 @@ PART=1 "$release/app.sh" game/release.conf 1.2.3 out two >/dev/null
 refused 'figures and points' "$release/app.sh" game/release.conf v1 out four
 grep -v '^ICON' game/release.conf >game/less.conf
 refused 'does not say ICON' "$release/app.sh" game/less.conf 1.2.3 out four
+grep -v '^README' game/release.conf >game/bare.conf
+"$release/app.sh" game/bare.conf 1.2.3 out four >/dev/null
+[ ! -e out/Ball.app/Contents/Resources/README.txt ] || die 'a README nobody gave'
+mv game/terms .
+refused 'terms' "$release/app.sh" game/release.conf 1.2.3 out four
+mv terms game/
 mv game/art/tiles/one.bmp .
 refused 'nothing in art/tiles' "$release/app.sh" game/release.conf 1.2.3 out four
 
@@ -102,11 +115,22 @@ refused 'nothing in art/tiles' "$release/app.sh" game/release.conf 1.2.3 out fou
 cp raw.bin builds/se/Ball.bin
 cp raw.bin builds/ppc/Ball.bin
 if command -v hformat >/dev/null; then
-  "$release/classic.sh" game/release.conf builds classic >/dev/null
+  "$release/classic.sh" game/release.conf 1.2.3 builds classic >/dev/null
   cmp good.bin classic/Ball-PPC.bin
   cmp game/START_HERE.md classic/START_HERE.md
   [ "$(wc -l <classic/SHA256SUMS-classic.txt)" -eq 5 ] || die 'not five sums'
   cp classic/Ball-SE-800K.dsk disk
+  (
+    export HOME="$PWD"          # hfsutils keeps the name of the mounted disk there
+    hmount disk >/dev/null
+    hls -l >listed
+    hcopy -r ':Read Me' readme
+    humount
+  )
+  [ "$(tr '\r' '|' <readme)" = 'Ball 1.2.3|for old Macs|' ] || die "on the floppy: $(cat readme)"
+  [ "$(grep -c 'TEXT/ttxt' listed)" -eq 2 ] || die "not two texts: $(cat listed)"
+  "$release/classic.sh" game/bare.conf 1.2.3 builds bare >/dev/null
+  refused 'figures and points' "$release/classic.sh" game/release.conf v1 builds classic
   ./macfile floppy disk classic/Ball-SE-800K.image
 else
   echo 'no hfsutils: the disks are made up'

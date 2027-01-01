@@ -41,8 +41,10 @@ xcrun stapler staple -q "$app"
 # Its owner may write, or a copy on a disk could not be replaced without a password
 mkdir "$WORK/image"
 cp -R "$app" "$WORK/image/"
+if [ -n "$README" ]; then cp "$app/Contents/Resources/README.txt" "$WORK/image/"; fi
+if [ -n "$LICENSE" ]; then cp "$app/Contents/Resources/LICENSE.txt" "$WORK/image/"; fi
 ln -s /Applications "$WORK/image/Applications"
-chmod -R u+rwX,go+rX,go-w "$WORK/image/$NAME.app"
+chmod -R u+rwX,go+rX,go-w "$WORK/image"/*.*
 rm -f "$dmg"
 hdiutil create -quiet -fs HFS+ -layout SPUD -format UDZO -volname "$NAME" \
   -srcfolder "$WORK/image" "$dmg"

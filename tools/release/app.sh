@@ -11,8 +11,7 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"
 [ $# -ge 4 ] || usage
 read_table "$1"
-version="$2"
-case "$version" in *[!0-9.]* | '') fail "a version is figures and points: $version" ;; esac
+read_version "$2"
 mkdir -p "$3"
 app="$(cd "$3" && pwd)/$NAME.app"
 shift 3
@@ -30,6 +29,8 @@ for folder in $DATA; do
   mkdir -p "$app/Contents/Resources/$folder"
   cp -R "$GAME_DIR/$DATA_FROM/$folder/." "$app/Contents/Resources/$folder/"
 done
+if [ -n "$README" ]; then text "$README" "$app/Contents/Resources/README.txt"; fi
+if [ -n "$LICENSE" ]; then text "$LICENSE" "$app/Contents/Resources/LICENSE.txt"; fi
 
 key() { printf '    <key>%s</key>\n    <string>%s</string>\n' "$1" "$2"; }
 {

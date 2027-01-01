@@ -62,6 +62,9 @@ is="$(macfile list "$app/Contents/MacOS/$NAME" | xargs)"
 check "the app is for $SLICES (it is for $is)" test "$is" = "$SLICES"
 is="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
 check "the app says it is ${tag#v} (it says $is)" test "$is" = "${tag#v}"
+for name in ${README:+README.txt} ${LICENSE:+LICENSE.txt}; do
+  check "$name is beside the app" cmp "$app/Contents/Resources/$name" "$mount/$name"
+done
 
 for pair in $CLASSIC; do
   check "$NAME-${pair#*:}.bin is a program" macfile program "$NAME-${pair#*:}.bin" "$CREATOR"

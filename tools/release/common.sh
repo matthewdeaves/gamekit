@@ -15,6 +15,10 @@
 #   FLOPPY=SE                      the one that goes on the 800K floppy
 #   SLICES="ppc i386 x86_64 arm64" the processors the app is for, in this order
 #   NETWORK="Ball plays with others on your network."      why it asks; may be empty
+# and these texts, each of which may be left out; @VERSION@ in one becomes the version:
+#   README=docs/README.txt         README.txt in the app and beside it in the disk image
+#   README_CLASSIC=docs/CLASSIC.txt   "Read Me" on the floppy
+#   LICENSE=LICENSE                LICENSE.txt beside README.txt, "License" on the floppy
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 fail() { echo "${0##*/}: $*" >&2; exit 1; }
@@ -26,7 +30,7 @@ read_table() { # FILE
   local word
   [ -f "$1" ] || fail "no table $1"
   GAME_DIR="$(cd "$(dirname "$1")" && pwd)"
-  DATA='' DATA_FROM=. NETWORK=''
+  DATA='' DATA_FROM=. NETWORK='' README='' README_CLASSIC='' LICENSE=''
   # shellcheck source=/dev/null
   . "$1"
   for word in NAME CREATOR REPO BUNDLE_ID ICON CLASSIC FLOPPY SLICES; do
@@ -37,6 +41,16 @@ read_table() { # FILE
   CLASSIC_SUMS=SHA256SUMS-classic.txt
   FILES="$DMG_NAME $DMG_NAME.sha256 $CLASSIC_SUMS START_HERE.md $NAME-$FLOPPY-800K.dsk $NAME-$FLOPPY-800K.image"
   for word in $CLASSIC; do FILES="$FILES $NAME-${word#*:}.bin"; done
+}
+
+read_version() { # VERSION
+  case "$1" in *[!0-9.]* | '') fail "a version is figures and points: $1" ;; esac
+  version="$1"
+}
+
+text() { # FILE-OF-THE-GAME TO
+  sed "s/@VERSION@/$version/g" "$GAME_DIR/$1" >"$2"
+  [ -s "$2" ] || fail "nothing in $1"
 }
 
 WORK="$(mktemp -d)"
