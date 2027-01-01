@@ -11,7 +11,7 @@ static int sSystem7, sNoFolder;
 static long sBits = 1;          /* what Gestalt answers */
 
 #define GESTALT(what) ((what) == gestaltFindFolderAttr && sSystem7 ? sBits : 0L)
-#include "traps.h"
+#include "trap_table.h"
 
 OSErr FindFolder(short volume, OSType type, Boolean create, short *v, long *dir)
 {

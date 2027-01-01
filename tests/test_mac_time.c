@@ -8,7 +8,7 @@
 static UInt32 sTicks, sMicros;
 static int sOld;                        /* a Mac without the trap */
 #define HAS_TRAP(trap) ((trap) == 0xA193 && !sOld)
-#include "traps.h"
+#include "trap_table.h"
 
 UInt32 LMGetTicks(void) { return sTicks; }
 

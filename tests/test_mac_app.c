@@ -162,7 +162,7 @@ void CheckItem(MenuHandle m, short item, Boolean on) { m->checked = (short)(on ?
 void ExitToShell(void) { sLeft++; }
 
 #define GESTALT(what) ((what) == gestaltProcessorType ? sCpu : 0L)
-#include "traps.h"
+#include "trap_table.h"
 
 StringHandle GetString(short id)
 {

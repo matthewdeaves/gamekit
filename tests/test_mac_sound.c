@@ -105,7 +105,7 @@ long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)(42 + SAMPLE
 #ifndef OLD_MAC
 #define HAS_TRAP(trap) ((trap) == _SoundDispatch)
 #endif
-#include "traps.h"
+#include "trap_table.h"
 
 static int sManager = 3;        /* its version */
 

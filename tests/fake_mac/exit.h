@@ -2,7 +2,7 @@
 #ifndef FAKE_EXIT_H
 #define FAKE_EXIT_H
 
-#include "traps.h"
+#include "trap_table.h"
 
 static int sExits, sA5;
 

@@ -1,4 +1,4 @@
-/* traps.h -- The table of traps, pretended. HAS_TRAP(trap): the system has it, if the
+/* trap_table.h -- The table of traps, pretended. HAS_TRAP(trap): the system has it, if the
  * test says so before. Gestalt there is unless sNoGestalt, and GESTALT(what) is its
  * answer, 0 if it does not know. */
 #ifndef FAKE_TRAPS_H
