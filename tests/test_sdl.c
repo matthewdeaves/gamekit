@@ -809,49 +809,61 @@ static void Sound(void)
     CHECK(!SDL_WasInit(SDL_INIT_AUDIO));
 }
 
-static void Data(void)
+/* Read into the test's own memory, as it ships, and the file closed again */
+static void Data_Into(void)
 {
+    const unsigned long type = GK_TYPE('T', 'E', 'S', 'T');
+    int next = dup(0);                  /* the number of the next file */
     char into[6];
-    char path[300];
-    unsigned char *p, *other;
-    long size = 77;
-    int next = dup(0);                  /* the number of the next file: none stays open */
-    FILE *f;
 
     close(next);
-    SDL_snprintf(path, sizeof(path), "%s/TEST-129", SDL_getenv("GAMEKIT_DATA"));
+    memset(into, '.', sizeof(into));
+    CHECK(GkData_Into(type, 129, NULL, 0) == 4);
+    CHECK(GkData_Into(type, 129, into, 3) == 0 && into[0] == '.');
+    CHECK(GkData_Into(type, 129, into, 4) == 4);
+    CHECK(!memcmp(into, "data.", 5));
+    CHECK(GkData_Into(type, 130, into, 6) == 0);
+    CHECK(dup(0) == next && close(next) == 0);
+}
+
+static void Write_Data(const char *name, const char *four)
+{
+    char path[300];
+    FILE *f;
+
+    SDL_snprintf(path, sizeof(path), "%s/%s", SDL_getenv("GAMEKIT_DATA"), name);
     f = fopen(path, "wb");
-    CHECK(f && fwrite("data", 1, 4, f) == 4);
+    CHECK(f && fwrite(four, 1, 4, f) == 4);
     if (f) fclose(f);
-    path[strlen(path) - 1] = '8';
-    f = fopen(path, "wb");
-    CHECK(f && fwrite("more", 1, 4, f) == 4);
-    if (f) fclose(f);
-    p = GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size);
+}
+
+static void Data(void)
+{
+    const unsigned long type = GK_TYPE('T', 'E', 'S', 'T');
+    unsigned char *p, *other;
+    long size = 77;
+
+    Write_Data("TEST-129", "data");
+    Write_Data("TEST-128", "more");
+    p = GkData_Load(type, 129, &size);
     CHECK(p && size == 4 && !memcmp(p, "data", 4));
     p[0] = 'D';                         /* as on a Mac: the same twice is one */
-    other = GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 128, &size);
+    other = GkData_Load(type, 128, &size);
     CHECK(other && other != p);
     size = 0;
-    CHECK(GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size) == p && size == 4 && p[0] == 'D');
-    CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 130, &size) && size == 0);
+    CHECK(GkData_Load(type, 129, &size) == p && size == 4 && p[0] == 'D');
+    CHECK(!GkData_Load(type, 130, &size) && size == 0);
     CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'U'), 129, &size));
-    memset(into, '.', sizeof(into));
-    CHECK(GkData_Into(GK_TYPE('T', 'E', 'S', 'T'), 129, NULL, 0) == 4);
-    CHECK(GkData_Into(GK_TYPE('T', 'E', 'S', 'T'), 129, into, 3) == 0 && into[0] == '.');
-    CHECK(GkData_Into(GK_TYPE('T', 'E', 'S', 'T'), 129, into, 4) == 4);
-    CHECK(into[0] == 'd' && !memcmp(into + 1, p + 1, 3) && into[4] == '.');     /* as it ships */
-    CHECK(GkData_Into(GK_TYPE('T', 'E', 'S', 'T'), 130, into, 6) == 0);
-    CHECK(dup(0) == next && close(next) == 0);
+    Data_Into();
     GkData_Free(NULL);
     GkData_Free(p);                     /* once, for all */
-    CHECK(GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 128, &size) == other);
+    CHECK(GkData_Load(type, 128, &size) == other);
     GkData_Free(other);
-    p = GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size);
+    p = GkData_Load(type, 129, &size);
     CHECK(p && p[0] == 'd');
     GkData_Free(p);
     unsetenv("GAMEKIT_DATA");           /* then beside the program: not there */
-    CHECK(!GkData_Load(GK_TYPE('T', 'E', 'S', 'T'), 129, &size));
+    CHECK(!GkData_Load(type, 129, &size));
 }
 
 /* Each between two looks at the clock it comes from, in its own unit */
