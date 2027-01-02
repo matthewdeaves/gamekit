@@ -38,22 +38,22 @@ static int Effects(void)
 static void Make(SndDoubleBufferPtr b)
 {
     unsigned char *to = (unsigned char *)b->dbSoundData;
-    const int music = sNext && (*sNext)(to, 0);
+    const int music = sNext && (*sNext)(to, 0), samples = sSamples, loud = sLoud;
     int i;
 
     sSilent = (short)(music || Effects() ? 0 : sSilent + 1);
-    if (!music) memset(to, 128, sSamples);
-    else if (sLoud != 256)
-        for (i = 0; i < sSamples; i++) to[i] = (unsigned char)(((to[i] - 128) * sLoud >> 8) + 128);
+    if (!music) memset(to, 128, samples);
+    else if (loud != 256)
+        for (i = 0; i < samples; i++) to[i] = (unsigned char)(((to[i] - 128) * loud >> 8) + 128);
     for (i = 0; i <= GK_VOICES; i++) {
         const GkSnd now = sEffect[i];
-        const long done = now.length > 0 ? GkSnd_Mix(to, sSamples, &now) : 0;
+        const long done = now.length > 0 ? GkSnd_Mix(to, (short)samples, &now) : 0;
 
         if (i == GK_VOICES) break;      /* the hum: this tick again and again */
         sEffect[i].at += done;
         sEffect[i].length -= done;
     }
-    b->dbNumFrames = sSamples;
+    b->dbNumFrames = samples;
     b->dbFlags = dbBufferReady | (sSilent < BUFFERS ? 0 : dbLastBuffer);
 }
 
