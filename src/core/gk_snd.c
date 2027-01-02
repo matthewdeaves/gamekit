@@ -104,5 +104,5 @@ long GkSnd_Mix(unsigned char *to, short samples, const GkSnd *s)
             to[2 * i] = Sum(to[2 * i], at[i]);
             to[2 * i + 1] = Sum(to[2 * i + 1], (at[i] + at[i + 1]) >> 1);
         }
-    return all > n ? n : s->length;
+    return all > s->tick ? s->tick : s->length;
 }

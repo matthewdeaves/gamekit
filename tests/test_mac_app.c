@@ -283,6 +283,12 @@ static int Took(short what, short modifiers, short part)
     return sTaken;
 }
 
+static void Left_For_A_Menu(void)
+{
+    CHECK(Took(keyDown, 0, inMenuBar) == 1 && Took(keyDown, cmdKey, inContent) == 0);
+    CHECK(Took(mouseDown, cmdKey, inContent) == 1 && Took(mouseDown, 0, inMenuBar) == 0);
+}
+
 static void Say(void)
 {
     sFlushed = sWorked = 0;
@@ -301,9 +307,6 @@ static void Say(void)
     sWaited = 0;
     GkApp_Say("No room");
     CHECK(sHigh == 32 && sBoxes == 3 && !sTexts);
-    CHECK(Took(keyDown, 0, inMenuBar) == 1 && Took(keyDown, cmdKey, inContent) == 0);
-    CHECK(Took(mouseDown, cmdKey, inContent) == 1 && Took(mouseDown, 0, inMenuBar) == 0);
-    sBoxes = 3;
     sNoBox = 1;
     GkApp_Say("");
     CHECK(sWaited == 2 && sBoxes == 3 && sPort == &sGame);
@@ -318,6 +321,8 @@ TESTS(Mac_App)
     Speed();
     Owner();
     Say();
+    sNoBox = sNoText = 0;
+    Left_For_A_Menu();
     Systems();
     GkApp_End();
     CHECK(sLeft == 1);
