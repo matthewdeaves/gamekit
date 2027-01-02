@@ -84,8 +84,8 @@ void GkInput_Meanwhile(void (*work)(void))
 
 /* ---- What the system says ---- */
 
-/* Only reads its queue: no time is given away. */
-static int Waiting(void)
+/* Only reads its queue: no time is given away. In place, or each pass in play pays for it. */
+static __inline__ int Waiting(void)
 {
     const EvQEl *e = (const EvQEl *)GetEvQHdr()->qHead;
     short n;
@@ -98,6 +98,8 @@ static int Waiting(void)
     }
     return 0;
 }
+
+int GkInput_Waits(void) { return !sAway && Waiting(); }
 
 static void Begin(GkEvent *out, int shift, int option, unsigned long when)
 {

@@ -410,6 +410,22 @@ static void Held_Then(void)
     SDL_SetModState(KMOD_NONE);
 }
 
+/* Something is there, before it is asked for. */
+static void In_Line(void)
+{
+    GkEvent e;
+
+    while (Next(&e, GK_BUSY)) {}
+    CHECK(!GkInput_Waits());
+    Push_Key(SDL_SCANCODE_LEFT, 0, 0);
+    CHECK(GkInput_Waits() && GkInput_Waits() && Next(&e, GK_BUSY) && !GkInput_Waits());
+    Push_Button(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 1, 1);
+    CHECK(!GkInput_Waits());
+    Push_Button(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 1, 1);
+    CHECK(GkInput_Waits());
+    while (Next(&e, GK_BUSY)) {}
+}
+
 /* A pass of a game that is not busy waits once, and only when nothing is there. */
 static void Waits(void)
 {
@@ -1039,6 +1055,7 @@ TESTS(Sdl)
     Keys();
     Held_Letter();
     Held_Then();
+    In_Line();
     Waits();
     Codes();
     Mute_Keys();

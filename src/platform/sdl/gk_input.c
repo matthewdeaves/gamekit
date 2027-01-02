@@ -83,15 +83,20 @@ static int Is_Mute(int scan, int mod, int option)
         || (scan >= SDL_SCANCODE_APPLICATION && scan <= SDL_SCANCODE_F24 && scan != SDL_SCANCODE_KP_EQUALS);
 }
 
+static int At(GkEvent *out, short what, int x, int y)
+{
+    out->what = what;
+    out->x = (short)x;
+    out->y = (short)y;
+    return 1;
+}
+
 static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
 {
     SDL_Keycode key = e->keysym.sym;
     int mod = e->keysym.mod, i;
 
-    if ((mod & (KMOD_CTRL | KMOD_GUI)) && key == SDLK_q) {
-        out->what = GK_QUIT;
-        return 1;
-    }
+    if ((mod & (KMOD_CTRL | KMOD_GUI)) && key == SDLK_q) return At(out, GK_QUIT, 0, 0);
     if ((mod & KMOD_ALT) && key == SDLK_RETURN) {
         if (!sAgain) GkSdl_Whole_Screen();
         return 0;
@@ -142,27 +147,9 @@ static int Take_Typed(GkEvent *out, const SDL_Event *e, int busy)
 
 static int Take_Window(GkEvent *out, int what)
 {
-    switch (what) {
-    case SDL_WINDOWEVENT_EXPOSED:
-    case SDL_WINDOWEVENT_SIZE_CHANGED:
-        GkSdl_Exposed();
-        return 0;
-    case SDL_WINDOWEVENT_FOCUS_LOST:
-        out->what = GK_AWAY;
-        return 1;
-    case SDL_WINDOWEVENT_FOCUS_GAINED:
-        out->what = GK_BACK;
-        return 1;
-    }
-    return 0;
-}
-
-static int At(GkEvent *out, short what, int x, int y)
-{
-    out->what = what;
-    out->x = (short)x;
-    out->y = (short)y;
-    return 1;
+    if (what == SDL_WINDOWEVENT_EXPOSED || what == SDL_WINDOWEVENT_SIZE_CHANGED) GkSdl_Exposed();
+    if (what == SDL_WINDOWEVENT_FOCUS_LOST) return At(out, GK_AWAY, 0, 0);
+    return what == SDL_WINDOWEVENT_FOCUS_GAINED && At(out, GK_BACK, 0, 0);
 }
 
 /* cppcheck-suppress-begin knownConditionTrueFalse ; At gives 1, always */
@@ -183,8 +170,7 @@ static int Take(GkEvent *out, const SDL_Event *e, int flags)
     case SDL_WINDOWEVENT:
         return Take_Window(out, e->window.event);
     case SDL_QUIT:
-        out->what = GK_QUIT;
-        return 1;
+        return At(out, GK_QUIT, 0, 0);
     }
     return 0;
 }
@@ -205,6 +191,12 @@ int GkInput_Next(GkEvent *out, int flags)
     }
     began = 0;
     return 0;
+}
+
+int GkInput_Waits(void)
+{
+    SDL_PumpEvents();
+    return SDL_HasEvent(SDL_KEYDOWN) || SDL_HasEvent(SDL_MOUSEBUTTONDOWN);
 }
 
 /* SDL itself lets go of all keys when another program comes in front. */

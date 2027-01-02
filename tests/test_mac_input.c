@@ -501,6 +501,9 @@ static void Windows_And_Programs(void)
     CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3 && sMended == 2);
     Post(osEvt, 1UL << 24, 0);
     CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
+    Post(keyDown, 'x', 0);
+    CHECK(!GkInput_Waits());            /* nor is that */
+    sWaiting = sTaken = 0;
     memset(keys, 0xFF, sizeof(keys));
     GkInput_Keys(keys);
     CHECK(!GK_IS_DOWN(keys, GK_CODE_LEFT));     /* that one is another program's */
@@ -545,6 +548,57 @@ static void Seldom(void)
     CHECK(n == 4 && sSlept == 1);
 }
 
+/* ---- A hand that types ---- */
+
+#define STROKES 400
+
+static struct { unsigned char key; unsigned long down; } sStroke[STROKES];
+static int sCome;                       /* so many of them have been pressed */
+
+/* Time goes on, and the strokes of that time are in the system's queue. */
+static void Later(int ticks)
+{
+    sNow += (unsigned long)ticks;
+    if (sTaken == sWaiting) sTaken = sWaiting = 0;
+    for (; sCome < STROKES && sStroke[sCome].down <= sNow; sCome++) {
+        if (sWaiting == 20) {
+            memmove(sQueue, sQueue + sTaken, (size_t)(sWaiting - sTaken) * sizeof(sQueue[0]));
+            sWaiting = (short)(sWaiting - sTaken);
+            sTaken = 0;
+        }
+        Post(keyDown, sStroke[sCome].key, 0);
+    }
+}
+
+/* Strokes at any pace over pictures of any length: each counts once and in its turn, and
+ * the picture that is begun after it has it. So a page takes all that waits, and then
+ * draws once. */
+static void Types(int flags)
+{
+    int i, told = 0, slow = 0;
+    GkEvent e;
+
+    for (i = 0; i < STROKES; i++) {
+        const int pace = 9 + 50 * (i / 40 % 2);
+
+        sStroke[i].key = (unsigned char)('a' + Roll(26));
+        sStroke[i].down = (i ? sStroke[i - 1].down : sNow) + (unsigned long)(pace + Roll(3));
+    }
+    sCome = sWaiting = sTaken = 0;
+    while (told < STROKES) {
+        CHECK(GkInput_Waits() == (sTaken < sWaiting));
+        while (GkInput_Next(&e, flags)) {
+            if (e.what != GK_KEY) continue;
+            CHECK(told < sCome && e.key == sStroke[told].key);
+            CHECK(sNow - sStroke[told].down <= 2 * (unsigned long)slow + 2);
+            told++;
+        }
+        if (told % 40 == 0) slow = Roll(130);
+        Later(1 + Roll(slow + 1));
+    }
+    CHECK(!GkInput_Waits());
+}
+
 TESTS(Mac_Input)
 {
     GkKeys keys;
@@ -568,6 +622,9 @@ TESTS(Mac_Input)
     Meanwhile();
     Meanwhile_Away();
     Others_Hooks();
+    Types(0);
+    Types(GK_BUSY);
+    Types(GK_BUSY | GK_MOUSE);
     GkInput_Keys(keys);
     CHECK(GK_IS_DOWN(keys, GK_CODE_LEFT) && !GK_IS_DOWN(keys, GK_CODE_RIGHT));
 }

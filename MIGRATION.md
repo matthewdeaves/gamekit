@@ -102,6 +102,9 @@ newest on top.
 - `GkTune_Away(1)` and `GkSound_Away(1)` at `GK_AWAY`, both with 0 at `GK_BACK`. `GkTune_On` and
   `GkSound_On` are the player's own switch alone. A game drops the flag that kept the
   two apart, and its `On` at `GK_AWAY` and `GK_BACK`.
+- `GkInput_Waits()`: a key or a click is in line. A page takes all that waits
+  and then draws once: `while (GkInput_Next(&e, 0)) ...`, then the picture. Choices
+  come from `GK_KEY`, never from `GkInput_Keys`.
 - `GkScreen_Show_From` shows its own part only, on a PC too: what was touched before it
   waits for `GkScreen_Show`, as on a Mac.
 - On a PC `held` is what was held when the key went down, and Option with the key left

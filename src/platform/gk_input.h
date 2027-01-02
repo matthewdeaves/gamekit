@@ -48,9 +48,13 @@ typedef struct {
  * leaves the machine to others: so while the picture is covered, always.
  * Where a colour Mac's menu bar is away, it comes without GK_BUSY when the
  * pointer, if shown, touches the upper edge.
- * GK_MOUSE: GK_MOVE and GK_RELEASE are wanted too, not only GK_PRESS. */
+ * GK_MOUSE: GK_MOVE and GK_RELEASE are wanted too, not only GK_PRESS.
+ * Choices on a page come from GK_KEY, never from GkInput_Keys: of two taps during one
+ * slow picture that shows nothing. */
 enum { GK_BUSY = 1, GK_MOUSE = 2 };
 int GkInput_Next(GkEvent *e, int flags);
+/* 1: a key or a click waits for it. Gives no time away: to break off a slow picture. */
+int GkInput_Waits(void);
 
 /* While the player holds a menu, a pop-up or a window he drags, a Mac's system keeps the
  * program, and after some seconds the others in a network take it for gone. `work` is then
