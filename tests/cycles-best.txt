@@ -58,9 +58,9 @@ music, the demo's, a tick on average: 21560
 music, the demo's, the dearest tick: 37134
 an effect, a tick: 6444
 an effect of 370 samples, a tick: 3436
-GkInput_Next, nothing new: 706
-GkInput_Next, the mouse too, at rest: 1010, because a release that the queue lost is told of only when the queue is dry
-GkInput_Next, the mouse moved: 2134
+GkInput_Next, nothing new: 706, because it looks by itself whether it must ask the system: 0.02 ms on a Mac SE, and the call that it saves, which costs nothing here, takes 2 ms and more
+GkInput_Next, the mouse too, at rest: 1010, because a release that the queue lost is told of only when the queue is dry; and of the same
+GkInput_Next, the mouse moved: 2134, because of the same
 GkInput_Keys: 364, because tests/cycles.c, not the routine, changed in 1312115: one instruction, as on other lines
 GkScreen_Covered: 106
 GkScreen_Show, 32 x 24 out of the buffer: 2414

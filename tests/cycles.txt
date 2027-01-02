@@ -58,9 +58,9 @@ music, the demo's, a tick on average: 21560
 music, the demo's, the dearest tick: 37134
 an effect, a tick: 6444
 an effect of 370 samples, a tick: 3436
-GkInput_Next, nothing new: 710
-GkInput_Next, the mouse too, at rest: 1014
-GkInput_Next, the mouse moved: 2138
+GkInput_Next, nothing new: 848
+GkInput_Next, the mouse too, at rest: 1152
+GkInput_Next, the mouse moved: 2232
 GkInput_Keys: 376
 GkScreen_Covered: 106
 GkScreen_Show, 32 x 24 out of the buffer: 2422
