@@ -310,22 +310,19 @@ OSErr FindSymbol(CFragConnectionID id, ConstStr255Param name, Ptr *at, CFragSymb
 
 /* Sound */
 typedef struct SndChannel *SndChannelPtr;
-#define rate22khz 0x56EE8BA3UL
-#define rate11khz 0x2B7745D1UL
-enum { kMiddleC = 60 };
+#define rate22050hz 0x56220000UL
+#define rate11025hz 0x2B110000UL
+typedef struct { long dbNumFrames, dbFlags, dbUserInfo[2]; signed char dbSoundData[1]; } SndDoubleBuffer;
+typedef SndDoubleBuffer *SndDoubleBufferPtr;
+typedef void (*SndDoubleBackProcPtr)(SndChannelPtr c, SndDoubleBufferPtr b);
+typedef SndDoubleBackProcPtr SndDoubleBackUPP;
 typedef struct {
-    Ptr samplePtr;
-    unsigned long length, sampleRate, loopStart, loopEnd;
-    unsigned char encode, baseFrequency, sampleArea[1];
-} SoundHeader;
-typedef struct {
-    Ptr samplePtr;
-    unsigned long numChannels, sampleRate, loopStart, loopEnd;
-    unsigned char encode, baseFrequency;
-    unsigned long numFrames;
-    unsigned short sampleSize;
-} ExtSoundHeader;
-enum { extSH = 0xFF };
+    short dbhNumChannels, dbhSampleSize, dbhCompressionID, dbhPacketSize;
+    unsigned long dbhSampleRate;
+    SndDoubleBufferPtr dbhBufferPtr[2];
+    SndDoubleBackUPP dbhDoubleBack;
+} SndDoubleBufferHeader;
+enum { dbBufferReady = 1, dbLastBuffer = 4 };
 typedef struct { unsigned short cmd; short param1; long param2; } SndCommand;
 typedef struct { unsigned char majorRev, minorRev; } NumVersion;
 typedef struct {
@@ -343,19 +340,18 @@ typedef struct DCtl {
     struct { QElemPtr qHead; } dCtlQHdr;
 } *DCtlPtr, **DCtlHandle;
 void Call_Fill(Ptr fill);       /* in gk_se.c on a Mac */
-enum { quietCmd = 3, flushCmd = 4, callBackCmd = 13, freqCmd = 42, volumeCmd = 46,
-       soundCmd = 80, bufferCmd = 81 };
+enum { quietCmd = 3, flushCmd = 4 };
 enum { sampledSynth = 5, initMono = 0x80 };
 #ifdef __powerpc__              /* it returns a struct: see gk_speaker.c */
 NumVersion SndSoundManagerVersion(void);
 #endif
 typedef void (*SndCallBackProcPtr)(SndChannelPtr c, SndCommand *what);
 typedef SndCallBackProcPtr SndCallBackUPP;
-SndCallBackUPP NewSndCallBackUPP(SndCallBackProcPtr p);
-void DisposeSndCallBackUPP(SndCallBackUPP p);
+SndDoubleBackUPP NewSndDoubleBackUPP(SndDoubleBackProcPtr p);
+void DisposeSndDoubleBackUPP(SndDoubleBackUPP p);
 OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, SndCallBackUPP callback);
 OSErr SndDisposeChannel(SndChannelPtr c, Boolean now);
-OSErr SndDoCommand(SndChannelPtr c, const SndCommand *what, Boolean now);
+OSErr SndPlayDoubleBuffer(SndChannelPtr c, SndDoubleBufferHeader *head);
 OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what);
 OSErr PBWriteAsync(ParamBlockRec *p);
 OSErr KillIO(short driver);

@@ -24,10 +24,10 @@ int GkSnd_Read(GkSnd *s, unsigned char *data, long size);
  * in a tick, high bytes only: the low ones are the disk drive's. */
 void GkSnd_Words(unsigned char *words, const unsigned char *in, short n);
 
-/* A tick of a sound added to one of `samples`, 256 for each step of its own. At half that
+/* A tick of a sound added to one of `samples`, cut off at the loudest there is. At half that
  * rate each of its samples counts twice, the second time halfway to the next; the last one
  * of all has no next, and is left out. How many of `length` are done with. */
-long GkSnd_Mix(int *sum, short samples, const GkSnd *s);
+long GkSnd_Mix(unsigned char *to, short samples, const GkSnd *s);
 
 /* Each sample twice, in the same memory, which has room for that. */
 void GkSnd_Double(GkSnd *s);

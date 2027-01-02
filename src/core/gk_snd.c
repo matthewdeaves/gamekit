@@ -84,18 +84,25 @@ void GkSnd_Soft(unsigned char *out, const signed char *in, short halves)
 }
 #endif
 
-long GkSnd_Mix(int *sum, short samples, const GkSnd *s)
+static unsigned char Sum(int a, int b)
+{
+    const int sum = a + b - 128;
+
+    return (unsigned char)(sum < 0 ? 0 : sum > 255 ? 255 : sum);
+}
+
+long GkSnd_Mix(unsigned char *to, short samples, const GkSnd *s)
 {
     const unsigned char *at = s->at;
     const long all = s->length - 1, n = all < s->tick ? all : s->tick;
     long i;
 
     if (s->tick == samples)
-        for (i = 0; i < n; i++) *sum++ += (*at++ - 128) * 256;
+        for (i = 0; i < n; i++) to[i] = Sum(to[i], at[i]);
     else
-        for (i = 0; i < n; i++, at++) {
-            *sum++ += (at[0] - 128) * 256;
-            *sum++ += (at[0] + at[1] - 256) * 128;
+        for (i = 0; i < n; i++) {
+            to[2 * i] = Sum(to[2 * i], at[i]);
+            to[2 * i + 1] = Sum(to[2 * i + 1], (at[i] + at[i + 1]) >> 1);
         }
     return all > n ? n : s->length;
 }

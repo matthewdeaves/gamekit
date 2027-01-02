@@ -1,10 +1,14 @@
 /* gk_channel.c -- see gk_mac.h and gk_music.h. All that is heard with Sound Manager 3, added
- * up here: each channel more that plays costs a Power Mac as much as the music itself. Two
- * buffers of a tick: a sound is heard at once if nothing sounds, else after one to two, 17 to
- * 33 ms. Behind each in the queue stands a callBackCmd, at which the buffer that was played
- * is filled again, while the other plays. */
+ * up here: each channel more that plays costs a Power Mac as much as the music itself. The
+ * Sound Manager asks for one of its two buffers, a tick each, while it plays the other: a
+ * sound is heard at once if nothing sounds, else after one to two, 17 to 33 ms. Measured on
+ * two of them, in parts of 1000 of the time: the music took 180 to 200 with a bufferCmd and a
+ * callBackCmd for each tick and samples of 16 bits at the 22,254 a second of an SE, and 120
+ * so, with 8 bits, which all our sounds have; 22,050, which goes evenly into the rate of
+ * nearly every later Mac, takes 10 more off, and is a sixth of a semitone lower. */
 #include <Memory.h>
 #include <Sound.h>
+#include <string.h>
 #include "gk_mac.h"
 #include "gk_music.h"
 #include "gk_voice.h"
@@ -12,16 +16,16 @@
 #define BUFFERS 2
 #define MOST    370             /* samples a tick */
 
+typedef struct { SndDoubleBuffer b; unsigned char more[MOST]; } Buffer;  /* its samples go on */
+
 static SndChannelPtr sChannel;
-static SndCallBackUPP sPlayed;
+static SndDoubleBackUPP sEmpty;
 static GkNextTick sNext;
-static ExtSoundHeader sHead[BUFFERS];
-static Ptr sAt;                 /* all of them and sSum; a Mac SE does without */
+static SndDoubleBufferHeader sHead;
+static Buffer *sAt;             /* a Mac SE does without */
 static short sUsers, sSamples, sLoud = 256;     /* sSamples: a tick; 256: as loud as an effect */
 static volatile short sRunning, sSilent;        /* sSilent: so many buffers, one after the other */
 static volatile GkSnd sEffect[GK_VOICES + 1];           /* the last one is the hum */
-static unsigned char sTick[MOST];
-static int *sSum;
 
 static int Effects(void)
 {
@@ -31,53 +35,35 @@ static int Effects(void)
     return 0;
 }
 
-static void Make(short n)
+static void Make(SndDoubleBufferPtr b)
 {
-    short *to = (short *)sHead[n].samplePtr;
-    const int music = sNext && (*sNext)(sTick, 0);
+    unsigned char *to = (unsigned char *)b->dbSoundData;
+    const int music = sNext && (*sNext)(to, 0);
     int i;
 
     sSilent = (short)(music || Effects() ? 0 : sSilent + 1);
-    for (i = 0; i < sSamples; i++) sSum[i] = music ? (sTick[i] - 128) * sLoud : 0;
+    if (!music) memset(to, 128, sSamples);
+    else if (sLoud != 256)
+        for (i = 0; i < sSamples; i++) to[i] = (unsigned char)(((to[i] - 128) * sLoud >> 8) + 128);
     for (i = 0; i <= GK_VOICES; i++) {
         const GkSnd now = sEffect[i];
-        const long done = now.length > 0 ? GkSnd_Mix(sSum, sSamples, &now) : 0;
+        const long done = now.length > 0 ? GkSnd_Mix(to, sSamples, &now) : 0;
 
         if (i == GK_VOICES) break;      /* the hum: this tick again and again */
         sEffect[i].at += done;
         sEffect[i].length -= done;
     }
-    for (i = 0; i < sSamples; i++) {
-        const int s = sSum[i];
-
-        *to++ = (short)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
-    }
+    b->dbNumFrames = sSamples;
+    b->dbFlags = dbBufferReady | (sSilent < BUFFERS ? 0 : dbLastBuffer);
 }
 
-static void Send(short n)
+/* At interrupt level: this one was played. */
+static pascal void Empty(SndChannelPtr channel, SndDoubleBufferPtr b)
 {
-    SndCommand c;
-
-    c.cmd = bufferCmd;
-    c.param1 = 0;               /* leave-out: the system does not look at it */
-    c.param2 = (long)&sHead[n];
-    (void)SndDoCommand(sChannel, &c, true);
-    c.cmd = callBackCmd;
-    c.param1 = n;
-    (void)SndDoCommand(sChannel, &c, true);
-}
-
-/* At interrupt level: buffer param1 was played. */
-/* cppcheck-suppress constParameterCallback ; the system's type */
-static pascal void Played(SndChannelPtr channel, SndCommand *c)
-{
-    const short n = c->param1;
-
     (void)channel;
     if (!sRunning) return;
-    Make(n);
-    if (sSilent < BUFFERS) Send(n);
-    else sRunning = 0;
+    Make(b);
+    if (sSilent >= BUFFERS) sRunning = 0;
 }
 
 static void Stop(void)
@@ -90,16 +76,16 @@ static void Stop(void)
     (void)SndDoImmediate(sChannel, &c);
 }
 
-/* All are made before the first is sent, or its callback could come while another is made. */
+/* Both are made before the first is played, or one is asked for while it is made. */
 static void Begin(void)
 {
     short i;
 
     Stop();                     /* silent buffers may still be there */
     sSilent = 0;
-    for (i = 0; i < BUFFERS; i++) Make(i);
+    for (i = 0; i < BUFFERS; i++) Make(sHead.dbhBufferPtr[i]);
     sRunning = (short)(sSilent < BUFFERS);
-    for (i = 0; sRunning && i < BUFFERS; i++) Send(i);
+    if (sRunning) (void)SndPlayDoubleBuffer(sChannel, &sHead);
 }
 
 /* Between any two of these lines an interrupt may come. */
@@ -117,37 +103,32 @@ void GkChannel_Mix(short voice, const GkSnd *s)
 
 static int New_Channel(void)
 {
-    sAt = NewPtrClear((2L * BUFFERS + 4) * MOST);
+    short i;
+
+    sAt = (Buffer *)(void *)NewPtrClear(BUFFERS * sizeof(Buffer));
     if (sAt == NULL) return 0;
-    sSum = (int *)(void *)sAt;
-    sPlayed = NewSndCallBackUPP(Played);
+    for (i = 0; i < BUFFERS; i++) sHead.dbhBufferPtr[i] = &sAt[i].b;
+    sEmpty = NewSndDoubleBackUPP(Empty);
+    sHead.dbhDoubleBack = sEmpty;
+    sHead.dbhNumChannels = 1;
+    sHead.dbhSampleSize = 8;
     sChannel = NULL;            /* else it takes this for memory to use */
-    if (sPlayed && SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) == noErr) return 1;
-    if (sPlayed) {              /* on a 68000 there is nothing to do */
-        DisposeSndCallBackUPP(sPlayed);
+    if (sEmpty && SndNewChannel(&sChannel, sampledSynth, initMono, NULL) == noErr) return 1;
+    if (sEmpty) {               /* on a 68000 there is nothing to do */
+        DisposeSndDoubleBackUPP(sEmpty);
     }
-    DisposePtr(sAt);
+    DisposePtr((Ptr)sAt);
     return 0;
 }
 
 int GkChannel_Open(short samples)
 {
-    short i;
-
     if (!GkMac_Manager() || (sUsers == 0 && !New_Channel())) return 0;
     sUsers++;
     if (samples <= sSamples) return 1;
     Stop();                     /* from here on at the music's rate */
     sSamples = samples;
-    for (i = 0; i < BUFFERS; i++) {
-        sHead[i].samplePtr = sAt + (2L * i + 4) * MOST;
-        sHead[i].numChannels = 1;
-        sHead[i].numFrames = (unsigned long)samples;
-        sHead[i].sampleRate = samples == MOST ? rate22khz : rate11khz;
-        sHead[i].encode = extSH;
-        sHead[i].baseFrequency = kMiddleC;
-        sHead[i].sampleSize = 16;
-    }
+    sHead.dbhSampleRate = samples == MOST ? rate22050hz : rate11025hz;
     Begin();
     return 1;
 }
@@ -158,8 +139,8 @@ void GkChannel_Close(void)
     Stop();
     sSamples = 0;
     (void)SndDisposeChannel(sChannel, true);
-    DisposeSndCallBackUPP(sPlayed);
-    DisposePtr(sAt);
+    DisposeSndDoubleBackUPP(sEmpty);
+    DisposePtr((Ptr)sAt);
 }
 
 /* ---- The music ---- */
