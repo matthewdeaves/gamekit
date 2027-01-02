@@ -110,6 +110,9 @@ newest on top.
   network before what the game can do without.
 - `gk_sounds(SOUNDS ...)` also writes `sounds.h` with a name for each sound, and
   `GkSound_Open` takes NULL for the ranks: all are equal.
+- Also of `gk_extra`: `GkRecord` keeps settings and scores, `GkMoment` counts a card's time
+  from its first picture, `GkButtons` says which button was pressed.
+  A game drops its own code for these. What was saved in its old form counts as none.
 - `GkScreen_Show_From` shows its own part only, on a PC too: what was touched before it
   waits for `GkScreen_Show`, as on a Mac.
 - On a PC `held` is what was held when the key went down, and Option with the key left

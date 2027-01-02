@@ -9,6 +9,9 @@ src/core/gk_text.c text
 src/core/gk_voice.c voice
 src/core/gk_wire.c wire
 src/core/tune.c old_mac_tune tune
+src/extra/gk_buttons.c buttons
+src/extra/gk_moment.c moment
+src/extra/gk_record.c record
 src/extra/mac/gk_mem.c mac_mem
 src/platform/gk_report.c report sdl_big
 src/platform/gk_sound.c mac_sound old_mac_sound sdl_sound

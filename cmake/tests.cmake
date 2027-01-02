@@ -46,6 +46,9 @@ add_test(NAME text_not_a_pointer COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -DA_P
 set_tests_properties(text_not_a_pointer PROPERTIES PASS_REGULAR_EXPRESSION "negative")
 gk_test(help ON gk_help)
 gk_test(net ON gk_help)
+gk_test(record FROM src/extra/gk_record.c SEES src/extra src/platform)
+gk_test(moment FROM src/extra/gk_moment.c SEES src/extra)
+gk_test(buttons FROM src/extra/gk_buttons.c SEES src/extra src/platform)
 gk_test(report FROM src/platform/gk_report.c SEES src/platform)
 
 # The Mac's own files over a pretended Toolbox (tests/fake_mac)
