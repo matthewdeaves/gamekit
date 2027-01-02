@@ -123,7 +123,9 @@ static int New_Channel(void)
     sPlayed = NewSndCallBackUPP(Played);
     sChannel = NULL;            /* else it takes this for memory to use */
     if (sPlayed && SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) == noErr) return 1;
-    if (sPlayed) DisposeSndCallBackUPP(sPlayed);
+    if (sPlayed) {              /* on a 68000 there is nothing to do */
+        DisposeSndCallBackUPP(sPlayed);
+    }
     DisposePtr(sAt);
     return 0;
 }
