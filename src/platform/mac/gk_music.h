@@ -24,6 +24,9 @@ typedef struct {
 } GkMusicOut;
 
 extern const GkMusicOut kGkChannel;
-extern const GkMusicOut kGkSe;          /* on a 68k Mac only */
+/* On a 68k Mac only. A game that plays its sounds on an SE by a driver of its own, and not
+ * with gk_sound, gives this one itself, `open` giving 0 if that plays no music: then gk_se.c
+ * is not in the program, 5 KB. */
+extern const GkMusicOut kGkSe;
 
 #endif

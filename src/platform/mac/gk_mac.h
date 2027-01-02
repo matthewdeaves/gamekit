@@ -36,7 +36,7 @@ static __inline__ Ptr LowMem(long address)
 int GkMac_Has(unsigned short trap);
 long GkMac_Gestalt(OSType what);
 
-/* From gk_speaker.c to the music */
+/* From gk_manager.c to the sounds and the music */
 int  GkMac_Manager(void);               /* Sound Manager 3 is here */
 void GkMac_Command(SndChannelPtr channel, unsigned short what, long at);        /* at once */
 
