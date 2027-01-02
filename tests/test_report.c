@@ -15,18 +15,20 @@ static unsigned char sGot[ROW * HIGH], sWant[ROW * HIGH];
 static char sFile[2][GK_REPORT_MOST + 1];       /* the named one, and "out" */
 static int sIsOut, sLocked, sShown;
 static long sTouched;
-static short sEvent[4], sAt, sBefore, sDrained;  /* events; keys from before */
+static short sEvent[5], sAt, sCovered, sBefore, sDrained;  /* events, -1: none yet; keys from before */
 static unsigned long sNow = (unsigned long)-3;
 
 unsigned long GkTime_Ticks(void) { return sNow++; }
 void GkScreen_Touched(short x, short y, short w, short h) { sTouched = x + y + (long)w * h; }
-void GkScreen_Show(void) { CHECK(sTouched == ROW * 8L * HIGH); sShown++; }
+int GkScreen_Covered(void) { return sCovered > 0 && sCovered--; }
+void GkScreen_Show(void) { CHECK(!sCovered && sTouched == ROW * 8L * HIGH); sShown++; }
 
 int GkInput_Next(GkEvent *e, int flags)
 {
     if (sBefore) return e->what = GK_KEY, sBefore--, 1;
     e->what = flags & GK_BUSY ? 0 : sEvent[sAt];
     if (e->what) sAt++;
+    if (e->what < 0) e->what = 0;
     sDrained = !e->what;
     return e->what;
 }
@@ -102,11 +104,22 @@ static void What_Ends_It(void)
     for (i = 0; i < 3; i++) {
         sEvent[0] = GK_AWAY;
         sEvent[1] = i == 1 ? GK_REDRAW : GK_BACK;
-        sEvent[2] = kEnd[i];
+        sEvent[2] = -1;
+        sEvent[3] = kEnd[i];
         sAt = sShown = 0;
         CHECK(GkReport_Show(&got, 1000) == kEnd[i]);
-        CHECK(sShown == 2 && sAt == 3 && sDrained);        /* until it says 0 */
+        CHECK(sShown == 2 && sAt == 4 && sDrained);        /* until it says 0 */
     }
+}
+
+/* System 6 says nothing when the cover goes: what is owed is drawn then. */
+static void Uncovered(void)
+{
+    GkPic got = Picture(sGot);
+
+    sEvent[0] = sAt = sShown = 0;
+    sCovered = 3;
+    CHECK(GkReport_Show(&got, 10) == 0 && sShown == 1 && sCovered == 0);
 }
 
 /* What no longer fits is left out whole. */
@@ -132,5 +145,6 @@ TESTS(Report)
     Files();
     Shown();
     What_Ends_It();
+    Uncovered();
     Full();
 }

@@ -53,13 +53,16 @@ int GkReport_Show(const GkPic *pic, long ticks)
 {
     unsigned long from = GkTime_Ticks();
     GkEvent e;
-    int end = 0;
+    int end = 0, owed = 1;
 
     while (GkInput_Next(&e, GK_BUSY)) {}        /* keys from before */
-    Draw(pic);
     while (!end && GkTime_Ticks() - from < (unsigned long)ticks) {
+        if (owed && !GkScreen_Covered()) {
+            Draw(pic);
+            owed = 0;
+        }
         while (GkInput_Next(&e, 0)) {
-            if (e.what == GK_BACK || e.what == GK_REDRAW) Draw(pic);
+            if (e.what == GK_BACK || e.what == GK_REDRAW) owed = 1;
             if (e.what == GK_KEY || e.what == GK_PRESS || e.what == GK_QUIT) end = e.what;
         }
     }
