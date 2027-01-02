@@ -8,6 +8,8 @@
 #ifndef GK_FILE_H
 #define GK_FILE_H
 
+#include "gk_data.h"            /* GK_TYPE */
+
 #define GK_FILE_NAME 27         /* letters of a name; the rest is cut off */
 
 /* First of all here: it finds the folder, and before it Read and Write give 0.

@@ -77,7 +77,8 @@ Your loop has to keep time itself. Without a clock a game runs far too fast on a
 modern computer. `demo/ball/ball.c` shows how to do it with `GkTime_Ticks`.
 
 To add sounds, list your WAV files (one channel, any sample rate) and add
-`${SOUNDS}` to the program's sources. They become sounds 0, 1 and so on:
+`${SOUNDS}` to the program's sources. `sounds.h` then has a name for each of them,
+here `SOUND_STEP` and `SOUND_BANG`:
 
 ```cmake
 gk_sounds(SOUNDS 1000 step.wav bang.wav)

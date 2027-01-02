@@ -108,6 +108,8 @@ newest on top.
 - `GkMem_Spare(bytes)` in `gk_mem.h`, for a program that links `gk_extra`. Whoever asked
   with `malloc` and `free` in a row asks here: a compiler leaves the two out. Open the
   network before what the game can do without.
+- `gk_sounds(SOUNDS ...)` also writes `sounds.h` with a name for each sound, and
+  `GkSound_Open` takes NULL for the ranks: all are equal.
 - `GkScreen_Show_From` shows its own part only, on a PC too: what was touched before it
   waits for `GkScreen_Show`, as on a Mac.
 - On a PC `held` is what was held when the key went down, and Option with the key left

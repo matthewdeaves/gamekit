@@ -53,7 +53,7 @@ short GkSound_Open(short first, const unsigned char *rank, short count)
     sSamples = (short)(count < GK_SOUND_MOST ? count : GK_SOUND_MOST);  /* mull-ignore: cxx_lt_to_le, equal is equal */
     for (i = 0; i < sSamples; i++) {
         Load(&sSample[i], (short)(first + i));
-        sSample[i].rank = rank[i];
+        sSample[i].rank = rank ? rank[i] : 0;
         there |= sSample[i].data != 0;
     }
     if (count > 0 && !there) GkSound_Close();

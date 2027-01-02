@@ -226,6 +226,17 @@ static void Closed(void)
     CHECK(sLoaded == 0);
 }
 
+/* Without ranks a fourth sound takes the place of one, whichever it is. */
+static void All_Equal(void)
+{
+    int i;
+
+    CHECK(GkSound_Open(1000, NULL, SOUNDS) == 3);
+    for (i = 0; i < 3; i++) CHECK(GkSound_Play(0));
+    CHECK(Heard(10) == 300 && GkSound_Play(3) && Heard(10) == 220);
+    GkSound_Close();
+}
+
 static void Cannot(void)
 {
     static const unsigned char kRank[1] = { 1 };
@@ -256,5 +267,6 @@ TESTS(Sdl_Sound)
     Away();
     Hums();
     Closed();
+    All_Equal();
     Cannot();
 }

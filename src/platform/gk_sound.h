@@ -12,7 +12,7 @@
 
 #define GK_SOUND_MOST 96        /* more are not loaded, and are silent */
 
-/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks. All are
+/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks; NULL: all equal. All are
  * loaded here: 11 KB for each second. How many can be heard at once; 0: this machine
  * cannot play, or none of them is there, and the other calls do nothing. One that is not
  * there, for want of memory or of its data, is silent. */
