@@ -1,9 +1,6 @@
-/*
- * gk_leave.c -- see gk_leave.h. The system
- * keeps a patch of this trap for the program alone, but the memory of the
- * program is given away behind it: an interrupt that still comes for us would
- * run whatever lies there next.
- */
+/* gk_leave.c -- see gk_leave.h. The system keeps a patch of this trap for the program
+ * alone, but the memory of the program is given away behind it: an interrupt that still
+ * comes for us would run whatever lies there next. */
 #include <MixedMode.h>
 #include <OSUtils.h>
 #include <Patches.h>

@@ -231,12 +231,11 @@ static int Open_All(const GkScreenAsk *ask, GkPic *out)
 
 int GkScreen_Open(const GkScreenAsk *ask, GkPic *out)
 {
-    if (Open_All(ask, out)) {
-        sWhy = sHint;
-        return 1;
-    }
-    GkScreen_Close();                   /* the menu bar, and what there was */
-    return 0;
+    const int open = Open_All(ask, out);
+
+    if (open) sWhy = sHint;
+    else GkScreen_Close();              /* the menu bar, and what there was */
+    return open;
 }
 
 const char *GkScreen_Why(void) { return sWhy; }

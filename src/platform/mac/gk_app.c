@@ -49,11 +49,10 @@ static void Make_Stack(long bytes)
 
 int GkApp_Start(long stack, const short *menus)
 {
+    short i;
+
     Make_Stack(stack);
-    MoreMasters();
-    MoreMasters();
-    MoreMasters();
-    MoreMasters();
+    for (i = 0; i < 4; i++) MoreMasters();
     InitGraf(&qd.thePort);
     InitFonts();
     FlushEvents(everyEvent, 0);
@@ -82,10 +81,7 @@ int GkApp_Start(long stack, const short *menus)
     return 1;
 }
 
-void GkApp_End(void)
-{
-    ExitToShell();
-}
+void GkApp_End(void) { ExitToShell(); }
 
 /* As many rows of pixels as the text takes in the port, so wide */
 static short Height(const char *line, short wide)
