@@ -9,6 +9,7 @@ src/core/gk_text.c text
 src/core/gk_voice.c voice
 src/core/gk_wire.c wire
 src/core/tune.c old_mac_tune tune
+src/extra/mac/gk_mem.c mac_mem
 src/platform/gk_report.c report sdl_big
 src/platform/gk_sound.c mac_sound old_mac_sound sdl_sound
 src/platform/mac/enter/gk_enter.c mac_enter
@@ -20,8 +21,8 @@ src/platform/mac/gk_full.c mac_screen old_mac_screen
 src/platform/mac/gk_input.c mac_input
 src/platform/mac/gk_into.c mac_into
 src/platform/mac/gk_leave.c mac_leave mac_screen
-src/platform/mac/gk_screen.c old_mac_screen mac_screen
 src/platform/mac/gk_manager.c mac_sound old_mac_sound mac_68k_sound old_mac_tune
+src/platform/mac/gk_screen.c old_mac_screen mac_screen
 src/platform/mac/gk_se.c old_mac_tune old_mac_sound
 src/platform/mac/gk_se_words.c snd
 src/platform/mac/gk_speaker.c mac_sound old_mac_sound mac_68k_sound old_mac_tune

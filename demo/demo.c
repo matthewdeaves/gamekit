@@ -11,6 +11,7 @@
 #include "gk_file.h"
 #include "gk_font.h"
 #include "gk_input.h"
+#include "gk_mem.h"
 #include "gk_name.h"
 #include "gk_report.h"
 #include "gk_screen.h"
@@ -277,6 +278,10 @@ static void Bench(void)
                           (long)(ticks * 16626UL / (unsigned long)n));
         GkReport_Line(line);
     }
+    for (n = 256L * 1024; n > 0 && !GkMem_Spare(n); n -= 1024) {}
+    (void)GkText_Form(GK_FIELD(line), "free in one piece: %ld KB, and 1 GB: %s", n / 1024,
+                      GkMem_Spare(1L << 30) ? "yes" : "no");
+    GkReport_Line(line);
     GkReport_Line(GkReport_Save(REPORT) & GK_REPORT_SAVED
                   ? "Saved as " REPORT ". A key goes on." : "It cannot be saved.");
     Motor(0);

@@ -47,6 +47,13 @@ elseif(GAMEKIT_SDL)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 endif()
 
+# What several games have besides: in a program that links gk_extra, and in no other
+if(TARGET gk_platform)
+    file(GLOB GK_EXTRA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/*.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/${GK_PLATFORM}/*.c)
+    gk_layer(gk_extra FROM ${GK_EXTRA} SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/extra ON gk_platform)
+endif()
+
 # Help for a game's tests: a pretended network, and whether a habit is worth more than
 # play. Not there in a build for a Mac, and nothing but a test or a tool links it.
 if(GK_PLATFORM STREQUAL "sdl")

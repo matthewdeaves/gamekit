@@ -106,6 +106,8 @@ Every header is short and explains its own functions.
 | `gk_time.h` | ticks, milliseconds, microseconds |
 | `gk_report.h` | show and save the results of a speed test |
 | `mac/` | extras for Macs only: full screen, cleaning up on exit |
+| **`src/extra`** | link `gk_extra` for these |
+| `gk_mem.h` | is enough memory left for something the game can do without? |
 | **`src/core`** | |
 | `gk_pic.h` | a picture in memory; filled areas and frames |
 | `gk_bits1.h` | fast black and white sprites and copies |

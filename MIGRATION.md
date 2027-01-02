@@ -45,9 +45,9 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
 | A system error on a Mac with 1 MB, before anything is seen | too little memory for Retro68's own start: `gk_enter()` |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
-| No sound | one sound: too little memory for it, or its id is not in the program; `GkSound_Open` gave 0: none of them is there, or this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)` since the last `GK_AWAY` |
+| No sound | one sound: too little memory for it, or its id is not in the program; `GkSound_Open` gave 0: none of them is there, or this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)`, or `GkSound_Away(1)` and no `GkSound_Away(0)` at `GK_BACK` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
-| No music | `GkTune_Open` gave 0: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
+| No music | `GkTune_Open` gave 0: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)` or `GkTune_Away(1)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
 | Fewer voices than in the composer's | a slow Mac: `GkTune_Spare` |
 | No music or sound on a PC | `data` is not beside the program, or `gk_music`'s files are not in its sources |
 | No keys | another program is in front; `GkInput_Next` is not called until it gives 0 |
@@ -105,6 +105,9 @@ newest on top.
 - `GkInput_Waits()`: a key or a click is in line. A page takes all that waits
   and then draws once: `while (GkInput_Next(&e, 0)) ...`, then the picture. Choices
   come from `GK_KEY`, never from `GkInput_Keys`.
+- `GkMem_Spare(bytes)` in `gk_mem.h`, for a program that links `gk_extra`. Whoever asked
+  with `malloc` and `free` in a row asks here: a compiler leaves the two out. Open the
+  network before what the game can do without.
 - `GkScreen_Show_From` shows its own part only, on a PC too: what was touched before it
   waits for `GkScreen_Show`, as on a Mac.
 - On a PC `held` is what was held when the key went down, and Option with the key left

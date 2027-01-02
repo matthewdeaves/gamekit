@@ -1,7 +1,7 @@
 # The tests on a PC.   ctest --output-on-failure
 option(SANITIZE "The address and undefined sanitizers" OFF)
 if(SANITIZE)
-    foreach(layer gk_core gk_studio gk_platform gk_help)
+    foreach(layer gk_core gk_studio gk_platform gk_extra gk_help)
         if(TARGET ${layer})
             target_compile_options(${layer} PUBLIC -g -fsanitize=address,undefined
                 -fno-sanitize-recover=undefined
@@ -57,7 +57,7 @@ function(gk_mac_test name)
         set(A_SOURCE ${name})
     endif()
     gk_test(${name} SOURCE ${A_SOURCE} FROM ${A_FROM} WITH ${A_WITH}
-        SEES tests/fake_mac src/platform src/platform/mac)
+        SEES tests/fake_mac src/platform src/platform/mac src/extra)
 endfunction()
 gk_mac_test(mac_time SOURCE mac_time FROM gk_time.c gk_trap.c)
 gk_mac_test(old_mac_time SOURCE mac_time FROM gk_time.c gk_trap.c WITH OLD_MAC)
