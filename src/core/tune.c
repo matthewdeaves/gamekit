@@ -57,7 +57,7 @@ static int Sound_Bank(const unsigned char *d, long samples)
     const unsigned char *in = d + 8, *const drum = in + d[4] * INSTR;
 
     for (; in < drum; in += INSTR)      /* a fall of 128 and more would lead up again */
-        if (in[FALL] > 127 || in[HOLD] >= TUNE_LEVELS || !in[WAVES] || in[WAVE] + in[WAVES] > d[5]) return 0;
+        if (!in[ATTACK] || in[FALL] > 127 || in[HOLD] >= TUNE_LEVELS || !in[WAVES] || in[WAVE] + in[WAVES] > d[5]) return 0;
     for (; in < drum + 4 * d[6]; in += 4)
         if (in[2] > 127 || 2L * Get16(in) + Get16(in + 2) > samples) return 0;
     return 1;
@@ -146,7 +146,8 @@ int Tune_Fits(const TuneBank *b, const unsigned char *d, long size)
 
     /* mull-ignore-next: cxx_lt_to_le, no tune is that short */
     if (size < HEAD || d[0] != 'T' || d[1] != 'U' || (d[2] | 1) != 3
-        || d[3] * TUNE_SLOW != b->samples || d[4] > TUNE_VOICES || !d[6] || d[9] > d[6]) return 0;
+        || d[3] * TUNE_SLOW != b->samples || d[4] > TUNE_VOICES || !d[6] || d[9] > d[6]
+        || !d[10]) return 0;
     at = HEAD + 2 * d[4];
     if (at + d[6] > size) return 0;     /* mull-ignore: cxx_gt_to_ge, a section comes behind them */
     for (i = 0; i < d[6]; i++) if (d[at + i] >= sections) sections = d[at + i] + 1;
