@@ -13,6 +13,11 @@ target_include_directories(sim_snd PRIVATE src/platform/mac)
 
 target_include_directories(sim_tune PRIVATE ${GK_DEMO_MUSIC_DIR})
 
+# A long at an odd address stops a 68000, and not what is for a 68020
+gk_simulated_test(odd FOR_68020 FROM tests/odd.c ON gk_core)
+add_test(NAME odd_stops COMMAND ${GK_SIM} odd.elf)
+set_tests_properties(odd_stops PROPERTIES PASS_REGULAR_EXPRESSION "odd address read")
+
 # What they cost, against tests/cycles.txt. A new table is written to
 # out/68k/cycles.txt: look at the difference, then copy it over the old one.
 gk_simulated(cycles LACKS FROM tests/cycles.c tests/twins.c src/platform/gk_sound.c

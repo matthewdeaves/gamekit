@@ -6,6 +6,8 @@
 #   gk_simulated_budget(NAME FROM file.c... ON library...)
 # the second for a test with TESTS() of check.h: `ctest` runs it as NAME_on_68000; the
 # third for a program that ends with "all within the budget", or it fails: budget_NAME.
+# FOR_68020: of a test, whose words and longs may be at odd addresses. Of a 68020's
+# instructions the simulator knows none.
 # DATA file... : what the program's own assembler takes in (.incbin), which no compiler
 # tells CMake; AFTER target... makes them.
 # LACKS: names that nothing defines are 0, for a Mac's file whose Toolbox calls the
@@ -28,7 +30,7 @@ endforeach()
 
 # There is no Mac about it, so it is linked by hand.
 function(gk_simulated name)
-    cmake_parse_arguments(A "LACKS" "" "FROM;ON;DATA;AFTER" ${ARGN})
+    cmake_parse_arguments(A "LACKS;FOR_68020" "" "FROM;ON;DATA;AFTER" ${ARGN})
     add_library(sim_${name} OBJECT ${A_FROM})
     if(A_DATA)
         set_source_files_properties(${A_FROM} PROPERTIES OBJECT_DEPENDS "${A_DATA}")
@@ -56,7 +58,11 @@ endfunction()
 
 function(gk_simulated_test name)
     gk_simulated(${name} ${ARGN})
-    add_test(NAME ${name}_on_68000 COMMAND ${GK_SIM} ${name}.elf)
+    set(how)
+    if(FOR_68020 IN_LIST ARGN)
+        set(how ${CMAKE_COMMAND} -E env FOR_68020=1)
+    endif()
+    add_test(NAME ${name}_on_68000 COMMAND ${how} ${GK_SIM} ${name}.elf)
     set_tests_properties(${name}_on_68000 PROPERTIES
         TIMEOUT 900 PASS_REGULAR_EXPRESSION "[1-9][0-9]* checks, 0 failed")
 endfunction()

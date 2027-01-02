@@ -6,7 +6,8 @@
  *
  * User mode, no interrupts, the cycle counts of Motorola's manual without
  * wait states (a Mac SE's screen steals some, up to a quarter). It stops
- * with an error on an odd word address or an instruction it does not know.
+ * with an error on an odd word address or an instruction it does not know. FOR_68020=1
+ * lets a word or a long be at an odd address, as a 68020 does; the cycles stay a 68000's.
  * TRAP #0 ends, #1 prints the number in d0, #2 the string at d0, #3 returns
  * the cycles so far in d0.
  *
@@ -31,6 +32,7 @@ static uint64_t cycles, count;
 static u32 *spent;                      /* cycles per address / 2 */
 static struct Sym { u32 at, size; const char *name; uint64_t cy; } *sym;
 static int syms;
+static u32 odd = 1;                     /* this bit of an address is an error */
 
 static __attribute__((noreturn)) void Die(const char *why)
 {
@@ -44,7 +46,7 @@ static u32 Rd(u32 a, int s)
     a &= 0xFFFFFF;
     if (a + (u32)s > MEM || a < 16) Die("read outside memory");
     if (s == 1) return m[a];
-    if (a & 1) Die("odd address read");
+    if (a & odd) Die("odd address read");
     if (s == 2) return (u32)(m[a] << 8 | m[a + 1]);
     return (u32)m[a] << 24 | (u32)m[a + 1] << 16 | (u32)m[a + 2] << 8 | m[a + 3];
 }
@@ -53,12 +55,12 @@ static void Wr(u32 a, int s, u32 v)
     a &= 0xFFFFFF;
     if (a + (u32)s > MEM || a < 16) Die("write outside memory");
     if (s == 1) { m[a] = (u8)v; return; }
-    if (a & 1) Die("odd address written");
+    if (a & odd) Die("odd address written");
     if (s == 4) { m[a] = (u8)(v >> 24); m[a + 1] = (u8)(v >> 16); a += 2; }
     m[a] = (u8)(v >> 8);
     m[a + 1] = (u8)v;
 }
-static u32 Next(void) { u32 v = Rd(pc, 2); pc += 2; return v; }
+static u32 Next(void) { if (pc & 1) Die("odd program counter"); u32 v = Rd(pc, 2); pc += 2; return v; }
 static u32 Next4(void) { u32 v = Rd(pc, 4); pc += 4; return v; }
 static u32 Sx(u32 v, int s) { return s == 1 ? (u32)(s32)(int8_t)v : s == 2 ? (u32)(s32)(int16_t)v : v; }
 static u32 Msk(int s) { return s == 1 ? 0xFF : s == 2 ? 0xFFFF : 0xFFFFFFFFu; }
@@ -800,6 +802,7 @@ int main(int argc, char **argv)
     int i, k;
 
     if (argc < 2) return 2;
+    if (getenv("FOR_68020")) odd = 0;
     Load(argv[1]);
     spent = calloc(MEM / 2, sizeof(*spent));
     if (!spent) return 2;
