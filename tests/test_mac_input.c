@@ -203,7 +203,11 @@ static void Meanwhile(void)
     sDrag();
     CHECK(sA5 == 2 && sWorked == 3);
     sA5 = 1;
+    GkMac_Work();
+    CHECK(sWorked == 4);
     GkInput_Meanwhile(0);
+    GkMac_Work();
+    CHECK(sWorked == 4);
     CHECK(!sHook && !sDrag && !sUndo && sUpps == 2);
 }
 

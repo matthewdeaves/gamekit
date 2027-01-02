@@ -16,8 +16,7 @@ void GkApp_End(void);
 
 /* A text in a box of its own, as high as it needs, until a key or a click: why
  * the game cannot go on, or About. \r begins a new line. The pointer is
- * then as it was, and a picture without a buffer gets a GK_REDRAW. The work of
- * GkInput_Meanwhile is not called while it waits: about 8 s, and the others take this player for gone. */
+ * then as it was, and a picture without a buffer gets a GK_REDRAW. */
 void GkApp_Say(const char *line);
 
 /* Ticks or clears an item. Elsewhere there are no menus. */

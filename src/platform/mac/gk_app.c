@@ -127,7 +127,10 @@ void GkApp_Say(const char *line)
     SetRect(&r, EDGE, EDGE, WIDE - EDGE, (short)(EDGE + high));
     TETextBox(line, (long)strlen(line), &r, teFlushDefault);
     FlushEvents(mDownMask | keyDownMask, 0);
-    while (!GetNextEvent(mDownMask | keyDownMask, &e)) SystemTask();
+    while (!GetNextEvent(mDownMask | keyDownMask, &e)) {
+        SystemTask();
+        GkMac_Work();
+    }
     SetPort(was);
     DisposeWindow(box);
     (void)GkScreen_Pointer(shown);

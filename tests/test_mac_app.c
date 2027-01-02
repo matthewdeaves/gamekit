@@ -16,7 +16,7 @@ static long sCpu;
 static struct Window sBoxIs, sGame, sManager;
 static WindowPtr sBox, sPort;
 static int sShown = 1;          /* the pointer */
-static int sNoBox, sWaited, sBoxes, sMoved, sSeen, sNoText, sTexts;
+static int sNoBox, sWaited, sWorked, sBoxes, sMoved, sSeen, sNoText, sTexts;
 static short sHigh;             /* of the text in the box */
 static char sSaid[40];
 static const char *sOwner, *sMachine;   /* Pascal strings */
@@ -132,6 +132,7 @@ void TESetText(const void *text, long length, TEHandle to)
 }
 void TEDispose(TEHandle t) { CHECK(t != NULL); sTexts--; }
 void SystemTask(void) { sWaited++; }
+void GkMac_Work(void) { CHECK(sSeen && sSaid[0]); sWorked++; }
 
 void TETextBox(const void *text, long length, const Rect *box, int just)
 {
@@ -256,10 +257,11 @@ static void Owner(void)
 
 static void Say(void)
 {
-    sFlushed = 0;
+    sFlushed = sWorked = 0;
     GkApp_Say("No room");
     CHECK(!strcmp(sSaid, "No room") && sWaited == 2 && sBoxes == 1 && sFlushed == 1 && sArrow == 1);
     CHECK(sHigh == 16 && sPort == &sManager && sShown); /* there was none */
+    CHECK(sWorked == 2);                /* the network went on in each pass */
     sShown = 0;                                         /* a game without the mouse */
     sPort = &sGame;
     sWaited = 0;

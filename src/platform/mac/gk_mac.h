@@ -32,6 +32,9 @@ static __inline__ Ptr LowMem(long address)
 }
 #endif
 
+/* From gk_input.c to gk_app.c: what GkInput_Meanwhile was given is done once, if anything */
+void GkMac_Work(void);
+
 /* From gk_trap.c to all: the system has this trap; and what its Gestalt answers, 0 if
  * it does not know, as before System 6.0.4, where there is no Gestalt */
 int GkMac_Has(unsigned short trap);

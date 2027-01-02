@@ -114,7 +114,7 @@ itself:
 What is new or other:
 
 - `GkInput_Meanwhile(work)`, for each game in a network: `work` is called while the player
-  holds a menu or drags a window. A game drops its own `LMSetMenuHook` and `LMSetDragHook`.
+  holds a menu, drags a window or has not read a `GkApp_Say` yet. A game drops its own `LMSetMenuHook` and `LMSetDragHook`.
 - `gk_enter(Game)` in CMake: a start that also fits a Mac with 1 MB. A game takes its own
   entry out. Then the least memory in the `SIZE` resource decides whether the
   game starts: see that the number is true.

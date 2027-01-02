@@ -68,6 +68,11 @@ static void Hooks(int ours)
     LMSetDragHook(drag);
 }
 
+void GkMac_Work(void)
+{
+    if (sWork) sWork();
+}
+
 /* They must not outlive the program: the next one would call them. */
 static void Not_Held(void)
 {
