@@ -1,0 +1,24 @@
+wait text "Trash" 90s
+wait for 3s
+click 471 105 hold 80ms
+wait for 100ms
+click 471 105 hold 80ms
+wait for 6s
+click 109 108 hold 80ms
+wait for 100ms
+click 109 108 hold 80ms
+on text "Restart" do fail "the system bomb"
+wait for 2s
+screenshot "/out/loading.png"
+wait for 10s
+screenshot "/out/page.png"
+drag 20 9 20 28
+wait for 2s
+screenshot "/out/about.png"
+key space
+wait for 2s
+type "b"
+wait for 3s
+screenshot "/out/bench.png"
+wait for 40s
+screenshot "/out/report.png"

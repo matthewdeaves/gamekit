@@ -34,7 +34,7 @@
 enum { BLUE = 2, GOLD };        /* after GK_WHITE and GK_BLACK */
 enum { ON_A_PAGE = 400, IN_PLAY = 125 };        /* time for music, thousandths */
 enum { LINE_TITLE, LINE_WHO, LINE_KEYS, LINE_MUSIC, LINE_EVENTS = 5 };
-enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_MUSIC, ITEM_QUIT = 6 };
+enum { ITEM_SOUND = 1, ITEM_BENCH, ITEM_BUFFER, ITEM_MUSIC };
 
 typedef struct { short x, y, dx, dy; } Mover;
 
@@ -181,9 +181,16 @@ static void Frame(void)
 
 /* ---- What it measures ---- */
 
-static void Pass_Keys(void) { GkEvent e; while (GkInput_Next(&e, GK_BUSY)) {} }
-static void Pass_Mouse(void) { GkEvent e; while (GkInput_Next(&e, GK_BUSY | GK_MOUSE)) {} }
-static void Pass_Idle(void) { GkEvent e; while (GkInput_Next(&e, 0)) {} }
+/* The player may quit meanwhile. */
+static void Pass(int flags)
+{
+    GkEvent e;
+
+    while (GkInput_Next(&e, flags)) if (e.what == GK_QUIT) sQuit = 1;
+}
+static void Pass_Keys(void) { Pass(GK_BUSY); }
+static void Pass_Mouse(void) { Pass(GK_BUSY | GK_MOUSE); }
+static void Pass_Idle(void) { Pass(0); }
 static void Held_Keys(void) { GkKeys k; GkInput_Keys(k); }
 static void Read_Bell(void)
 {
@@ -274,6 +281,8 @@ static void Bench(void)
     (void)GkText_Form(GK_FIELD(line), "cells a second: %ld", n * CELLS * 60 / (long)ticks);
     GkReport_Line(line);
     for (i = 0; i < BENCHES; i++) {
+        Pass_Idle();
+        if (sQuit) return;
         n = Count(kWhat[i].what, &ticks);
         (void)GkText_Form(GK_FIELD(line), "%s: %ld us", kWhat[i].name,
                           (long)(ticks * 16626UL / (unsigned long)n));
@@ -421,7 +430,7 @@ static void Tell(int item)
 
 static void Take(const GkEvent *e)
 {
-    static const char kItem[] = { 0, 's', 'b', 'd', 'm', 0, GK_ESC };
+    static const char kItem[] = { 0, 's', 'b', 'd', 'm' };
 
     Note(e);
     if (e->what == GK_KEY) Do(e->key);
