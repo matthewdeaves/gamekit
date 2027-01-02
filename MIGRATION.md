@@ -110,6 +110,8 @@ newest on top.
   network before what the game can do without.
 - `gk_sounds(SOUNDS ...)` also writes `sounds.h` with a name for each sound, and
   `GkSound_Open` takes NULL for the ranks: all are equal.
+- `gk_program(Game Gcre main.c ${SOUNDS})` in CMake makes a small game for a Mac or a PC,
+  without an `.r` of its own.
 - Whoever does not look at what `GkFile_Write` gives is warned. The answer is for the
   player: a save that failed says so on the screen, in one plain sentence, `GK_NOT_SAVED`
   of `gk_record.h`. A `(void)` in front is not the cure.

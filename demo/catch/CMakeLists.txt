@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.15)
+project(Catch C)
+set(GAMEKIT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)      # where GameKit is, seen from here
+if(NOT EXISTS ${GAMEKIT_DIR}/src/core/gk_pic.h)
+    message(FATAL_ERROR "GameKit is not in ${GAMEKIT_DIR}: change GAMEKIT_DIR in CMakeLists.txt")
+endif()
+add_subdirectory(${GAMEKIT_DIR} ${CMAKE_BINARY_DIR}/gamekit)
+gk_sounds(SOUNDS 1000 caught.wav missed.wav)
+gk_program(Catch Ctch catch.c ${SOUNDS})
+target_link_libraries(Catch gk_extra)

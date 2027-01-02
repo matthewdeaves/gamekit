@@ -63,6 +63,7 @@ if(GK_PLATFORM STREQUAL "sdl")
 endif()
 
 include(cmake/sounds.cmake)     # gk_sounds() and gk_music(), for a game too
+include(cmake/program.cmake)      # gk_program()
 include(cmake/music.cmake)
 include(cmake/enter.cmake)      # gk_enter(), for a 68000 program
 

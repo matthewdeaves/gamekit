@@ -32,13 +32,16 @@ foreach(part BandSe=macse/band.bank BallSe=macse/ball.tune Band22=mac22/band.ban
 endforeach()
 file(GENERATE OUTPUT ${GK_DEMO_MUSIC_DIR}/demo_tunes.h CONTENT "${bytes}")
 
-# The small program that the README begins with, built as a reader would
-add_test(NAME ball COMMAND ${CMAKE_CTEST_COMMAND}
-    --build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/demo/ball ${CMAKE_CURRENT_BINARY_DIR}/ball
-    --build-generator ${CMAKE_GENERATOR} --build-project Ball --build-options
-    -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DGAMEKIT_DIR=${CMAKE_CURRENT_SOURCE_DIR}
-    "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
-gk_limit(ball)
+# The two small programs of the README, built as a reader would
+foreach(small Ball Catch)
+    string(TOLOWER ${small} dir)
+    add_test(NAME ${dir} COMMAND ${CMAKE_CTEST_COMMAND}
+        --build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/demo/${dir} ${CMAKE_CURRENT_BINARY_DIR}/${dir}
+        --build-generator ${CMAKE_GENERATOR} --build-project ${small} --build-options
+        -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+        "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
+    gk_limit(${dir})
+endforeach()
 # quick, though that reader says nothing of it
 add_test(NAME ball_is_quick COMMAND grep -- "-O2 .*gk_pic.c" ${CMAKE_CURRENT_BINARY_DIR}/ball/compile_commands.json)
 set_tests_properties(ball_is_quick PROPERTIES DEPENDS ball)
