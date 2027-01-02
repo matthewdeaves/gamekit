@@ -121,7 +121,7 @@ What is new or other:
 - `GkInput_Keys` and `code` give the arrows of a Mac Plus as `GK_CODE_LEFT` and the others.
   A game drops its own 0x46, 0x42, 0x4D and 0x48, and `SystemEdit` for the third menu.
 - `GkEvent` and the numbers of the keys are in `gk_event.h` of `gk_core`; `gk_input.h` brings it.
-  `GkButtons`, `GkMoment` and `GkRecord` are in the layer `gk_pages`, which is there without a
+  `GkButtons` and `GkRecord` are in the layer `gk_pages`, which is there without a
   platform too. Whoever links `gk_extra` has it.
 - Tunes of format 2 play as they are: nothing need be composed again.
 - Quit in a Mac's File menu, the item with the key Q, comes as `GK_QUIT` and no longer as
@@ -161,8 +161,8 @@ What is new or other:
 - Whoever does not look at what `GkFile_Write` gives is warned. The answer is for the
   player: a save that failed says so on the screen, in one plain sentence, `GK_NOT_SAVED`
   of `gk_record.h`. A `(void)` in front is not the cure.
-- Also of `gk_extra`: `GkRecord` keeps settings and scores, `GkMoment` counts a card's time
-  from its first picture, `GkButtons` says which button was pressed.
+- Also of `gk_extra`: `GkRecord` keeps settings and scores, `GkButtons` says which button was
+  pressed.
   A game drops its own code for these. What was saved in its old form counts as none.
 - `GkScreen_Show_From` shows its own part only, on a PC too: what was touched before it
   waits for `GkScreen_Show`, as on a Mac.

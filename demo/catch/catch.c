@@ -11,7 +11,6 @@
 #include "gk_file.h"
 #include "gk_font.h"
 #include "gk_input.h"
-#include "gk_moment.h"
 #include "gk_record.h"
 #include "gk_screen.h"
 #include "gk_sound.h"
@@ -80,7 +79,7 @@ static const GkButton kButtons[BUTTONS] = {
 
 static GkPic sPic;
 static GkButtons sButtons;
-static GkMoment sCard;
+static unsigned long sCard;                         /* when its first picture was there */
 static short sPage, sBasketX, sStarX, sStarY, sScore;
 static int sQuit, sFresh;                           /* sFresh: the page is to be drawn whole */
 
@@ -89,7 +88,6 @@ static void Turn_To(short page)
     sPage = page;
     sFresh = 1;
     if (page == TITLE) GkButtons_Open(&sButtons, kButtons, BUTTONS, 0);
-    if (page == CARD) GkMoment_Begin(&sCard, 2 * GK_TICKS_A_SEC);
 }
 
 static void New_Star(void)
@@ -220,11 +218,14 @@ static void Take(const GkEvent *e)
 
 static void Picture(void)
 {
+    const int first = sFresh;
+
     if (sFresh) Draw_Page();
     if (sPage == TITLE) Draw_Buttons();
     if (sPage == GAME) Step_Game();
     GkScreen_Show();
-    if (sPage == CARD && GkMoment_Left(&sCard, GkTime_Ticks(), 10) == 0) Turn_To(TITLE);
+    if (first) sCard = GkTime_Ticks();
+    if (sPage == CARD && GkTime_Ticks() - sCard >= 2 * GK_TICKS_A_SEC) Turn_To(TITLE);
 }
 
 static void Play(void)

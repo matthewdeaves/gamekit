@@ -112,9 +112,8 @@ Every header is short and explains its own functions.
 | `gk_time.h` | ticks, milliseconds, microseconds |
 | `gk_report.h` | show and save the results of a speed test |
 | `mac/` | extras for Macs only: full screen, cleaning up on exit |
-| **`src/extra`** | link `gk_extra` for these; the first three also without a platform, `gk_pages` |
+| **`src/extra`** | link `gk_extra` for these; the first two also without a platform, `gk_pages` |
 | `gk_record.h` | settings and scores that stay: whole, or as new |
-| `gk_moment.h` | a splash or a card, shown for a time that a slow Mac does not swallow |
 | `gk_buttons.h` | what a page's buttons do, with the mouse and with keys; the game draws them |
 | `gk_into.h` | data that ships with the game, into memory that it has already |
 | `gk_mem.h` | is enough memory left for something the game can do without? |

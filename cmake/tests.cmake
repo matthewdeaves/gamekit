@@ -47,7 +47,6 @@ set_tests_properties(text_not_a_pointer PROPERTIES PASS_REGULAR_EXPRESSION "nega
 gk_test(help ON gk_help)
 gk_test(net ON gk_help)
 gk_test(record ON gk_pages SEES src/platform)
-gk_test(moment ON gk_pages)
 gk_test(buttons ON gk_pages)
 gk_test(report FROM src/platform/gk_report.c SEES src/platform)
 
