@@ -89,6 +89,7 @@ static int HaveStrip(void)
 {
     CFragConnectionID lib;
 
+    if (StripShow) return TRUE;         /* asked for with every page */
     return Library("\017ControlStripLib", &lib)
         && Find(lib, "\027SBIsControlStripVisible", &StripVisible)
         && Find(lib, "\026SBShowHideControlStrip", &StripShow);
@@ -218,7 +219,7 @@ void GkFull_Bar(int show)
 {
     RgnHandle grey = LMGetGrayRgn();
 
-    if (sStrip == NULL || show != sHidden) return;
+    if (sStrip == NULL || !show != !sHidden) return;
     sHidden = !show;
     if (show) {
         LMSetMBarHeight(sBarHeight);

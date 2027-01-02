@@ -478,7 +478,7 @@ OSErr DMSetDisplayMode(GDHandle d, unsigned long data, unsigned long *depth,
 }
 
 #ifdef __ppc__
-static int sNoLibrary;
+static int sNoLibrary, sStripAsked;
 
 static int Named(const unsigned char *name, const char *want)
 {
@@ -493,6 +493,7 @@ OSErr GetSharedLibrary(ConstStr63Param name, OSType arch, int flags, CFragConnec
     CHECK(arch == kPowerPCCFragArch && flags == kReferenceCFrag);
     *id = Named(name, "DisplayLib") ? 1 : Named(name, "ControlStripLib") ? 2 : 0;
     CHECK(*id != 0);
+    sStripAsked += *id == 2;
     return (OSErr)(sNoLibrary ? -2804 : noErr);
 }
 
@@ -1190,7 +1191,10 @@ static void Full(void)
         CHECK(sGreyIs.at[0][0] && sGreyIs.at[5][100]);
         drawn = sBarDrawn;
         GkFull_MenuBar(1);
-        GkFull_MenuBar(1);
+        GkFull_MenuBar(2);              /* any number but 0 is yes */
+        GkFull_MenuBar(0);
+        drawn = sBarDrawn;
+        GkFull_MenuBar(4);
         CHECK(sBar == BAR && sBarDrawn == drawn + 1 && sStrip == kMachine[i].strip);
         GkFull_MenuBar(0);
         GkFull_Leave();
@@ -1218,19 +1222,28 @@ static void Full(void)
     GkFull_Leave();
     sNoStrip = 0;
     Switch_On(&kMachine[7]);
+}
+
 #ifdef __ppc__
+/* First of all: what is there once is not looked for again. */
+static void No_Library(void)
+{
+    Switch_On(&kMachine[7]);
     sNoLibrary = 1;
     CHECK(GkFull_Enter() == GK_FULL_NONE && sStrip);
     GkFull_Leave();
     CHECK(As_It_Was());
     sNoLibrary = 0;
-#endif
 }
+#endif
 
 TESTS(Mac_Screen)
 {
     int i;
 
+#ifdef __ppc__
+    No_Library();
+#endif
     for (i = 0; i < MACHINES; i++) One(&kMachine[i], 0);
     One(&kMachine[0], 1);
     One(&kMachine[1], 1);
@@ -1253,4 +1266,7 @@ TESTS(Mac_Screen)
     Strip_Comes();
     Bar_Comes();
     Full();
+#ifdef __ppc__
+    CHECK(sStripAsked == 2);            /* in vain, then once for all of them */
+#endif
 }
