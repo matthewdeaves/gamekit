@@ -37,7 +37,7 @@ part() {
     shift 2
     lines=$(cat "$@" | wc -l)
     echo "$name: $lines of $most"
-    [ "$lines" -lt "$most" ] || over=1
+    [ "$lines" -lt "$most" ] || { echo "$name: must be fewer"; over=1; }
 }
 
 music=$(ls src/studio/* src/core/tune*.[ch] src/core/touch.h src/platform/gk_tune.h \
