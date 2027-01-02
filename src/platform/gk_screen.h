@@ -8,9 +8,8 @@
 #define GK_SCREEN_H
 
 #include "gk_dirty.h"
+#include "gk_numbers.h"
 #include "gk_pic.h"
-
-enum { GK_BIG_W = 640, GK_BIG_H = 480, GK_SMALL_W = 512, GK_SMALL_H = 320 };
 
 typedef struct {
     const char *title;

@@ -11,7 +11,8 @@ enum {
     GK_AWAY, GK_BACK,           /* another program came in front, and went. Of a desk accessory
                                    System 6 alone tells nothing: GkScreen_Covered does */
     GK_REDRAW,                  /* the picture is lost: draw all of it */
-    GK_QUIT                     /* end the program, from wherever it is: Quit in the File menu,
+    GK_QUIT                     /* end the program at once, from wherever it is,
+                                   and ask nothing first: Quit in the File menu,
                                    its item with the key Q, or the Mac is being shut down; on
                                    a PC the window was closed */
 };

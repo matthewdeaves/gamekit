@@ -116,9 +116,12 @@ Every header is short and explains its own functions.
 | `gk_buttons.h` | what a page's buttons do, with the mouse and with keys; the game draws them |
 | `gk_into.h` | data that ships with the game, into memory that it has already |
 | `gk_mem.h` | is enough memory left for something the game can do without? |
-| **`src/bench`** | link `gk_bench` for this, in a build that measures |
+| **`src/bench`** | link `gk_bench` for these, in a build that measures |
 | `gk_report.h` | show and save the results of a speed test |
+| `gk_quiet.h` | sounds that cost the same and are not heard |
+| `mac/gk_stack.h` | how deep the stack goes |
 | **`src/core`** | |
+| `gk_event.h`, `gk_numbers.h` | what an event is, and the numbers that code without a platform needs too |
 | `gk_pic.h` | a picture in memory; filled areas and frames |
 | `gk_bits1.h` | fast black and white sprites and copies |
 | `gk_font.h` | text in an 8 x 8 font |

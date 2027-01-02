@@ -48,16 +48,19 @@ elseif(GAMEKIT_SDL)
 endif()
 
 # What several games have besides: in a program that links them, and in no other. Pages
-# need no machine; GkRecord alone calls gk_file.h, which a test without one pretends.
+# need no machine; GkRecord alone calls gk_file.h, which a test without one pretends, and
+# so it sees that header.
 file(GLOB GK_PAGES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/*.c)
 gk_layer(gk_pages FROM ${GK_PAGES} SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/extra ON gk_core)
-target_include_directories(gk_pages PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
+target_include_directories(gk_pages PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 if(TARGET gk_platform)
     file(GLOB GK_EXTRA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/${GK_PLATFORM}/*.c)
     gk_layer(gk_extra FROM ${GK_EXTRA} ON gk_pages gk_platform)
     # for a game's bench: no program for players links it
-    gk_layer(gk_bench FROM ${CMAKE_CURRENT_SOURCE_DIR}/src/bench/gk_report.c ON gk_platform
-        SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/bench)
+    file(GLOB GK_BENCH CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/bench/*.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/bench/${GK_PLATFORM}/*.c)
+    gk_layer(gk_bench FROM ${GK_BENCH} ON gk_platform SEES
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/bench ${CMAKE_CURRENT_SOURCE_DIR}/src/bench/${GK_PLATFORM})
 endif()
 
 # Help for a game's tests: a pretended network, and whether a habit is worth more than

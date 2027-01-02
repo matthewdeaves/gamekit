@@ -1,0 +1,40 @@
+/* gk_stack.c -- see gk_stack.h. */
+#include <LowMem.h>
+#include <Memory.h>
+#include "gk_stack.h"
+
+#define PATTERN 0xC4E55C4EU
+#define ABOVE_LIMIT 16          /* the Memory Manager writes just over it */
+#define BELOW_ME 512            /* for this function and interrupts in it */
+
+typedef unsigned int Cell;      /* 4 bytes */
+
+static Cell *Floor(void)
+{
+    return (Cell *)(((unsigned long)GetApplLimit() + ABOVE_LIMIT + 3) & ~3UL);
+}
+
+long GkStack_Size(void)
+{
+    return (long)((char *)LMGetCurStackBase() - (char *)Floor());
+}
+
+void GkStack_Fill(void)
+{
+    volatile char here;
+    Cell *p = Floor();
+    const Cell *end = (Cell *)(((unsigned long)&here - BELOW_ME) & ~3UL);
+
+    while (p < end) *p++ = PATTERN;             /* mull-ignore: cxx_lt_to_le, 4 of BELOW_ME */
+}
+
+long GkStack_Used(long *written)
+{
+    const Cell *p = Floor(), *base = (const Cell *)LMGetCurStackBase(), *low;
+
+    /* mull-ignore-next: cxx_lt_to_le, only if nothing at all was used */
+    while (p < base && *p == PATTERN) p++;
+    for (low = p, *written = 0; p < base; p++)
+        if (*p != PATTERN) *written += (long)sizeof(Cell);
+    return (long)((const char *)base - (const char *)low);
+}

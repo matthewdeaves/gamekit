@@ -83,7 +83,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | `GkSound_Play` takes a number, not bits | go through the bits from the most important down, no more than there are voices |
 | All sounds are in memory, 11 KB a second | a program that needs the memory opens them only while they are on |
 | Packs that change in play, loaded and freed, cut the memory up: a Mac SE had 379 KB free after three races of a racing game, the largest piece 199, and the next pack needed 230 | memory for the largest is had once, at the start, and `GkData_Into` fills it. A squeezed pack is read to the end of that memory and unpacked to its beginning, if the unpacking never overtakes what it reads |
-| A program that is measured at night must be silent | `GkData_Load` each `'snd '` before `GkSound_Open` and set its bytes from 42 on to 128: it is the same memory, so do not free it |
+| A program that is measured at night must be silent | `GkQuiet_Sounds` before each `GkSound_Open`, and `GkTune_Volume(0)`; on a Mac SE, where that does nothing, no music |
 | `GetGWorldPixMap` gives a wrong handle up to 32-Bit QuickDraw 1.2 | `world->portPixMap`, which is right wherever there is a `GWorld` |
 | With MacTCP open, a Mac SE plays the first 1 ms of one sound tick in nine wrong, and all of a tick while AppleTalk sends | neither the game nor GameKit holds interrupts back there: open no network where none is wanted |
 | The stack that `GkApp_Start` takes is all of it, not what is added | an SE gives 8 KB, and interrupts and MacTCP use the same |
@@ -102,7 +102,8 @@ itself:
 
 | Gone | Instead |
 |---|---|
-| `gk_clock.h`, `gk_stack.h`, `gk_moves1.h` (`GkKeep1`, `GkReady1`) | the game's own; the stack's size is `GkApp_Start`'s |
+| `gk_clock.h`, `gk_moves1.h` (`GkKeep1`, `GkReady1`) | the game's own |
+| `GkStack_Make` | `GkApp_Start`, which takes the stack's size; the rest of `gk_stack.h` is in `gk_bench` |
 | `GkBits1_Pack`, `GkBits1_Packed` | `GkBits1_Cell` |
 | `GkSnd_Add` | `GkSound_Hum`, which adds up its two loops |
 | `GkSound_Take` | `GkSound_Play` with a number that the game picks |
@@ -123,16 +124,24 @@ What is new or other:
 - `GkEvent` and the numbers of the keys are in `gk_event.h` of `gk_core`; `gk_input.h` brings it.
   `GkButtons` and `GkRecord` are in the layer `gk_pages`, which is there without a
   platform too. Whoever links `gk_extra` has it.
+- `GK_SILENCE`, `GK_TICKS_A_SEC` and the sizes of the two pictures, `GK_BIG_W` and the others,
+  are in `gk_numbers.h` of `gk_core`, for code without a platform. The old headers bring it.
 - `gk_report.h` is in the layer `gk_bench`, which the build that measures links besides. The
   core was 33 lines over its limit of 3,535 and is within it because these 95 left; their
-  own limit, 100, was set after counting them.
+  own limit, 100, was set after counting them. It is 180 now, set before `gk_quiet.h` and
+  `gk_stack.h` were written there: silent sounds, and how deep the stack goes on a Mac, which
+  four games had each for itself. A game drops its own.
+- Whoever links `gk_pages` sees `gk_file.h` too: a test of settings without a platform
+  pretends those calls, and needs no path of GameKit's.
 - Tunes of format 2 play as they are: nothing need be composed again.
 - Quit in a Mac's File menu, the item with the key Q, comes as `GK_QUIT` and no longer as
   `GK_MENU`, also when the Mac is shut down. **What each game must do: every loop that takes
   events ends the program at `GK_QUIT`, wherever it is**; a page that waits, loads or connects
-  too. Long work that looks at no events asks `GkInput_Next` once a second. After a
-  `GkApp_Say` that Quit ended, it comes as the next event. `tools/quits.sh` chooses it on each
-  page of the game's tour and fails where the game goes on.
+  too. It ends at once and never asks, for Shut Down chooses Quit as the player does, and
+  would stand waiting for the answer; an item or a key that only leaves the round may ask.
+  Long work that looks at no events asks `GkInput_Next` once a second. After a `GkApp_Say`
+  that Quit ended, it comes as the next event. `tools/quits.sh` chooses it on each page of
+  the game's tour and fails where the game goes on.
 - With `GK_BUSY` a Mac's other programs get no time at all, not twice a second as before: on
   Power Macs one of them kept the machine for 0.1 to more than 1 second. Keys, clicks in the
   picture and Command-Q come as ever. A file copy or a server behind the game stands still
@@ -140,10 +149,16 @@ What is new or other:
   real Power Macs, one with Open Transport and one with MacTCP, each of some 30,000 messages
   each way arrived, in order, with no silence above 7 ticks where one came every 6. (That
   build still gave the others one turn a minute, which is out again.)
-  What a game must do: give time where nobody
-  notices it, with `GkInput_Next` without `GK_BUSY` on each title, card, menu and pause,
-  between two rounds, and while `GkScreen_Covered`. Waiting in play for the next picture
-  is not such a moment. Also once the game has loaded, for what began with it.
+  What a game must do: give time where nobody notices it, with `GkInput_Next` without
+  `GK_BUSY` on each title, card, menu and pause, between two rounds, and while
+  `GkScreen_Covered`. Waiting in play for the next picture is not such a moment. Also once
+  the game has loaded, for what began with it. A long picture that is drawn before play is a
+  page like the others.
+- A game with a loop of its own, with the Mac's menus, dialogs and windows, does not use
+  `GK_BUSY` at all, but keeps the same rule: while something slides it makes no event call
+  and only looks whether a click or a key waits; in a long calculation it looks so about
+  every 60 ms and makes an event call only when something waits; while the player thinks, or
+  another program is in front, the others get their time as always.
 - On a PC a pass with `GK_BUSY` waits for up to 1 ms too: a game in play no longer takes a
   whole processor. Nothing to do; a game that waited by itself there need not.
 - With Sound Manager 3 one channel plays all, music, sounds and the hum, in place of five,

@@ -10,6 +10,8 @@ src/core/gk_voice.c voice
 src/core/gk_wire.c wire
 src/core/tune.c old_mac_tune tune
 src/bench/gk_report.c report
+src/bench/gk_quiet.c quiet
+src/bench/mac/gk_stack.c mac_stack
 src/extra/gk_buttons.c buttons
 src/extra/gk_record.c record
 src/extra/mac/gk_into.c mac_into

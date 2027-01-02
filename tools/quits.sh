@@ -5,9 +5,14 @@
 #
 #   MACS=folder tools/quits.sh PROGRAM.bin TOUR.dbg OUT
 #
-# TOUR.dbg  a script for tools/start-se.sh, from the Finder on, with a line
-#           screenshot "/out/NAME.png" on each page and card: also on one that waits for an
-#           answer, while the game loads, connects, says goodbye
+# TOUR.dbg  a script for tools/start-se.sh, with a line screenshot "/out/NAME.png" on each
+#           page and card: also on one that waits for an answer, while the game loads,
+#           connects, says goodbye. It begins in the Finder: a double click at 471 105 opens
+#           the disk, one at 109 108 the game. It never quits by itself. demo/quits.dbg is
+#           one; from the game on it goes like this:
+#               wait for 10s
+#               screenshot "/out/title.png"
+#               key space
 # ONLY      a pattern for grep: the pages to try, if not all
 # JOBS      so many emulators at once, if not 2
 # The rest is as in start-se.sh.
@@ -24,7 +29,7 @@ if [ $# -eq 5 ]; then                   # by itself: one page, `line` of the tou
     echo "$5: FAILED, see $out"
     exit 1
 fi
-[ $# -eq 3 ] || { sed -n '6,13s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -eq 3 ] || { sed -n '6,18s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 mkdir -p "$3"
 pages=$(grep -n '^screenshot ' "$2" | grep -e "${ONLY:-.}" | sed 's#:.*/# #; s#\.png"$##') ||
     { echo "$0: no page in $2" >&2; exit 2; }

@@ -10,6 +10,8 @@
 #ifndef GK_TUNE_H
 #define GK_TUNE_H
 
+#include "gk_numbers.h"
+
 #define GK_TUNE_MOST 64         /* pieces; more do not build: gk_music() */
 
 /* After GkSound_Open, before GkSound_Close; all the memory is taken here, some 35 to 55 KB on
@@ -23,7 +25,6 @@ void GkTune_Close(void);
 
 /* Fades what sounds over so many ticks, then begins this one. GK_SILENCE, or a
  * piece that this machine has not: only the first. */
-#define GK_SILENCE (-1)
 void GkTune_Play(short piece, short fade);
 /* For the next GkTune_Play, not for what sounds: another of the piece's beginnings,
  * any number from 0. */

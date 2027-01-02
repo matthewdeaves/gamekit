@@ -5,7 +5,7 @@
 #ifndef GK_TIME_H
 #define GK_TIME_H
 
-#define GK_TICKS_A_SEC 60       /* 60.15 on a Mac */
+#include "gk_numbers.h"
 
 unsigned long GkTime_Ticks(void);
 unsigned long GkTime_Ms(void);          /* call it at least once a week */

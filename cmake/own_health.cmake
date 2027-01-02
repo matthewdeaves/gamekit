@@ -2,13 +2,13 @@
 # lines, no routine slower without a reason, and no call that we know to be broken.
 include(cmake/health.cmake)
 file(GLOB plain RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/core/*.c src/platform/*.c
-    src/platform/mac/*.c src/platform/mac/enter/*.c src/extra/*.c src/extra/mac/*.c src/bench/*.c tests/help/*.c tools/*.c tools/release/*.c tools/sim68k/*.c)
+    src/platform/mac/*.c src/platform/mac/enter/*.c src/extra/*.c src/extra/mac/*.c src/bench/*.c src/bench/mac/*.c tests/help/*.c tools/*.c tools/release/*.c tools/sim68k/*.c)
 file(GLOB scripts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tools/*.sh tools/release/*.sh tests/*.sh)
 file(GLOB sdl RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} src/platform/sdl/*.c src/extra/sdl/*.c
     src/studio/*.c demo/demo.c)
 set(se src/platform/mac/gk_se.c)
 list(REMOVE_ITEM plain ${se} tools/seprof.c)
-set(mac -Isrc/core -Isrc/platform -Isrc/extra -Isrc/bench -Isrc/platform/mac -Itests/fake_mac -Wno-multichar)
+set(mac -Isrc/core -Isrc/platform -Isrc/extra -Isrc/bench -Isrc/bench/mac -Isrc/platform/mac -Itests/fake_mac -Wno-multichar)
 gk_tidy(ANALYZE FROM ${plain} SEES ${mac})
 gk_tidy(FROM tools/seprof.c)    # gcc takes the realloc of a list in a loop for a second free
 gk_tidy(ANALYZE FROM ${se} SEES ${mac} -DOLD_MAC)       # there is none of it on others

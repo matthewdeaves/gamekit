@@ -52,7 +52,7 @@ all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*.[ch] src/platfor
     part "music" 2240 $music
     part "SDL2" 1000 src/platform/sdl/*
     part "what a game links besides" 400 $(find src/extra -name '*.[ch]')
-    part "what only a bench links" 100 $(find src/bench -name '*.[ch]')
+    part "what only a bench links" 180 $(find src/bench -name '*.[ch]')
     part "for a 68000" 1200 src/core/*.S
 }
 exit $over
