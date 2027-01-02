@@ -224,6 +224,7 @@ TESTS(Sdl_Sound)
 {
     GkSound_On(0);                              /* it counts before the first Open too */
     Open();
+    CHECK(GkSound_Hum(NULL, 0));                /* none is asked for: this machine could */
     GkSound_Play(0);
     CHECK(Heard(10) == 0);
     GkSound_On(1);

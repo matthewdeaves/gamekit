@@ -18,7 +18,7 @@ typedef struct {
 static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
 static short sSamples, sVoices, sOff;
-static short sHum, sHalves;     /* whether one was asked for, and how soft */
+static short sHum, sHalves = -1; /* whether one was asked for, and how soft */
 static int sQuick;
 static int sHeard;              /* this machine has one */
 #define LOOKS (GK_SND_TICK / 23 + 1)
