@@ -103,12 +103,12 @@ static void What_Ends_It(void)
 
     for (i = 0; i < 3; i++) {
         sEvent[0] = GK_AWAY;
-        sEvent[1] = i == 1 ? GK_REDRAW : GK_BACK;
+        sEvent[1] = (short)(i == 0 ? GK_BACK : i == 1 ? GK_REDRAW : GK_AWAY);
         sEvent[2] = -1;
         sEvent[3] = kEnd[i];
         sAt = sShown = 0;
         CHECK(GkReport_Show(&got, 1000) == kEnd[i]);
-        CHECK(sShown == 2 && sAt == 4 && sDrained);        /* until it says 0 */
+        CHECK(sShown == (i < 2 ? 2 : 1) && sAt == 4 && sDrained);  /* until it says 0 */
     }
 }
 

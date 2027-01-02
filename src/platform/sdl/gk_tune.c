@@ -59,6 +59,7 @@ static long Take_At(const StudioPiece *p, int sections, int take)
     double ticks = 0;
     int i, first;
 
+    /* mull-ignore-next: cxx_gt_to_ge, of one take it is the first */
     if (sections == 0 || sections > p->orders) return 0;
     first = take % (p->orders / sections) * sections;
     for (i = 0; i < first; i++) ticks += Studio_Ticks(p, p->section[p->order[i]].steps);

@@ -145,14 +145,14 @@ static int Take_Typed(GkEvent *out, const SDL_Event *e, int busy)
     return e->type == SDL_KEYDOWN ? Take_Key(out, &e->key) : Take_Text(out, e->text.text);
 }
 
+/* cppcheck-suppress-begin knownConditionTrueFalse ; At gives 1, always */
 static int Take_Window(GkEvent *out, int what)
 {
-    if (what == SDL_WINDOWEVENT_EXPOSED || what == SDL_WINDOWEVENT_SIZE_CHANGED) GkSdl_Exposed();
+    GkSdl_Exposed();                    /* exposed, or larger; for the others once too often */
     if (what == SDL_WINDOWEVENT_FOCUS_LOST) return At(out, GK_AWAY, 0, 0);
     return what == SDL_WINDOWEVENT_FOCUS_GAINED && At(out, GK_BACK, 0, 0);
 }
 
-/* cppcheck-suppress-begin knownConditionTrueFalse ; At gives 1, always */
 static int Take(GkEvent *out, const SDL_Event *e, int flags)
 {
     switch (e->type) {
@@ -195,7 +195,7 @@ int GkInput_Next(GkEvent *out, int flags)
 
 int GkInput_Waits(void)
 {
-    SDL_PumpEvents();
+    SDL_PumpEvents();                   /* mull-ignore: cxx_remove_void_call, a test has no keyboard */
     return SDL_HasEvent(SDL_KEYDOWN) || SDL_HasEvent(SDL_MOUSEBUTTONDOWN);
 }
 

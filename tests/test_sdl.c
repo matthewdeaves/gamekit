@@ -624,7 +624,11 @@ static void Mouse(void)
     Push_Button(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_RIGHT, 1, 1);
     CHECK(None(GK_BUSY | GK_MOUSE));
     Push_Button(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 100, 50);
-    CHECK(Next(&e, GK_BUSY) && e.what == GK_PRESS && e.x == 100 && e.y == 50);
+    CHECK(Next(&e, GK_BUSY) && e.what == GK_PRESS && e.x == 100 && e.y == 50 && !e.held);
+    SDL_SetModState(KMOD_LSHIFT);
+    Push_Button(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 100, 50);
+    CHECK(Next(&e, GK_BUSY) && e.what == GK_PRESS && e.held == GK_SHIFT);
+    SDL_SetModState(KMOD_NONE);
     Push_Button(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 101, 51);
     CHECK(Next(&e, GK_BUSY | GK_MOUSE) && e.what == GK_RELEASE && e.x == 101);
     Push_Button(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 101, 51);
