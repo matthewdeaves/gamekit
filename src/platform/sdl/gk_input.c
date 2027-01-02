@@ -56,8 +56,8 @@ static const struct { unsigned char scan, key; } kOther[] = {
 };
 #define OTHERS ((int)(sizeof(kOther) / sizeof(kOther[0])))
 
-/* The key whose letter comes next, and whether it is only being held */
-static unsigned char sTyping = GK_CODE_NONE, sAgain;
+/* The key whose letter comes next, whether it is only being held, and what with it */
+static unsigned char sTyping = GK_CODE_NONE, sAgain, sWith;
 
 /* The right one of Shift, Control and Option is the left one, as a Mac tells it. */
 static unsigned char Code_Of(int scan)
@@ -105,7 +105,7 @@ static int Take_Key(GkEvent *out, const SDL_KeyboardEvent *e)
         return 1;
     }
     sTyping = out->code;
-    out->key = (unsigned char)(key <= '~' ? key : 0);   /* with these keys no text comes */
+    out->key = (unsigned char)(key == '`' ? GK_ESC : key <= '~' ? key : 0);   /* with these keys no text comes */
     return Is_Mute(e->keysym.scancode, mod, out->held & GK_OPTION);
 }
 
@@ -121,11 +121,21 @@ static int Take_Text(GkEvent *out, const char *text)
     return 1;
 }
 
+static unsigned char Held(int mod)
+{
+    return (unsigned char)(((mod & KMOD_SHIFT) ? GK_SHIFT : 0)
+                           | ((mod & (KMOD_ALT | KMOD_CTRL)) ? GK_OPTION : 0));
+}
+
 /* A letter is two events of SDL, the key and what it types. In play neither
  * comes while the key is only being held. */
 static int Take_Typed(GkEvent *out, const SDL_Event *e, int busy)
 {
-    if (e->type == SDL_KEYDOWN) sAgain = (unsigned char)(e->key.repeat != 0);
+    if (e->type == SDL_KEYDOWN) {
+        sAgain = (unsigned char)(e->key.repeat != 0);
+        sWith = Held(e->key.keysym.mod);
+    }
+    out->held = sWith;
     if (sAgain && busy) return 0;
     return e->type == SDL_KEYDOWN ? Take_Key(out, &e->key) : Take_Text(out, e->text.text);
 }
@@ -180,14 +190,6 @@ static int Take(GkEvent *out, const SDL_Event *e, int flags)
 }
 /* cppcheck-suppress-end knownConditionTrueFalse */
 
-static unsigned char Held(void)
-{
-    int mod = SDL_GetModState();
-
-    return (unsigned char)(((mod & KMOD_SHIFT) ? GK_SHIFT : 0)
-                           | ((mod & (KMOD_ALT | KMOD_CTRL)) ? GK_OPTION : 0));
-}
-
 int GkInput_Next(GkEvent *out, int flags)
 {
     static int began;           /* a pass that is not busy waits once */
@@ -197,7 +199,7 @@ int GkInput_Next(GkEvent *out, int flags)
                                       : SDL_WaitEventTimeout(&e, 16)) {
         began = 1;
         SDL_zerop(out);
-        out->held = Held();
+        out->held = Held(SDL_GetModState());
         out->when = GkTime_Ticks();
         if (Take(out, &e, flags)) return 1;
     }

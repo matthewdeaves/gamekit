@@ -386,6 +386,30 @@ static void Held_Letter(void)
     CHECK(Next(&e, GK_BUSY) && e.key == 'p' && !e.again);
 }
 
+/* Shift and Option are those of when the key went down, not of when it is asked for. */
+static void Held_Then(void)
+{
+    static const int kMod[2] = { KMOD_LSHIFT, KMOD_LALT };
+    static const int kHeld[2] = { GK_SHIFT, GK_OPTION };
+    GkEvent e;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        Push_Key(SDL_SCANCODE_LEFT, kMod[i], 0);
+        Push_Key(SDL_SCANCODE_RIGHT, 0, 0);
+        CHECK(Next(&e, GK_BUSY) && e.key == GK_LEFT && e.held == kHeld[i]);
+        CHECK(Next(&e, GK_BUSY) && e.key == GK_RIGHT && e.held == 0);
+    }
+    Push_Key(SDL_SCANCODE_P, KMOD_LSHIFT, 0);
+    Push_Text("P");
+    SDL_SetModState(KMOD_LALT);         /* Option came after the letter */
+    CHECK(Next(&e, GK_BUSY) && e.key == 'P' && e.held == GK_SHIFT);
+    SDL_SetModState(KMOD_NONE);
+    Push_Letter('`', KMOD_LALT);
+    CHECK(Next(&e, GK_BUSY) && e.key == GK_ESC && e.held == GK_OPTION);
+    SDL_SetModState(KMOD_NONE);
+}
+
 /* A pass of a game that is not busy waits once, and only when nothing is there. */
 static void Waits(void)
 {
@@ -461,7 +485,7 @@ static void Own_Keys(void)
     CHECK(Key('q', 0x0C));
     Push_Key(SDL_SCANCODE_SPACE, KMOD_LCTRL, 0);
     CHECK(Key(' ', GK_CODE_SPACE));
-    SDL_SetModState(KMOD_NONE);
+    Push_Key(SDL_SCANCODE_SPACE, 0, 0);
     Push_Text(" ");
     CHECK(Key(' ', GK_CODE_SPACE));
     Push_Text("~");
@@ -1014,6 +1038,7 @@ TESTS(Sdl)
     No_Colours();
     Keys();
     Held_Letter();
+    Held_Then();
     Waits();
     Codes();
     Mute_Keys();
