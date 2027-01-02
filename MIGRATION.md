@@ -110,6 +110,8 @@ newest on top.
 - On a PC `held` is what was held when the key went down, and Option with the key left
   of 1 is Esc.
 - A tune with 0 ticks a bar, or a bank whose instrument has the attack 0, is refused as damaged.
+- GameKit and the layers of `gk_layer` are built with `-O2` where neither
+  `CMAKE_BUILD_TYPE` nor `CMAKE_C_FLAGS` says anything.
 - A game with its own driver for the sounds of an SE gives a `kGkSe` of its own, and
   `gk_se.c` is not in the program: see `mac/gk_music.h`.
 

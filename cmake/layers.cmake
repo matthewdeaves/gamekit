@@ -37,5 +37,7 @@ function(gk_layer name)
             ${GK_68K_C})
     elseif(own OR CMAKE_BUILD_TYPE STREQUAL "Debug")
         target_compile_definitions(${name} PRIVATE GK_DEBUG)    # see gk_given.h
+    elseif(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_C_FLAGS MATCHES "-O")
+        target_compile_options(${name} PRIVATE -O2)             # nobody has said anything
     endif()
 endfunction()

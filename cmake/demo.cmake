@@ -37,8 +37,11 @@ add_test(NAME ball COMMAND ${CMAKE_CTEST_COMMAND}
     --build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/demo/ball ${CMAKE_CURRENT_BINARY_DIR}/ball
     --build-generator ${CMAKE_GENERATOR} --build-project Ball --build-options
     -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE} -DGAMEKIT_DIR=${CMAKE_CURRENT_SOURCE_DIR}
-    "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror")
+    "-DCMAKE_C_FLAGS=-Wall -Wextra -Werror" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
 gk_limit(ball)
+# quick, though that reader says nothing of it
+add_test(NAME ball_is_quick COMMAND grep -- "-O2 .*gk_pic.c" ${CMAKE_CURRENT_BINARY_DIR}/ball/compile_commands.json)
+set_tests_properties(ball_is_quick PROPERTIES DEPENDS ball)
 
 # Another tune in the folder is in the next build
 set(again libAgain.a)
