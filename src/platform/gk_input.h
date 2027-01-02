@@ -11,9 +11,11 @@
 /* Call it until it is 0, nothing more happened, in every pass of the game's loop.
  * GK_BUSY, in play: no repeated keys, and a Mac's other programs get no time: some take
  * 20 ms on a Mac SE, and more than a second now and then on a Power Mac. The system is asked
- * only for a click outside the picture, a key with Command, a disk, or a lost picture.
+ * only for a click outside the picture, a key with Command, a disk, or a lost picture. So
+ * until the next page a file copy or a server behind the game stands still, and a Quit that
+ * another Mac sends waits; once the game itself is behind, they have all their time.
  * Without it a pass may wait for a tick, and then a program leaves the machine to others:
- * so on each title, card, menu and pause, and while the picture is covered, always.
+ * so on each title, card, chart, menu and pause, and while the picture is covered, always.
  * Where a colour Mac's menu bar is away, it comes without GK_BUSY when the
  * pointer, if shown, touches the upper edge.
  * GK_MOUSE: GK_MOVE and GK_RELEASE are wanted too, not only GK_PRESS.
