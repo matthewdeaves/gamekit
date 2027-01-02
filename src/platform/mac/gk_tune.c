@@ -18,14 +18,6 @@
 #define TUNE  1000              /* 'TUNE': + 100 for each step */
 #define A_VOICE 1350            /* microseconds a tick, on a Mac SE */
 
-/* Is music measured, to lose voices? Not on a PowerPC: a 603 of 75 MHz makes a tick of all in
- * 200 microseconds, 1.2 %, and to ask the clock twice took 110. No 68040 was measured. */
-#if defined(__powerpc__) || defined(__ppc__)
-#define WEIGHED 0
-#else
-#define WEIGHED 1
-#endif
-
 typedef struct { short piece, fade, take; } Order;
 
 static const GkMusicOut *sOut;  /* NULL: no music, and why */
@@ -73,7 +65,23 @@ static void Begin(void)
     sTicks = 0;
 }
 
-/* A tick is made. Where a bar ends: did it take more than it may? */
+static void Obey(void)
+{
+    if (sGiven) {
+        sNext = sOrder;
+        sGiven = 0;
+        sWaits = 1;
+        Tune_Fade(&sTune, sNext.fade);
+    }
+    Tune_Layers(&sTune, (unsigned char)sLayers);
+    if (!sWaits) Rest();
+}
+
+/* Voices are lost where there is no time for them, but not on a PowerPC: a 603 of 75 MHz makes a
+ * tick of all in 200 microseconds, 1.2 %, and to ask the clock twice took 110. No 68040 was measured. */
+#if defined(__powerpc__) || defined(__ppc__)
+#define Make(out) Tune_Tick(&sTune, out)
+#else
 static void Weigh(unsigned long spent)
 {
     unsigned long may;
@@ -92,21 +100,19 @@ static void Weigh(unsigned long spent)
     sTicks = 0;
 }
 
-static void Obey(void)
+static int Make(unsigned char *out)
 {
-    if (sGiven) {
-        sNext = sOrder;
-        sGiven = 0;
-        sWaits = 1;
-        Tune_Fade(&sTune, sNext.fade);
-    }
-    Tune_Layers(&sTune, (unsigned char)sLayers);
-    if (!sWaits) Rest();
+    const unsigned long from = GkTime_Micros();
+    const int made = Tune_Tick(&sTune, out);
+    const unsigned long spent = made ? GkTime_Micros() - from : 0;
+
+    if (made) Weigh(spent && made == GK_WORDS ? spent + A_VOICE : spent);      /* what it has yet to do */
+    return made;
 }
+#endif
 
 static int Next(unsigned char *out, short last)
 {
-    unsigned long was;
     int made;
 
     if (last) {
@@ -114,15 +120,9 @@ static int Next(unsigned char *out, short last)
         return 1;
     }
     if (sOff) return 0;                 /* only effects are wanted */
-    was = WEIGHED ? GkTime_Micros() : 0;
     Obey();
-    made = Tune_Tick(&sTune, out);
-    if (made && WEIGHED) {
-        was = GkTime_Micros() - was;
-        Weigh(was && made == GK_WORDS ? was + A_VOICE : was);   /* what it has yet to do */
-    }
-    if (made) return made;
-    if (!sWaits) return 0;
+    made = Make(out);
+    if (made || !sWaits) return made;
     Begin();
     return Tune_Tick(&sTune, out);
 }
