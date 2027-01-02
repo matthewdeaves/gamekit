@@ -97,4 +97,12 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 Whoever changes a call says so here, under the version, with what a game must do. The
 newest on top.
 
+**1.0**, not out yet:
+
+- `GkScreen_Show_From` shows its own part only, on a PC too: what was touched before it
+  waits for `GkScreen_Show`, as on a Mac.
+- On a PC `held` is what was held when the key went down, and Option with the key left
+  of 1 is Esc.
+- A tune with 0 ticks a bar, or a bank whose instrument has the attack 0, is refused as damaged.
+
 **0.9.0** is the first version that has a number.
