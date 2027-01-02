@@ -75,7 +75,7 @@ gk_mac_test(mac_mem FROM ../../extra/mac/gk_mem.c)
 gk_mac_test(mac_sound FROM ../gk_sound.c gk_speaker.c gk_manager.c gk_data.c gk_trap.c)
 gk_mac_test(mac_68k_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_manager.c gk_data.c gk_trap.c WITH MAC_68K)
 gk_mac_test(old_mac_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_manager.c gk_data.c gk_trap.c WITH OLD_MAC)
-gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c)
+gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c WITH __ppc__)
 gk_mac_test(mac_68k_tune SOURCE mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c WITH MAC_68K)
 gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se.c gk_se_words.c gk_leave.c gk_speaker.c gk_manager.c gk_trap.c
     WITH OLD_MAC)

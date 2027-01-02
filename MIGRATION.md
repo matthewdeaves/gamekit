@@ -125,7 +125,8 @@ What is new or other:
   platform too. Whoever links `gk_extra` has it.
 - Tunes of format 2 play as they are: nothing need be composed again.
 - With Sound Manager 3 one channel plays all, music, sounds and the hum, in place of five,
-  at 22,050 samples a second: 0.9 % slower and lower than before.
+  at 22,050 samples a second: 0.9 % slower and lower than before. `GkTune_Spare` says
+  nothing on a Power Mac any more, which always has the time for all voices.
   Nothing to do. A game that plays sounds through channels of its own beside GameKit's
   music drops them for `gk_sound`, or it pays for each.
 - `GkData_Into` is in `gk_into.h` of `gk_extra`.

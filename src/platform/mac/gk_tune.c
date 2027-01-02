@@ -18,6 +18,15 @@
 #define TUNE  1000              /* 'TUNE': + 100 for each step */
 #define A_VOICE 1350            /* microseconds a tick, on a Mac SE */
 
+/* Whether music is measured, and loses voices where there is no time for them. Not on a
+ * PowerPC: on one of the slowest, a 603 of 75 MHz, a tick of all voices takes 200 microseconds,
+ * 1.2 %, and to ask the clock twice took 110 more. No 68040 was measured: it stays there. */
+#if defined(__powerpc__) || defined(__ppc__)
+#define WEIGHED 0
+#else
+#define WEIGHED 1
+#endif
+
 typedef struct { short piece, fade, take; } Order;
 
 static const GkMusicOut *sOut;  /* NULL: no music, and why */
@@ -106,14 +115,14 @@ static int Next(unsigned char *out, short last)
         return 1;
     }
     if (sOff) return 0;                 /* only effects are wanted */
-    was = GkTime_Micros();
+    was = WEIGHED ? GkTime_Micros() : 0;
     Obey();
     made = Tune_Tick(&sTune, out);
-    if (made) {
+    if (made && WEIGHED) {
         was = GkTime_Micros() - was;
         Weigh(was && made == GK_WORDS ? was + A_VOICE : was);   /* what it has yet to do */
-        return made;
     }
+    if (made) return made;
     if (!sWaits) return 0;
     Begin();
     return Tune_Tick(&sTune, out);

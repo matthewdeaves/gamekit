@@ -36,7 +36,8 @@ void GkTune_Layers(short bits);
  * While a piece sounds it is measured, and where a bar ends it loses voices, the
  * composer's last ones first, until it fits; one always stays. It has them back
  * after GkTune_Open. Where only the player waits, say 400. On a Mac SE 125 is one
- * voice, 200 two; what the interrupt takes besides is not in it. A PC does its work beforehand and loses none. */
+ * voice, 200 two; what the interrupt takes besides is not in it. A Power Mac
+ * is not measured, all voices are 1.2 % of a slow one; a PC does its work beforehand. Neither loses any. */
 void GkTune_Spare(short thousandths);
 
 /* Silence in what sounds, its time goes on; 0 ends one that was said before. After a

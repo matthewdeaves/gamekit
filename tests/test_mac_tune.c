@@ -65,6 +65,7 @@ static int Second_Round(short piece)
     return Loudest(32);
 }
 
+#ifndef __ppc__
 /* 125 thousandths of a tick are 2078 microseconds. */
 static void Has_No_Time(int kind)
 {
@@ -150,6 +151,7 @@ static void Bar_By_Bar(int kind)
     CHECK(Loudest(32) < FIRST);                 /* each later one, by itself */
     GkTune_Close();
 }
+#endif
 
 /* ---- The bank, and tunes 0 and 2; 2 does not begin again ---- */
 
@@ -1203,6 +1205,20 @@ static void Effect_And_Off(void)
     CHECK(Tick() == FIRST);                     /* nothing is left of it */
 }
 
+#ifdef __ppc__
+/* A PowerPC is never weighed, and its clock is not asked. */
+static void Quick(void)
+{
+    const unsigned long was = sMicros;
+
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
+    GkTune_Spare(1);
+    CHECK(Second_Round(0) == FIRST && sMicros == was);
+    GkTune_Close();
+    GkTune_Spare(125);
+}
+#endif
+
 TESTS(Mac_Tune)
 {
     Make_Bank();
@@ -1228,7 +1244,11 @@ TESTS(Mac_Tune)
     Ways_Out();
     Volume_Before();
     Contract();
+#ifdef __ppc__
+    Quick();
+#else
     Has_No_Time(GK_TUNE_FREE);
     Bar_By_Bar(GK_TUNE_FREE);
+#endif
 }
 #endif
