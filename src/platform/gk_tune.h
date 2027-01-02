@@ -48,9 +48,11 @@ void GkTune_Spare(short thousandths);
 void GkTune_Break(short ticks);
 
 void GkTune_Volume(short percent);      /* of the sounds'; not on a Mac SE */
-/* Off: silent at once, and it waits; a GkTune_Play is kept. Say 0 at GK_AWAY and 1 at
- * GK_BACK: on an old Mac music holds the one sound driver that every program needs.
- * If a beep of the system's took that, music is silent until the next Play or On(1). */
+/* Off: silent at once, and it waits; a GkTune_Play is kept. If a beep of the system's took
+ * an old Mac's one sound driver, music is silent until the next Play or On(1). */
 void GkTune_On(int on);
+/* 1 at GK_AWAY, 0 at GK_BACK: silent as long, for every program needs that driver; what the
+ * player chose with On stays what it was. */
+void GkTune_Away(int away);
 
 #endif

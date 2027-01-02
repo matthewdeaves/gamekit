@@ -255,8 +255,12 @@ void GkTune_Volume(short percent)
     SDL_UnlockAudioDevice(sDevice);
 }
 
-void GkTune_On(int on)
+/* 1: switched off, 2: another program is in front; or both */
+static void Hush(int why, int silent)
 {
-    sSaid.off = !on;
-    SDL_PauseAudioDevice(sDevice, !on);
+    sSaid.off = silent ? sSaid.off | why : sSaid.off & ~why;
+    SDL_PauseAudioDevice(sDevice, sSaid.off);
 }
+
+void GkTune_On(int on) { Hush(1, !on); }
+void GkTune_Away(int away) { Hush(2, away); }

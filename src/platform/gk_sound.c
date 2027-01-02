@@ -17,10 +17,10 @@ typedef struct {
 
 static Sample sSample[GK_SOUND_MOST];
 static GkVoice sVoice[GK_VOICES];
-static short sSamples, sVoices, sOff;
+static short sSamples, sVoices;
+static short sOff;              /* 1: switched off, 2: another program is in front; or both */
 static short sHum, sHalves = -1; /* whether one was asked for, and how soft */
-static int sQuick;
-static int sHeard;              /* this machine has one */
+static int sQuick, sHeard;      /* sHeard: this machine has a hum */
 #define LOOKS (GK_SND_TICK / 23 + 1)
 static signed char sLooks[LOOKS];       /* every 23rd sample of it, the last too */
 static unsigned char sLoop[GK_SND_TICK];
@@ -99,17 +99,20 @@ int GkSound_Hum(const signed char *loop, short halves)
     return sHeard;
 }
 
-void GkSound_On(int on)
+static void Hush(short why, int silent)
 {
     short i;
 
-    sOff = (short)!on;
+    sOff = (short)(silent ? sOff | why : sOff & ~why);
     if (sVoices) Give_Hum();
     for (i = 0; sOff && i < sVoices; i++) {
         GkSpeaker_Stop(i);
         sVoice[i].rank = -1;                    /* mull-ignore: cxx_assign_const, below all ranks */
     }
 }
+
+void GkSound_On(int on) { Hush(1, !on); }
+void GkSound_Away(int away) { Hush(2, away); }
 
 void GkSound_Close(void)
 {

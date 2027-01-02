@@ -37,9 +37,11 @@ int  GkSound_Play(short sound);
 int  GkSound_Hum(const signed char *loop, short halves);
 
 /* Off: silent at once. On: the hum is there again, also one that was given while it
- * was off. Say 0 at GK_AWAY and 1 at GK_BACK: other programs need the speaker of an
- * old Mac. After a beep of the system's there the hum is silent until the next change
- * or On(1). It counts before GkSound_Open too. */
+ * was off. After a beep of the system's on an old Mac the hum is silent until the next
+ * change or On(1). It counts before GkSound_Open too. */
 void GkSound_On(int on);
+/* 1 at GK_AWAY, 0 at GK_BACK: silent as long, for other programs need the speaker of an old
+ * Mac; what the player chose with On stays what it was. */
+void GkSound_Away(int away);
 
 #endif

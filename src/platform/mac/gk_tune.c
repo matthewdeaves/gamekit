@@ -26,7 +26,8 @@ static unsigned char *sBankData;
 static Ptr sWaves;
 static TuneBank sBank;
 static Tune sTune;
-static short sTake, sOff, sPercent = 100;
+static short sTake, sPercent = 100;
+static short sOff;              /* 1: switched off, 2: another program is in front; or both */
 
 /* From the game to the interrupt; `given` is set last. */
 static Order sOrder;
@@ -246,12 +247,15 @@ void GkTune_Volume(short percent)
     if (sOut) sOut->volume(percent);
 }
 
-void GkTune_On(int on)
+static void Hush(short why, int silent)
 {
     const int plays = sGiven ? sOrder.piece >= 0 : sTune.data != NULL;      /* or will */
 
-    sOff = (short)!on;
+    sOff = (short)(silent ? sOff | why : sOff & ~why);
     if (sOut == NULL) return;
     if (sOff) sOut->halt();
     else if (plays && !sOut->running()) sOut->go(Next);
 }
+
+void GkTune_On(int on) { Hush(1, !on); }
+void GkTune_Away(int away) { Hush(2, away); }

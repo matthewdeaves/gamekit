@@ -145,6 +145,28 @@ static void Off(void)
     CHECK(Heard(10) == 300);            /* three voices, at the loudest */
 }
 
+/* Away leaves alone what the player chose. */
+static void Away(void)
+{
+    GkSound_Play(3);
+    GkSound_Away(1);
+    CHECK(Heard(10) == 0);
+    GkSound_On(0);
+    GkSound_Away(0);
+    GkSound_Play(3);
+    CHECK(Heard(10) == 0);
+    GkSound_Away(2);
+    GkSound_On(1);
+    GkSound_Play(3);
+    CHECK(Heard(10) == 0);
+    GkSound_Away(0);
+    GkSound_Play(3);
+    CHECK(Heard(10) == 20);
+    sNow += 100;
+    GkSound_On(0);
+    GkSound_On(1);
+}
+
 /* The hum is there between the sounds, and under them, from end to end. */
 static void Hums(void)
 {
@@ -231,6 +253,7 @@ TESTS(Sdl_Sound)
     One();
     Voices();
     Off();
+    Away();
     Hums();
     Closed();
     Cannot();

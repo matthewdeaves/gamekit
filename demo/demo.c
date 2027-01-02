@@ -425,8 +425,8 @@ static void Take(const GkEvent *e)
     if (e->what == GK_BACK || e->what == GK_MENU)   /* shown for the other */
         GkScreen_Pointer(!GkScreen_Direct());
     if (e->what == GK_AWAY || e->what == GK_BACK) {
-        GkTune_On(e->what == GK_BACK);
-        GkSound_On(e->what == GK_BACK && sSound);
+        GkTune_Away(e->what == GK_AWAY);
+        GkSound_Away(e->what == GK_AWAY);
     }
     if (e->what == GK_QUIT) sQuit = 1;
 }

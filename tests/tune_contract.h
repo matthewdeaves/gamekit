@@ -136,6 +136,23 @@ static void Off_And_On(void)
     CHECK(Silence_Comes());
 }
 
+/* Another program in front, and the player's own switch: music wants both. */
+static void Away(void)
+{
+    GkTune_Play(LOOPS, 0);
+    CHECK(Is_Heard());
+    GkTune_Away(1);
+    CHECK(Silence_Comes());
+    GkTune_On(0);
+    GkTune_Away(0);
+    CHECK(Silence_Comes());
+    GkTune_Away(1);
+    GkTune_On(1);
+    CHECK(Silence_Comes());
+    GkTune_Away(0);
+    CHECK(Is_Heard());
+}
+
 static void Fades_And_Ends(void)
 {
     GkTune_Play(LOOPS, 0);
@@ -179,6 +196,7 @@ static void Contract(void)
     Break_Ends_With_It();
     Break_Of_The_New();
     Off_And_On();
+    Away();
     Fades_And_Ends();
     Closed_Is_Silent();
 }
