@@ -136,7 +136,11 @@ What is new or other:
 - With `GK_BUSY` a Mac's other programs get no time at all, not twice a second as before: on
   Power Macs one of them kept the machine for 0.1 to more than 1 second. Keys, clicks in the
   picture and Command-Q come as ever. A file copy or a server behind the game stands still
-  for the whole round. What a game must do: give time where nobody
+  for the whole round. The network does not need them: in 25 minutes of play between two
+  real Power Macs, one with Open Transport and one with MacTCP, each of some 30,000 messages
+  each way arrived, in order, with no silence above 7 ticks where one came every 6. (That
+  build still gave the others one turn a minute, which is out again.)
+  What a game must do: give time where nobody
   notices it, with `GkInput_Next` without `GK_BUSY` on each title, card, menu and pause,
   between two rounds, and while `GkScreen_Covered`. Waiting in play for the next picture
   is not such a moment. Also once the game has loaded, for what began with it.
