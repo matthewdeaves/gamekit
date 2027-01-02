@@ -93,6 +93,8 @@ void Studio_Close(Studio *studio);
  * how many samples. 0 without memory or when stopped. free() them. All layers of
  * a piece are equally long: play them in step. */
 long Studio_Make(Studio *studio, const StudioPiece *piece, int layers, int rate, short **out);
+/* From a section's start to one of its steps */
+double Studio_Ticks(const StudioPiece *piece, int step);
 int Studio_Layers(const StudioPiece *piece);        /* those it has, as bits */
 
 /* For compose, which has yet to measure: not levelled, 1 is a full wave. */

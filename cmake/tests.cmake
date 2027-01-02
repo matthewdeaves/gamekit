@@ -85,6 +85,7 @@ if(TARGET gk_platform)
     # and with the demo's music; the studio is C11
     gk_test(sdl_tune FROM src/platform/sdl/gk_tune.c ${GK_DEMO_MUSIC} ON gk_studio PkgConfig::SDL2
         SEES src/platform ${GK_DEMO_MUSIC_DIR})
+    gk_test(sdl_takes FROM src/platform/sdl/gk_tune.c ON gk_studio PkgConfig::SDL2 SEES src/platform)
     foreach(screen big se)
         set(dir ${CMAKE_CURRENT_BINARY_DIR}/sdl_${screen})
         file(MAKE_DIRECTORY ${dir})

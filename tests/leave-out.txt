@@ -32,4 +32,4 @@ src/platform/sdl/gk_file.c sdl_big
 src/platform/sdl/gk_input.c sdl_big
 src/platform/sdl/gk_screen.c sdl_big sdl_se
 src/platform/sdl/gk_speaker.c sdl_sound sdl_big
-src/platform/sdl/gk_tune.c sdl_tune
+src/platform/sdl/gk_tune.c sdl_tune sdl_takes

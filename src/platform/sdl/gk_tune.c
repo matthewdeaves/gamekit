@@ -56,13 +56,13 @@ static int SDLCALL Work(void *unused)
 /* Where a take begins: a few sections after another. */
 static long Take_At(const StudioPiece *p, int sections, int take)
 {
-    long steps = 0;
+    double ticks = 0;
     int i, first;
 
-    if (sections == 0) return 0;
+    if (sections == 0 || sections > p->orders) return 0;
     first = take % (p->orders / sections) * sections;
-    for (i = 0; i < first; i++) steps += p->section[p->order[i]].steps;
-    return Samples_Of(steps * (p->even + p->odd) / 2.0);
+    for (i = 0; i < first; i++) ticks += Studio_Ticks(p, p->section[p->order[i]].steps);
+    return Samples_Of(ticks);
 }
 
 static void Begin(void)

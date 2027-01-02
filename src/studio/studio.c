@@ -228,8 +228,7 @@ static int Play_Drum(Room *room, const StudioDrum *d, double from, double off, i
     return 1;
 }
 
-/* Ticks from a section's start to one of its steps. */
-static double Ticks(const StudioPiece *piece, int step)
+double Studio_Ticks(const StudioPiece *piece, int step)
 {
     return (step >> 1) * (piece->even + piece->odd) + (step & 1) * piece->even;
 }
@@ -247,7 +246,7 @@ static int Play_Part(Studio *studio, Room *room, const StudioPiece *piece, int p
 
         for (n = 0; n < sec->notes[p]; n++) {
             const StudioNote *q = &sec->note[p][n];
-            const double from = Ticks(piece, step), end = Ticks(piece, step + q->steps);
+            const double from = Studio_Ticks(piece, step), end = Studio_Ticks(piece, step + q->steps);
 
             step += q->steps;
             if (q->pitch < 0) continue;
@@ -256,7 +255,7 @@ static int Play_Part(Studio *studio, Room *room, const StudioPiece *piece, int p
                   ? Play_Drum(room, &studio->band->drum[q->pitch], at + from, part->off, q->touch)
                   : Play_Note(studio, room, part->instrument, q, at + from, end - from, part->off))) return 0;
         }
-        at += Ticks(piece, sec->steps);
+        at += Studio_Ticks(piece, sec->steps);
     }
     return 1;
 }
@@ -356,7 +355,7 @@ long Studio_Sum(Studio *studio, const StudioPiece *piece, int layers, double rat
     Room room;
     int p, o, fine;
 
-    for (o = 0; o < piece->orders; o++) ticks += Ticks(piece, piece->section[piece->order[o]].steps);
+    for (o = 0; o < piece->orders; o++) ticks += Studio_Ticks(piece, piece->section[piece->order[o]].steps);
     fine = Enter_Room(&room, rate, (long)(ticks * rate / STUDIO_TICKS + 0.5) + (long)(tail * rate), piece->loops);
     for (p = 0; p < piece->parts && fine; p++)
         if (layers >> piece->part[p].layer & 1) fine = Play_Part(studio, &room, piece, p);
@@ -370,7 +369,7 @@ static long Round(float *x, long n, double gain, short **out)
     long i;
 
     *out = (short *)malloc((size_t)n * sizeof(short));
-    for (i = 0; i < n && *out; i++) (*out)[i] = (short)floor(x[i] * (float)gain * 32767 + 0.5);
+    for (i = 0; i < n && *out; i++) (*out)[i] = (short)fmax(-32768, fmin(32767, floor(x[i] * (float)gain * 32767 + 0.5)));
     free(x);
     return *out ? n : 0;
 }
