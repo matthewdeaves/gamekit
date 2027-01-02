@@ -195,7 +195,7 @@ int GkInput_Next(GkEvent *out, int flags)
 
 int GkInput_Waits(void)
 {
-    SDL_PumpEvents();                   /* mull-ignore: cxx_remove_void_call, a test has no keyboard */
+    SDL_PumpEvents();                   /* mull-ignore: cxx_remove_void_call, leave-out: a test has no keyboard */
     return SDL_HasEvent(SDL_KEYDOWN) || SDL_HasEvent(SDL_MOUSEBUTTONDOWN);
 }
 
