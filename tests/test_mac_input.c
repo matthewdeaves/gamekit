@@ -149,6 +149,17 @@ void LMSetMenuHook(MenuHookUPP p) { sHook = p; }
 void LMSetDragHook(DragGrayRgnUPP p) { sDrag = p; }
 void GkLeave_Do(void (*undo)(void)) { CHECK(!sUndo || sUndo == undo); sUndo = undo; }
 void GkLeave_Forget(void (*undo)(void)) { if (sUndo == undo) sUndo = NULL; }
+/* Item 5 of menu 129 is Quit, and has its key */
+static struct Menu { short id; } sMenu;
+MenuHandle GetMenuHandle(short id)
+{
+    sMenu.id = id;
+    return &sMenu;
+}
+void GetItemCmd(MenuHandle m, short item, CharParameter *key)
+{
+    *key = (CharParameter)(m->id == 129 ? (item == 5 ? 'Q' : 'O') : 0);
+}
 long MenuKey(char c) { return c == 'q' ? (129L << 16 | 5) : 0; }
 void HiliteMenu(short id) { CHECK(id == 0); sLit++; }
 /* ---- */
@@ -334,7 +345,7 @@ static void Menus(void)
     GkEvent e;
 
     Post(keyDown, 'q', cmdKey);
-    CHECK(One(&e, 0) && e.what == GK_MENU && e.menu == 129 && e.item == 5);
+    CHECK(One(&e, 0) && e.what == GK_QUIT && e.menu == 129 && e.item == 5);
     Post(autoKey, 'q', cmdKey);
     CHECK(!One(&e, 0));
     Post(keyDown, 'z', cmdKey);
@@ -359,7 +370,7 @@ static void Apple_Menu(void)
     CHECK(!One(&e, 0) && sOpened == 1);
     sChoice = 129L << 16 | 4;
     Post(mouseDown, 0, 0);
-    CHECK(One(&e, 0) && e.menu == 129 && e.item == 4);
+    CHECK(One(&e, 0) && e.what == GK_MENU && e.menu == 129 && e.item == 4);
     CHECK(sLit == 6 && sShown == 4);     /* a pointer to choose with */
 }
 
@@ -610,7 +621,7 @@ static void Not_Ours(void)
     Post(diskEvt, 0, 0);
     CHECK(Asked(1) == 2 && Asked(40) == 28);
     Post(keyDown, 'q', cmdKey);
-    CHECK(GkInput_Next(&e, GK_BUSY) && e.what == GK_MENU);
+    CHECK(GkInput_Next(&e, GK_BUSY) && e.what == GK_QUIT);
     CHECK(Asked(40) == 29);
     CHECK(Asked(40) == 0 && sSlept == 0);
     sDirect = 1;

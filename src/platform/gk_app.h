@@ -10,12 +10,15 @@
  * Apple menu first; 0: no menus. The items the Apple menu has in the resource are
  * the game's, each a GK_MENU; desk accessories come below. A third menu is Edit
  * (Undo, a line, Cut, Copy, Paste, Clear): a desk accessory in front gets its items.
+ * The second has the name File, with an item Quit whose key is Q: it comes as GK_QUIT, and
+ * with these words the system finds it when the Mac is shut down.
  * 0: the program cannot run, and the player has been told why. */
 int  GkApp_Start(long stack, const short *menus);
 void GkApp_End(void);
 
 /* A text in a box of its own, as high as it needs, until a key or a click: why
- * the game cannot go on, or About. \r begins a new line. The pointer is
+ * the game cannot go on, or About. \r begins a new line. What belongs to a menu ends it and
+ * is not lost: Quit comes as GK_QUIT next. The pointer is
  * then as it was, and a picture without a buffer gets a GK_REDRAW. */
 void GkApp_Say(const char *line);
 

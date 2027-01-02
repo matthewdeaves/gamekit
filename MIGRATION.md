@@ -114,7 +114,7 @@ itself:
 What is new or other:
 
 - `GkInput_Meanwhile(work)`, for each game in a network: `work` is called while the player
-  holds a menu, drags a window or has not read a `GkApp_Say` yet. A game drops its own `LMSetMenuHook` and `LMSetDragHook`.
+  holds a menu or drags a window. A game drops its own `LMSetMenuHook` and `LMSetDragHook`.
 - `gk_enter(Game)` in CMake: a start that also fits a Mac with 1 MB. A game takes its own
   entry out. Then the least memory in the `SIZE` resource decides whether the
   game starts: see that the number is true.
@@ -124,9 +124,16 @@ What is new or other:
   `GkButtons`, `GkMoment` and `GkRecord` are in the layer `gk_pages`, which is there without a
   platform too. Whoever links `gk_extra` has it.
 - Tunes of format 2 play as they are: nothing need be composed again.
+- Quit in a Mac's File menu, the item with the key Q, comes as `GK_QUIT` and no longer as
+  `GK_MENU`, also when the Mac is shut down. **What each game must do: every loop that takes
+  events ends the program at `GK_QUIT`, wherever it is**; a page that waits, loads or connects
+  too. Long work that looks at no events asks `GkInput_Next` once a second. After a
+  `GkApp_Say` that Quit ended, it comes as the next event. `tools/quits.sh` chooses it on each
+  page of the game's tour and fails where the game goes on.
 - With `GK_BUSY` a Mac's other programs get no time at all, not twice a second as before: on
-  Power Macs one of them kept the machine for more than a second. Keys, clicks in the
-  picture and Command-Q come as ever. What a game must do: give time where nobody
+  Power Macs one of them kept the machine for 0.1 to more than 1 second. Keys, clicks in the
+  picture and Command-Q come as ever. A file copy or a server behind the game stands still
+  for the whole round. What a game must do: give time where nobody
   notices it, with `GkInput_Next` without `GK_BUSY` on each title, card, menu and pause,
   between two rounds, and while `GkScreen_Covered`. Waiting in play for the next picture
   is not such a moment. Also once the game has loaded, for what began with it.

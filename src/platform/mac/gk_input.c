@@ -114,13 +114,24 @@ static void Begin(GkEvent *out, int shift, int option, unsigned long when)
     out->when = when;
 }
 
+/* Quit, by what all programs have in common: its key. Shut Down chooses it too, for a
+ * program that takes no Apple events. */
+static int Quits(short menu, short item)
+{
+    CharParameter key = 0;
+
+    GetItemCmd(GetMenuHandle(menu), item, &key);
+    return key == 'Q';
+}
+
 static int Take_Menu(GkEvent *out, long choice)
 {
-    out->what = GK_MENU;
     out->menu = (short)(choice >> 16);
     out->item = (short)(choice & 0xFFFF);
     HiliteMenu(0);
-    return out->menu != 0 && !GkMac_System(out->menu, out->item);
+    if (out->menu == 0) return 0;
+    out->what = (short)(Quits(out->menu, out->item) ? GK_QUIT : GK_MENU);
+    return !GkMac_System(out->menu, out->item);
 }
 
 /* What gk_input.h names, or 0: Home comes as 1, F1 as 16, an accent as 128 and more. */

@@ -142,10 +142,27 @@ void TETextBox(const void *text, long length, const Rect *box, int just)
     strncpy(sSaid, (const char *)text, length < 39 ? (size_t)length : 39);
 }
 
+/* What ends the box, and how often it was taken */
+static EventRecord sEnd;
+static short sPart = inContent;
+static int sTaken;
+
+Boolean EventAvail(int mask, EventRecord *e)
+{
+    CHECK(mask == (mDownMask | keyDownMask) && sSaid[0]);
+    *e = sEnd;
+    return sWaited == 2;
+}
 Boolean GetNextEvent(int mask, EventRecord *e)
 {
-    CHECK(mask == (mDownMask | keyDownMask) && sSaid[0] && e != NULL);
-    return sWaited == 2;
+    CHECK(mask == (mDownMask | keyDownMask) && e != NULL && sSeen);
+    sTaken++;
+    return true;
+}
+short FindWindow(Point p, WindowPtr *w)
+{
+    CHECK(p.h == sEnd.where.h && w != NULL && sEnd.what == mouseDown);
+    return sPart;
 }
 
 MenuHandle GetMenu(short id) { return GetMenuHandle(id); }
@@ -255,6 +272,17 @@ static void Owner(void)
     sUnloaded = 0;
 }
 
+/* Whether the box took what ended it */
+static int Took(short what, short modifiers, short part)
+{
+    sEnd.what = what;
+    sEnd.modifiers = modifiers;
+    sPart = part;
+    sWaited = sTaken = 0;
+    GkApp_Say("No room");
+    return sTaken;
+}
+
 static void Say(void)
 {
     sFlushed = sWorked = 0;
@@ -273,6 +301,9 @@ static void Say(void)
     sWaited = 0;
     GkApp_Say("No room");
     CHECK(sHigh == 32 && sBoxes == 3 && !sTexts);
+    CHECK(Took(keyDown, 0, inMenuBar) == 1 && Took(keyDown, cmdKey, inContent) == 0);
+    CHECK(Took(mouseDown, cmdKey, inContent) == 1 && Took(mouseDown, 0, inMenuBar) == 0);
+    sBoxes = 3;
     sNoBox = 1;
     GkApp_Say("");
     CHECK(sWaited == 2 && sBoxes == 3 && sPort == &sGame);
@@ -280,6 +311,7 @@ static void Say(void)
 
 TESTS(Mac_App)
 {
+    sEnd.what = keyDown;
     qd.screenBits.bounds.right = 512;
     qd.screenBits.bounds.bottom = 342;
     Start();

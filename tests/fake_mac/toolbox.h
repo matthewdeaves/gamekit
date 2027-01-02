@@ -125,6 +125,7 @@ enum { charCodeMask = 0xFF, keyCodeMask = 0xFF00, resumeFlag = 1, suspendResumeM
 enum { inDesk, inMenuBar, inSysWindow, inContent };
 QHdr *GetEvQHdr(void);
 Boolean GetNextEvent(int mask, EventRecord *e);
+Boolean EventAvail(int mask, EventRecord *e);
 void SystemTask(void);
 Boolean CheckUpdate(EventRecord *e);
 Boolean GetOSEvent(int mask, EventRecord *e);
@@ -153,6 +154,8 @@ void LMSetDragHook(DragGrayRgnUPP p);
 long MenuKey(char c);
 void HiliteMenu(short id);
 MenuHandle GetMenuHandle(short id);
+typedef short CharParameter;
+void GetItemCmd(MenuHandle m, short item, CharParameter *key);
 void GetMenuItemText(MenuHandle m, short item, Str255 name);
 short OpenDeskAcc(ConstStr255Param name);
 

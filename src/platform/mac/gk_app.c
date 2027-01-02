@@ -98,6 +98,15 @@ static short Height(const char *line, short wide)
     return high;
 }
 
+/* A key with Command or a click in the menu bar: it ends the box, and is the game's to hear.
+ * It may be Quit. */
+static int For_A_Menu(const EventRecord *e)
+{
+    WindowPtr w;
+
+    return e->what == keyDown ? e->modifiers & cmdKey : FindWindow(e->where, &w) == inMenuBar;
+}
+
 /* No Alert: that needs resources, and this comes when little works. */
 void GkApp_Say(const char *line)
 {
@@ -127,10 +136,11 @@ void GkApp_Say(const char *line)
     SetRect(&r, EDGE, EDGE, WIDE - EDGE, (short)(EDGE + high));
     TETextBox(line, (long)strlen(line), &r, teFlushDefault);
     FlushEvents(mDownMask | keyDownMask, 0);
-    while (!GetNextEvent(mDownMask | keyDownMask, &e)) {
+    while (!EventAvail(mDownMask | keyDownMask, &e)) {
         SystemTask();
         GkMac_Work();
     }
+    if (!For_A_Menu(&e)) (void)GetNextEvent(mDownMask | keyDownMask, &e);
     SetPort(was);
     DisposeWindow(box);
     (void)GkScreen_Pointer(shown);

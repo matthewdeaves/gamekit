@@ -42,6 +42,7 @@ static int Take_One(GkEvent *e, int flags)
         want.y = e->y;
         break;
     case GK_MENU:
+    case GK_QUIT:               /* a Mac's is chosen from a menu */
         want.menu = e->menu;
         want.item = e->item;
         break;
