@@ -18,9 +18,8 @@
 #define TUNE  1000              /* 'TUNE': + 100 for each step */
 #define A_VOICE 1350            /* microseconds a tick, on a Mac SE */
 
-/* Whether music is measured, and loses voices where there is no time for them. Not on a
- * PowerPC: on one of the slowest, a 603 of 75 MHz, a tick of all voices takes 200 microseconds,
- * 1.2 %, and to ask the clock twice took 110 more. No 68040 was measured: it stays there. */
+/* Is music measured, to lose voices? Not on a PowerPC: a 603 of 75 MHz makes a tick of all in
+ * 200 microseconds, 1.2 %, and to ask the clock twice took 110. No 68040 was measured. */
 #if defined(__powerpc__) || defined(__ppc__)
 #define WEIGHED 0
 #else

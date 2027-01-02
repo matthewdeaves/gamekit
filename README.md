@@ -110,13 +110,14 @@ Every header is short and explains its own functions.
 | `gk_tune.h` | music |
 | `gk_file.h`, `gk_data.h` | saved files; data that ships with the game |
 | `gk_time.h` | ticks, milliseconds, microseconds |
-| `gk_report.h` | show and save the results of a speed test |
 | `mac/` | extras for Macs only: full screen, cleaning up on exit |
 | **`src/extra`** | link `gk_extra` for these; the first two also without a platform, `gk_pages` |
 | `gk_record.h` | settings and scores that stay: whole, or as new |
 | `gk_buttons.h` | what a page's buttons do, with the mouse and with keys; the game draws them |
 | `gk_into.h` | data that ships with the game, into memory that it has already |
 | `gk_mem.h` | is enough memory left for something the game can do without? |
+| **`src/bench`** | link `gk_bench` for this, in a build that measures |
+| `gk_report.h` | show and save the results of a speed test |
 | **`src/core`** | |
 | `gk_pic.h` | a picture in memory; filled areas and frames |
 | `gk_bits1.h` | fast black and white sprites and copies |

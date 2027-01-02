@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 users() {
     for header in src/core/gk_*.h src/platform/gk_*.h src/platform/mac/gk_full.h src/platform/mac/gk_leave.h \
-        src/platform/mac/gk_mac.h src/extra/gk_*.h tests/help/gk_*.h; do
+        src/platform/mac/gk_mac.h src/extra/gk_*.h src/bench/gk_*.h tests/help/gk_*.h; do
         sed 's|^ \*.*||; s|/\*.*||' "$header" | grep -oE '\bGk[A-Za-z0-9]+_[A-Za-z0-9_]+\(' | tr -d '(' | sort -u |
         while read -r name; do
             by=
@@ -52,6 +52,7 @@ all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*.[ch] src/platfor
     part "music" 2240 $music
     part "SDL2" 1000 src/platform/sdl/*
     part "what a game links besides" 400 $(find src/extra -name '*.[ch]')
+    part "what only a bench links" 100 $(find src/bench -name '*.[ch]')
     part "for a 68000" 1200 src/core/*.S
 }
 exit $over

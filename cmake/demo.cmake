@@ -17,7 +17,7 @@ endif()
 if(TARGET GameKitDemo)
     target_include_directories(GameKitDemo PRIVATE ${GK_DEMO_MUSIC_DIR})
     target_compile_options(GameKitDemo PRIVATE -std=c89 -O2 -Wall -Wextra -Werror ${GK_68K_C})
-    target_link_libraries(GameKitDemo gk_extra)
+    target_link_libraries(GameKitDemo gk_extra gk_bench)
 endif()
 
 # The demo's music as arrays, for tests/test_tune.c, which reads no files

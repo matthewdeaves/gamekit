@@ -1,7 +1,7 @@
 # The tests on a PC.   ctest --output-on-failure
 option(SANITIZE "The address and undefined sanitizers" OFF)
 if(SANITIZE)
-    foreach(layer gk_core gk_studio gk_platform gk_pages gk_extra gk_help)
+    foreach(layer gk_core gk_studio gk_platform gk_pages gk_extra gk_bench gk_help)
         if(TARGET ${layer})
             target_compile_options(${layer} PUBLIC -g -fsanitize=address,undefined
                 -fno-sanitize-recover=undefined
@@ -48,7 +48,7 @@ gk_test(help ON gk_help)
 gk_test(net ON gk_help)
 gk_test(record ON gk_pages SEES src/platform)
 gk_test(buttons ON gk_pages)
-gk_test(report FROM src/platform/gk_report.c SEES src/platform)
+gk_test(report FROM src/bench/gk_report.c SEES src/platform src/bench)
 
 # The Mac's own files over a pretended Toolbox (tests/fake_mac)
 #   gk_mac_test(NAME files of src/platform/mac...)

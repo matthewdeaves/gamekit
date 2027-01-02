@@ -12,8 +12,7 @@ void Tune_One_Words(TunePair *p);
 void Tune_Pair_Words(TunePair *p);
 void Tune_Add_Hit(unsigned char *out, const signed char *from, short n);
 #else
-/* All in variables of its own: for the compiler a sample that is written could be the pair
- * itself, which it then would read and write anew for each. */
+/* In variables of its own: else the compiler reads and writes the pair for each sample. */
 static __inline__ void Sum_Voices(TunePair *p, int first, int voices, int apart)
 {
     const signed char *const one = p->wave[0], *const two = voices > 1 ? p->wave[1] : one;

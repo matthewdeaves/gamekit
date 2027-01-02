@@ -55,6 +55,9 @@ target_include_directories(gk_pages PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/plat
 if(TARGET gk_platform)
     file(GLOB GK_EXTRA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/${GK_PLATFORM}/*.c)
     gk_layer(gk_extra FROM ${GK_EXTRA} ON gk_pages gk_platform)
+    # for a game's bench: no program for players links it
+    gk_layer(gk_bench FROM ${CMAKE_CURRENT_SOURCE_DIR}/src/bench/gk_report.c ON gk_platform
+        SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/bench)
 endif()
 
 # Help for a game's tests: a pretended network, and whether a habit is worth more than

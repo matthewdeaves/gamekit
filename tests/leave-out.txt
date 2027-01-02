@@ -9,12 +9,12 @@ src/core/gk_text.c text
 src/core/gk_voice.c voice
 src/core/gk_wire.c wire
 src/core/tune.c old_mac_tune tune
+src/bench/gk_report.c report
 src/extra/gk_buttons.c buttons
 src/extra/gk_record.c record
 src/extra/mac/gk_into.c mac_into
 src/extra/mac/gk_mem.c mac_mem
 src/extra/sdl/gk_into.c sdl_big
-src/platform/gk_report.c report sdl_big
 src/platform/gk_sound.c mac_sound old_mac_sound sdl_sound
 src/platform/mac/enter/gk_enter.c mac_enter
 src/platform/mac/gk_app.c mac_app old_mac_app

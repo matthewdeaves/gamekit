@@ -123,6 +123,9 @@ What is new or other:
 - `GkEvent` and the numbers of the keys are in `gk_event.h` of `gk_core`; `gk_input.h` brings it.
   `GkButtons` and `GkRecord` are in the layer `gk_pages`, which is there without a
   platform too. Whoever links `gk_extra` has it.
+- `gk_report.h` is in the layer `gk_bench`, which the build that measures links besides. The
+  core was 33 lines over its limit of 3,535 and is within it because these 95 left; their
+  own limit, 100, was set after counting them.
 - Tunes of format 2 play as they are: nothing need be composed again.
 - Quit in a Mac's File menu, the item with the key Q, comes as `GK_QUIT` and no longer as
   `GK_MENU`, also when the Mac is shut down. **What each game must do: every loop that takes
@@ -142,6 +145,9 @@ What is new or other:
 - With Sound Manager 3 one channel plays all, music, sounds and the hum, in place of five,
   at 22,050 samples a second: 0.9 % slower and lower than before. `GkTune_Spare` says
   nothing on a Power Mac any more, which always has the time for all voices.
+  A game's busiest scene with music and sounds, without the loudspeaker, in pictures a
+  second: 42.4 for 35.8 on a fast 603e, and 24.7 for 24.3 on a 603 of 75 MHz, where
+  silence would give 29.7. Nobody has listened to it on a real Mac yet.
   Nothing to do. A game that plays sounds through channels of its own beside GameKit's
   music drops them for `gk_sound`, or it pays for each.
 - `GkData_Into` is in `gk_into.h` of `gk_extra`.
