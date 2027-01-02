@@ -115,8 +115,7 @@ static int Save(const char *text, int changes, int full)
     sFull = full;
     sLeft = changes;
     if (!setjmp(sStart)) {
-        (void)GkFile_Write("Test File", text, (long)strlen(text));
-        ended = 1;
+        ended = GkFile_Write("Test File", text, (long)strlen(text)) >= 0;
     }
     sFull = 0;
     sLeft = -1;

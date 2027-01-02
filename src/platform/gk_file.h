@@ -9,7 +9,6 @@
 #define GK_FILE_H
 
 #include "gk_data.h"            /* GK_TYPE */
-
 #define GK_FILE_NAME 27         /* letters of a name; the rest is cut off */
 
 /* First of all here: it finds the folder, and before it Read and Write give 0.
@@ -23,7 +22,7 @@ long GkFile_Read(const char *name, void *bytes, long size);
 /* 1: all of it is on the disk. 0: that is not sure, and what is there is whole, the old
  * file or, if only the disk's last word failed, the new one: the disk is full, locked or
  * damaged. Tell the player. */
-int  GkFile_Write(const char *name, const void *bytes, long size);
+int  GkFile_Write(const char *name, const void *bytes, long size) __attribute__((warn_unused_result));
 
 /* A text to be read by people, beside the program (elsewhere in the current
  * folder), without GkFile_Open. make 0: only if there is such a file. 1: it is

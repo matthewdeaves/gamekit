@@ -465,7 +465,7 @@ int main(int argc, char **argv)
     GkFile_Open("GameKit Demo", GK_TYPE('G', 'K', 'd', 'm'));
     (void)GkFile_Read(SETTINGS, &sLaunches, 1);
     sLaunches++;
-    (void)GkFile_Write(SETTINGS, &sLaunches, 1);
+    if (!GkFile_Write(SETTINGS, &sLaunches, 1)) (void)GkText_Copy(GK_FIELD(sEvent[1]), "the disk is full or locked");
     Make_Colours();
     Make_Ball();
     Start_Cells();

@@ -12,17 +12,17 @@
 
 #define GK_SOUND_MOST 96        /* more are not loaded, and are silent */
 
-/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks; NULL: all equal. All are
- * loaded here: 11 KB for each second. How many can be heard at once; 0: this machine
- * cannot play, or none of them is there, and the other calls do nothing. One that is not
- * there, for want of memory or of its data, is silent. */
+/* Sounds 0 to count - 1 have the ids from `first` on, and as many ranks; NULL: all equal.
+ * All are loaded here: 11 KB for each second. How many can be heard at once; 0: this
+ * machine cannot play, or none of them is there, and the other calls do nothing. One that
+ * is not there, for want of memory or of its data, is silent. */
 short GkSound_Open(short first, const unsigned char *rank, short count);
 void GkSound_Close(void);
 
 /* 1, before GkSound_Open: on a Mac SE each sound takes twice its memory, 22 KB for each
  * second, and little more than half the time while it plays, 2 % less of the machine.
  * One that finds no room for that stays as it is. Nothing changes on other Macs. */
-void GkSound_Quick(int on); 
+void GkSound_Quick(int on);
 
 /* Of several at once play those that matter most first. 0: it is not there, and more
  * memory for the game may bring it back. */
