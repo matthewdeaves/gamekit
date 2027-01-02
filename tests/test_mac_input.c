@@ -1,4 +1,4 @@
-/* test_mac_input.c -- What the Mac's events become, and how seldom the system
+/* test_mac_input.c -- What the Mac's events become, and when the system
  * is asked for them in play. */
 #include <string.h>
 #include "events.h"
@@ -11,7 +11,8 @@
 #define LEFT 10                 /* of the picture on the screen */
 #define TOP 30
 
-static struct Window sOurs, sTheirs;
+static struct Region sLost, *sLostAt = &sLost;  /* of the picture */
+static struct Window sOurs = { { 0, 0, { 0, 0, 0, 0 } }, { 0, 0, 0, 0 }, 0, 0, &sLostAt }, sTheirs;
 static WindowPtr sOpen = &sOurs, sFront = &sOurs, sHit;
 static EventRecord sQueue[20];
 static short sWaiting, sTaken;  /* in sQueue */
@@ -59,11 +60,28 @@ QHdr *GetEvQHdr(void)
 
     for (i = sTaken; i < sWaiting; i++, n++) {
         list[n].evtQWhat = sQueue[i].what;
+        list[n].evtQWhere = sQueue[i].where;
+        list[n].evtQModifiers = sQueue[i].modifiers;
         list[n].qLink = i + 1 < sWaiting ? &list[n + 1] : NULL;
     }
     if (n && sRound) list[n - 1].qLink = list;
     head.qHead = n ? list : NULL;
     return &head;
+}
+
+/* The first of this kind, and the others stay. */
+Boolean GetOSEvent(int mask, EventRecord *e)
+{
+    short i;
+
+    for (i = sTaken; i < sWaiting; i++)
+        if (mask >> sQueue[i].what & 1) {
+            *e = sQueue[i];
+            for (; i > sTaken; i--) sQueue[i] = sQueue[i - 1];
+            sTaken++;
+            return true;
+        }
+    return false;
 }
 
 Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region)
@@ -94,7 +112,16 @@ WindowPtr FrontWindow(void) { return sFront; }
 void SelectWindow(WindowPtr w) { sFront = w; }
 void SystemClick(const EventRecord *e, WindowPtr w) { (void)e; (void)w; sDeskClicks++; }
 void BeginUpdate(WindowPtr w) { (void)w; sBegun++; }
-void EndUpdate(WindowPtr w) { (void)w; sEnded++; }
+void EndUpdate(WindowPtr w) { (void)w; sEnded++; sLost.rgnBBox.bottom = 0; }
+
+Boolean CheckUpdate(EventRecord *e)
+{
+    memset(e, 0, sizeof(*e));
+    e->what = updateEvt;
+    e->message = (unsigned long)&sOurs;
+    return sLost.rgnBBox.bottom != 0;
+}
+
 /* A port of the Menu Manager's; the hook is asked while the button is down */
 long MenuSelect(Point p)
 {
@@ -518,34 +545,104 @@ static void Windows_And_Programs(void)
     CHECK(!One(&e, 0));
 }
 
-/* In play the system is asked twice a second, or when a key waits; and one
- * pass takes no more than eight events. */
-static void Seldom(void)
+/* So many passes in play; how often the system was asked */
+static int Asked(int passes)
+{
+    GkEvent e;
+
+    for (sAsked = 0; passes > 0; passes--, sNow++) CHECK(!GkInput_Next(&e, GK_BUSY));
+    return sAsked;
+}
+
+/* In play no other program gets time: keys without Command, clicks in the picture and
+ * releases come past the system. */
+static void Alone(void)
+{
+    GkEvent e;
+
+    (void)Asked(100);
+    sSlept = 0;
+    CHECK(Asked(2000) == 0);
+    Post(updateEvt, 0, 0);              /* another program's, maybe */
+    CHECK(Asked(5) == 0);
+    sRound = 1;                         /* a queue in disorder has an end too */
+    CHECK(Asked(1) == 0);
+    sRound = sWaiting = sTaken = 0;
+    Post(keyDown, 'k', shiftKey);
+    CHECK(One(&e, GK_BUSY) && e.key == 'k' && e.held == GK_SHIFT && sAsked == 0);
+    sPart = inContent;
+    sHit = sFront = &sOurs;
+    Post(mouseUp, 0, 0);                /* of no press: taken all the same, or they fill the queue */
+    Post(mouseDown, 0, 0);
+    Post(mouseUp, 0, 0);
+    Post(keyDown, 'l', 0);
+    CHECK(GkInput_Next(&e, GK_BUSY) && e.what == GK_PRESS);
+    CHECK(GkInput_Next(&e, GK_BUSY) && e.key == 'l' && !GkInput_Next(&e, GK_BUSY));
+    CHECK(sTaken == 4 && sAsked == 0 && sSlept == 0);
+    sWaiting = sTaken = 0;
+}
+
+/* What is the system's or another program's goes through it, and for some passes after. */
+static void Not_Ours(void)
+{
+    static const short kPart[3] = { inMenuBar, inDesk, inSysWindow };
+    GkEvent e;
+    int i;
+
+    sChoice = 0;
+    for (i = 0; i < 3; i++) {
+        sPart = kPart[i];
+        Post(mouseDown, 0, 0);
+        CHECK(Asked(1) == 2 && sTaken == i + 1 && Asked(40) == 28);
+    }
+    sPart = inContent;
+    sHit = &sTheirs;                    /* a dialog's */
+    Post(mouseDown, 0, 0);
+    CHECK(Asked(1) == 2 && Asked(40) == 28);
+    sHit = &sOurs;
+    sFront = &sTheirs;
+    Post(mouseDown, 0, 0);
+    CHECK(Asked(1) == 2 && sFront == &sOurs && Asked(40) == 28);
+    Post(diskEvt, 0, 0);
+    CHECK(Asked(1) == 2 && Asked(40) == 28);
+    Post(keyDown, 'q', cmdKey);
+    CHECK(GkInput_Next(&e, GK_BUSY) && e.what == GK_MENU);
+    CHECK(Asked(40) == 29);
+    CHECK(Asked(40) == 0 && sSlept == 0);
+    sDirect = 1;
+    sLost.rgnBBox.bottom = 1;           /* the picture has a hole */
+    CHECK(GkInput_Next(&e, GK_BUSY) && e.what == GK_REDRAW);
+    sDirect = 0;
+    CHECK(Asked(3) == 0);
+    sLost.rgnBBox.bottom = 1;           /* gk_screen mends it by itself */
+    i = sUpdates;
+    CHECK(Asked(3) == 0 && sUpdates == i + 1);
+    sLost.rgnBBox.bottom = 1;
+    sOpen = NULL;
+    CHECK(Asked(1) == 0);               /* gk_screen is closed */
+    sOpen = &sOurs;
+    sLost.rgnBBox.bottom = 0;
+    sWaiting = sTaken = 0;
+    CHECK(Switch(0));                   /* another program is in front: it has the time */
+    sSlept = 0;
+    CHECK(Asked(5) == 5 && sSlept == 5 && Switch(resumeFlag));
+}
+
+/* One pass takes no more than eight events. */
+static void A_Pass(int flags)
 {
     GkEvent e;
     int i, n;
 
-    sSlept = 0;
-    CHECK(!GkInput_Next(&e, 0) && sSlept == 1);
-    sAsked = 0;
-    for (i = 0; i < 29; i++, sNow++) CHECK(!GkInput_Next(&e, GK_BUSY));
-    CHECK(sAsked == 0);
-    sNow++;
-    CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
-    Post(updateEvt, 0, 0);
-    CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
-    sRound = 1;                         /* a queue in disorder has an end too */
-    CHECK(!GkInput_Next(&e, GK_BUSY) && sAsked == 1);
-    sRound = 0;
-    Post(keyDown, 'k', 0);
-    CHECK(GkInput_Next(&e, GK_BUSY) && e.key == 'k');
-    while (GkInput_Next(&e, GK_BUSY)) {}
+    while (GkInput_Next(&e, flags)) {}
     sWaiting = sTaken = 0;
     for (i = 0; i < 12; i++) Post(keyDown, 'k', 0);
-    for (n = 0; GkInput_Next(&e, GK_BUSY); n++) {}
+    for (n = 0; GkInput_Next(&e, flags); n++) {}
     CHECK(n == 8);
-    for (n = 0; GkInput_Next(&e, GK_BUSY); n++) {}
-    CHECK(n == 4 && sSlept == 1);
+    for (n = 0; GkInput_Next(&e, flags); n++) {}
+    CHECK(n == 4);
+    sSlept = 0;
+    CHECK(!GkInput_Next(&e, flags) && sSlept == (flags ? 0u : 1u));
 }
 
 /* ---- A hand that types ---- */
@@ -618,7 +715,10 @@ TESTS(Mac_Input)
     Clicks_Elsewhere();
     No_Picture();
     Windows_And_Programs();
-    Seldom();
+    Alone();
+    Not_Ours();
+    A_Pass(0);
+    A_Pass(GK_BUSY);
     Meanwhile();
     Meanwhile_Away();
     Others_Hooks();

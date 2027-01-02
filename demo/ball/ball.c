@@ -26,11 +26,11 @@ int main(int argc, char **argv)
     GkScreen_Touched(0, 0, pic.w, pic.h);
     last = GkTime_Ticks();
     while (!quit) {
-        /* 30 pictures a second on every machine that can. Until the next is due,
-         * or while something covers ours, other programs get the time */
-        int due = GkTime_Ticks() - last >= 2 && !GkScreen_Covered();
+        /* 30 pictures a second on every machine that can. Other programs get the time
+         * while something covers ours: in play one of them could keep it too long */
+        const int covered = GkScreen_Covered(), due = GkTime_Ticks() - last >= 2 && !covered;
 
-        while (GkInput_Next(&e, due ? GK_BUSY : 0))
+        while (GkInput_Next(&e, covered ? 0 : GK_BUSY))
             if (e.what == GK_QUIT || (e.what == GK_KEY && e.key == GK_ESC)) quit = 1;
         if (!due) continue;
         last += 2;

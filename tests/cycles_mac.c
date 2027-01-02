@@ -6,6 +6,8 @@
 __typeof__(qd) qd;
 
 static struct Window sOne;
+static Rect sNothing;           /* the beginning of a region is all that is looked at */
+static struct Region *sLost = (struct Region *)(void *)&sNothing;
 static Point sMouse;
 static Rect sCrsr;
 static QHdr sQueue;
@@ -17,6 +19,7 @@ void Mac_Is_Open(unsigned char *bits, unsigned char *glass)
     sPic.w = sChanged.w = GK_SMALL_W;
     sPic.h = sChanged.h = GK_SMALL_H;
     sGlass = glass;
+    sOne.updateRgn = &sLost;
     sWindow = &sOne;
 }
 
@@ -29,6 +32,8 @@ void Mac_Mouse(short x, short y)
 /* ---- The Toolbox ---- */
 
 QHdr *GetEvQHdr(void) { return &sQueue; }
+Boolean CheckUpdate(EventRecord *e) { (void)e; return 0; }
+Boolean GetOSEvent(int mask, EventRecord *e) { (void)mask; (void)e; return 0; }
 Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region) { (void)mask; (void)e; (void)sleep; (void)region; return 0; }
 void GetKeys(KeyMap map) { map[0] = map[1] = map[2] = map[3] = 0; }
 Boolean Button(void) { return 0; }

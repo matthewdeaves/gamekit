@@ -124,6 +124,12 @@ What is new or other:
   `GkButtons`, `GkMoment` and `GkRecord` are in the layer `gk_pages`, which is there without a
   platform too. Whoever links `gk_extra` has it.
 - Tunes of format 2 play as they are: nothing need be composed again.
+- With `GK_BUSY` a Mac's other programs get no time at all, not twice a second as before: on
+  Power Macs one of them kept the machine for more than a second. Keys, clicks in the
+  picture and Command-Q come as ever. What a game must do: give time where nobody
+  notices it, with `GkInput_Next` without `GK_BUSY` on each title, card, menu and pause,
+  between two rounds, and while `GkScreen_Covered`. Waiting in play for the next picture
+  is not such a moment. Also once the game has loaded, for what began with it.
 - With Sound Manager 3 one channel plays all, music, sounds and the hum, in place of five,
   at 22,050 samples a second: 0.9 % slower and lower than before. `GkTune_Spare` says
   nothing on a Power Mac any more, which always has the time for all voices.

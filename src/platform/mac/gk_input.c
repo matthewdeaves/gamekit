@@ -12,7 +12,7 @@
 #include "gk_screen.h"
 #include "gk_time.h"
 
-#define LOOK_EVERY 30           /* ticks, in play */
+#define ASKS 30                 /* passes in play: see Play_On */
 #define A_PASS 8                /* events, so that a pass has an end */
 #define DRY (-1)
 #define QUEUE 32                /* the system's queue has fewer */
@@ -84,22 +84,23 @@ void GkInput_Meanwhile(void (*work)(void))
 
 /* ---- What the system says ---- */
 
-/* Only reads its queue: no time is given away. In place, or each pass in play pays for it. */
-static __inline__ int Waiting(void)
+/* A key, a click, a disk: the first in the system's queue, which is only read, and no time
+ * is given away. In place, or each pass in play pays for it. A release, if it is owed. */
+static __inline__ const EvQEl *Waiting(int owed)
 {
     const EvQEl *e = (const EvQEl *)GetEvQHdr()->qHead;
     short n;
 
     /* mull-ignore-next: cxx_assign_const,cxx_lt_to_le,cxx_post_inc_to_post_dec, it ends sooner or later */
     for (n = 0; e != NULL && n < QUEUE; n++) {
-        if (e->evtQWhat == keyDown || e->evtQWhat == mouseDown
-            || (sPressed && e->evtQWhat == mouseUp)) return 1;
+        if (e->evtQWhat == keyDown || e->evtQWhat == mouseDown || e->evtQWhat == diskEvt
+            || (owed && e->evtQWhat == mouseUp)) return e;
         e = (const EvQEl *)e->qLink;
     }
-    return 0;
+    return NULL;
 }
 
-int GkInput_Waits(void) { return !sAway && Waiting(); }
+int GkInput_Waits(void) { return !sAway && Waiting(sPressed) != NULL; }
 
 static void Begin(GkEvent *out, int shift, int option, unsigned long when)
 {
@@ -257,23 +258,49 @@ static int Take_Pointer(GkEvent *out, int dry)
 
 /* ---- */
 
+/* Is this for the game alone, and nothing that the system or another program must see? */
+static int Ours(const EvQEl *e)
+{
+    WindowPtr w;
+
+    if (e->evtQWhat == keyDown) return !(e->evtQModifiers & cmdKey);
+    if (e->evtQWhat == mouseDown)
+        return FindWindow(e->evtQWhere, &w) == inContent && w == GkMac_Window() && w == FrontWindow();
+    return e->evtQWhat == mouseUp;
+}
+
+/* A part of the picture is lost: seen without a call, for it is asked in each pass. */
+static __inline__ int Torn(WindowPtr w)
+{
+    return w && (**((WindowPeek)w)->updateRgn).rgnBBox.bottom != 0;
+}
+
+/* The next event in play, past the system: each time that it is asked, another program may
+ * keep the machine, on a Power Mac for more than a second now and then. It is asked all the
+ * same when something waits that is not ours alone, and then for some passes: that another
+ * program comes in front it says in a later one. */
+static int Play_On(EventRecord *e)
+{
+    static short asks;
+    const EvQEl *first = Waiting(1);
+
+    if (first && Ours(first)) return GetOSEvent(1 << first->evtQWhat, e);
+    if (first) asks = ASKS;
+    if (asks == 0) return Torn(GkMac_Window()) && CheckUpdate(e);
+    asks--;
+    /* a held key would never let a pass run dry */
+    return WaitNextEvent(everyEvent & ~autoKeyMask, e, 0, NULL);
+}
+
 int GkInput_Next(GkEvent *out, int flags)
 {
-    static unsigned long looked;
     static short left = A_PASS;             /* events left in this pass; DRY: there are no more */
-    unsigned long now = GkTime_Ticks();
     EventRecord e;
 
-    if (left == A_PASS && (flags & GK_BUSY) && now - looked < LOOK_EVERY
-        && !Waiting()) left = DRY;
     while (left > 0) {
         /* idle, the first may wait a tick: other programs get the time */
-        long sleep = left == A_PASS && !(flags & GK_BUSY);
-
-        looked = now;
-        /* a held key would never let a pass in play run dry */
-        if (!WaitNextEvent(flags & GK_BUSY ? everyEvent & ~autoKeyMask
-                                           : everyEvent, &e, sleep, NULL)) {
+        if (!((flags & GK_BUSY) && !sAway ? Play_On(&e)
+                                          : WaitNextEvent(everyEvent, &e, left == A_PASS, NULL))) {
             left = DRY;
         } else {
             left--;

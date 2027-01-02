@@ -232,11 +232,11 @@ static void Play(void)
     unsigned long last = GkTime_Ticks();
 
     while (!sQuit) {
-        /* 30 pictures a second. Until the next is due other programs get the time */
-        const int due = GkTime_Ticks() - last >= 2 && !GkScreen_Covered();
+        /* 30 pictures a second. Other programs get the time on all pages but the game */
+        const int covered = GkScreen_Covered(), due = GkTime_Ticks() - last >= 2 && !covered;
         GkEvent e;
 
-        while (GkInput_Next(&e, (due ? GK_BUSY : 0) | GK_MOUSE)) Take(&e);
+        while (GkInput_Next(&e, (sPage == GAME && !covered ? GK_BUSY : 0) | GK_MOUSE)) Take(&e);
         if (!due) continue;
         last += 2;
         if (GkTime_Ticks() - last > 10) last = GkTime_Ticks();      /* a slow Mac, or it was away */

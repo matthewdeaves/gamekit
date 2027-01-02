@@ -97,11 +97,11 @@ OSErr FlushVol(void *name, short volume);
 typedef struct { short v, h; } Point;
 typedef struct { short top, left, bottom, right; } Rect;
 typedef struct { Ptr baseAddr; short rowBytes; Rect bounds; } BitMap;
-typedef struct Region { unsigned char at[312][416]; } **RgnHandle;     /* of 2 x 2 pixels */
+typedef struct Region { Rect rgnBBox; unsigned char at[312][416]; } **RgnHandle;     /* of 2 x 2 pixels */
 typedef struct Window {
     BitMap portBits;
     Rect portRect;
-    RgnHandle visRgn, contRgn;
+    RgnHandle visRgn, contRgn, updateRgn;
 } *WindowPtr, *WindowPeek, *WindowRef;
 typedef struct Menu *MenuHandle;
 typedef unsigned int KeyMap[4];
@@ -111,9 +111,14 @@ typedef struct {
     Point where;
     unsigned short modifiers;
 } EventRecord;
-typedef struct EvQEl { struct EvQEl *qLink; short evtQWhat; } EvQEl;
+typedef struct EvQEl {
+    struct EvQEl *qLink;
+    short evtQWhat;
+    Point evtQWhere;
+    unsigned short evtQModifiers;
+} EvQEl;
 typedef struct { EvQEl *qHead; } QHdr;
-enum { mouseDown = 1, mouseUp, keyDown = 3, autoKey = 5, updateEvt = 6, osEvt = 15 };
+enum { mouseDown = 1, mouseUp, keyDown = 3, autoKey = 5, updateEvt = 6, diskEvt = 7, osEvt = 15 };
 enum { everyEvent = 0xFFFF, mDownMask = 2, keyDownMask = 8, autoKeyMask = 0x20 };
 enum { cmdKey = 0x100, shiftKey = 0x200, optionKey = 0x800, controlKey = 0x1000 };
 enum { charCodeMask = 0xFF, keyCodeMask = 0xFF00, resumeFlag = 1, suspendResumeMessage = 1 };
@@ -121,6 +126,8 @@ enum { inDesk, inMenuBar, inSysWindow, inContent };
 QHdr *GetEvQHdr(void);
 Boolean GetNextEvent(int mask, EventRecord *e);
 void SystemTask(void);
+Boolean CheckUpdate(EventRecord *e);
+Boolean GetOSEvent(int mask, EventRecord *e);
 Boolean WaitNextEvent(int mask, EventRecord *e, UInt32 sleep, void *region);
 void GetKeys(KeyMap map);
 Boolean Button(void);

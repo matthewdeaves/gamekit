@@ -9,10 +9,11 @@
 #include "gk_event.h"
 
 /* Call it until it is 0, nothing more happened, in every pass of the game's loop.
- * GK_BUSY, in play: no repeated keys, and a Mac's system is asked only when a
- * key or a click waits, or twice a second: each time gives other programs some
- * 20 ms on a Mac SE. Without it a pass may wait for a tick, and then a program
- * leaves the machine to others: so while the picture is covered, always.
+ * GK_BUSY, in play: no repeated keys, and a Mac's other programs get no time: some take
+ * 20 ms on a Mac SE, and more than a second now and then on a Power Mac. The system is asked
+ * only for a click outside the picture, a key with Command, a disk, or a lost picture.
+ * Without it a pass may wait for a tick, and then a program leaves the machine to others:
+ * so on each title, card, menu and pause, and while the picture is covered, always.
  * Where a colour Mac's menu bar is away, it comes without GK_BUSY when the
  * pointer, if shown, touches the upper edge.
  * GK_MOUSE: GK_MOVE and GK_RELEASE are wanted too, not only GK_PRESS.
