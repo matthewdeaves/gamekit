@@ -12,7 +12,9 @@ src/core/tune.c old_mac_tune tune
 src/extra/gk_buttons.c buttons
 src/extra/gk_moment.c moment
 src/extra/gk_record.c record
+src/extra/mac/gk_into.c mac_into
 src/extra/mac/gk_mem.c mac_mem
+src/extra/sdl/gk_into.c sdl_big
 src/platform/gk_report.c report sdl_big
 src/platform/gk_sound.c mac_sound old_mac_sound sdl_sound
 src/platform/mac/enter/gk_enter.c mac_enter
@@ -22,9 +24,9 @@ src/platform/mac/gk_data.c mac_sound
 src/platform/mac/gk_file.c mac_file
 src/platform/mac/gk_full.c mac_screen old_mac_screen
 src/platform/mac/gk_input.c mac_input
-src/platform/mac/gk_into.c mac_into
 src/platform/mac/gk_leave.c mac_leave mac_screen
 src/platform/mac/gk_manager.c mac_sound old_mac_sound mac_68k_sound old_mac_tune
+src/platform/mac/gk_owner.c mac_app old_mac_app
 src/platform/mac/gk_screen.c old_mac_screen mac_screen
 src/platform/mac/gk_se.c old_mac_tune old_mac_sound
 src/platform/mac/gk_se_words.c snd

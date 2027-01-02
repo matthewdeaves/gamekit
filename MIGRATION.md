@@ -99,6 +99,7 @@ newest on top.
 
 **1.0**, not out yet:
 
+- `GkData_Into` is in `gk_into.h` of `gk_extra`.
 - `GkTune_Away(1)` and `GkSound_Away(1)` at `GK_AWAY`, both with 0 at `GK_BACK`. `GkTune_On` and
   `GkSound_On` are the player's own switch alone. A game drops the flag that kept the
   two apart, and its `On` at `GK_AWAY` and `GK_BACK`.

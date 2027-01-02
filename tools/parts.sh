@@ -44,8 +44,7 @@ music=$(ls src/studio/* src/core/tune*.[ch] src/core/touch.h src/platform/gk_tun
     src/platform/mac/gk_tune.c src/platform/mac/gk_channel.c src/platform/mac/gk_music.h \
     src/platform/mac/gk_se*)
 all=$(ls src/core/*.[ch] src/platform/*.[ch] src/platform/mac/*.[ch] src/platform/mac/enter/*)
-# In the plain part 40 are for GkSound_Quick, by which FuseBots drops 357 lines of its
-# own, and 45 for GkData_Into, for heaps cut to pieces by packs that change in play.
+# In the plain part 40 are for GkSound_Quick, by which FuseBots drops 357 lines of its own.
 # shellcheck disable=SC2046,SC2086
 {
     part "the plain part and the Mac" 3535 \

@@ -2,7 +2,7 @@
  * whose map and bytes lie as Inside Macintosh I says. */
 #include <string.h>
 #include "check.h"
-#include "gk_data.h"
+#include "gk_into.h"
 #include "toolbox.h"
 
 /* The file: a header of 16 bytes, the data from 20 on, the map from 60 on. The second

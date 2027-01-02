@@ -1,8 +1,8 @@
-/* gk_into.c -- GkData_Into of gk_data.h. New: a racing game's packs cut an SE's heap up.
+/* gk_into.c -- see gk_into.h. New: a racing game's packs cut an SE's heap up.
  * Not with ReadPartialResource, which came with System 7. */
 #include <Files.h>
 #include <Resources.h>
-#include "gk_data.h"
+#include "gk_into.h"
 
 static int Read_At(short file, long at, void *to, long size)
 {

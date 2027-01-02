@@ -116,6 +116,7 @@ Every header is short and explains its own functions.
 | `gk_record.h` | settings and scores that stay: whole, or as new |
 | `gk_moment.h` | a splash or a card, shown for a time that a slow Mac does not swallow |
 | `gk_buttons.h` | what a page's buttons do, with the mouse and with keys; the game draws them |
+| `gk_into.h` | data that ships with the game, into memory that it has already |
 | `gk_mem.h` | is enough memory left for something the game can do without? |
 | **`src/core`** | |
 | `gk_pic.h` | a picture in memory; filled areas and frames |

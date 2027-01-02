@@ -16,7 +16,6 @@
 #include <string.h>
 #include "gk_app.h"
 #include "gk_mac.h"
-#include "gk_name.h"
 #include "gk_screen.h"
 
 static short sApple, sOwn;      /* the Apple menu, and its items that are the game's */
@@ -148,19 +147,4 @@ int GkApp_Speed(void)
 #else
     return GkMac_Gestalt(gestaltProcessorType) > gestalt68000 ? GK_68K : GK_68000;
 #endif
-}
-
-/* As given in the Chooser or in File Sharing, else the name of the Mac. */
-int GkApp_Owner(char *out, int size, int last)
-{
-    static const short kFrom[2] = { -16096, -16413 };
-    int i, n = 0;
-
-    out[0] = 0;
-    for (i = 0; i < 2 && n == 0; i++) {
-        StringHandle h = GetString(kFrom[i]);
-
-        if (h && *h) n = GkName_Tidy(out, size, (const char *)*h + 1, (*h)[0], last);
-    }
-    return n;
 }
