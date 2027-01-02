@@ -178,11 +178,10 @@ static int Take(GkEvent *out, const SDL_Event *e, int flags)
 
 int GkInput_Next(GkEvent *out, int flags)
 {
-    static int began;           /* a pass that is not busy waits once */
+    static int began;           /* a pass waits once, in play too: else it takes a whole processor */
     SDL_Event e;
 
-    while (began || (flags & GK_BUSY) ? SDL_PollEvent(&e)
-                                      : SDL_WaitEventTimeout(&e, 16)) {
+    while (began ? SDL_PollEvent(&e) : SDL_WaitEventTimeout(&e, flags & GK_BUSY ? 1 : 16)) {
         began = 1;
         SDL_zerop(out);
         out->held = Held(SDL_GetModState());

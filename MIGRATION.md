@@ -137,6 +137,8 @@ What is new or other:
   notices it, with `GkInput_Next` without `GK_BUSY` on each title, card, menu and pause,
   between two rounds, and while `GkScreen_Covered`. Waiting in play for the next picture
   is not such a moment. Also once the game has loaded, for what began with it.
+- On a PC a pass with `GK_BUSY` waits for up to 1 ms too: a game in play no longer takes a
+  whole processor. Nothing to do; a game that waited by itself there need not.
 - With Sound Manager 3 one channel plays all, music, sounds and the hum, in place of five,
   at 22,050 samples a second: 0.9 % slower and lower than before. `GkTune_Spare` says
   nothing on a Power Mac any more, which always has the time for all voices.

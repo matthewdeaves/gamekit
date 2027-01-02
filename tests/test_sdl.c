@@ -24,7 +24,7 @@
 #include "open.h"
 
 static GkPic sPic;
-static int sPresents, sWaits;
+static int sPresents, sWaits, sLong;      /* the last wait, in ms */
 
 /* Text goes through SDL's queue as a number: sdl2-compat, which a new Mac has for
  * SDL2, crashes when a program pushes text. */
@@ -69,6 +69,7 @@ int SDL_WaitEventTimeout(SDL_Event *e, int ms)
     *(void **)&real = dlsym(RTLD_NEXT, "SDL_WaitEventTimeout");
     CHECK(ms > 0 && ms <= 17);          /* a tick, not for ever */
     sWaits++;
+    sLong = ms;
     return With_Text(real(e, ms), e);
 }
 
@@ -434,13 +435,13 @@ static void Waits(void)
 
     while (Next(&e, GK_BUSY)) {}
     sWaits = 0;
-    CHECK(!Take_One(&e, GK_BUSY) && sWaits == 0);
-    CHECK(!Take_One(&e, 0) && sWaits == 1);
-    CHECK(!Take_One(&e, 0) && sWaits == 2);
+    CHECK(!Take_One(&e, GK_BUSY) && sWaits == 1 && sLong == 1);
+    CHECK(!Take_One(&e, 0) && sWaits == 2 && sLong == 16);
+    CHECK(!Take_One(&e, GK_BUSY) && sWaits == 3 && sLong == 1);
     Push_Key(SDL_SCANCODE_TAB, 0, 0);
     Push_Key(SDL_SCANCODE_TAB, 0, 0);
     CHECK(Take_One(&e, 0) && Take_One(&e, 0) && !Take_One(&e, 0));
-    CHECK(sWaits == 3);
+    CHECK(sWaits == 4);
 }
 
 /* Every letter and digit has the code it has on a Mac. */
