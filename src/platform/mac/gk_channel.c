@@ -82,7 +82,6 @@ static void Begin(void)
     short i;
 
     Stop();                     /* silent buffers may still be there */
-    sSilent = 0;
     for (i = 0; i < BUFFERS; i++) Make(sHead.dbhBufferPtr[i]);
     sRunning = (short)(sSilent < BUFFERS);
     if (sRunning) (void)SndPlayDoubleBuffer(sChannel, &sHead);
@@ -126,8 +125,7 @@ int GkChannel_Open(short samples)
     if (!GkMac_Manager() || (sUsers == 0 && !New_Channel())) return 0;
     sUsers++;
     if (samples <= sSamples) return 1;
-    Stop();                     /* from here on at the music's rate */
-    sSamples = samples;
+    sSamples = samples;         /* from here on at the music's rate */
     sHead.dbhSampleRate = samples == MOST ? rate22050hz : rate11025hz;
     Begin();
     return 1;
@@ -136,7 +134,7 @@ int GkChannel_Open(short samples)
 void GkChannel_Close(void)
 {
     if (--sUsers > 0) return;
-    Stop();
+    Stop();                     /* leave-out: SndDisposeChannel does it too, by its book */
     sSamples = 0;
     (void)SndDisposeChannel(sChannel, true);
     DisposeSndDoubleBackUPP(sEmpty);
@@ -161,7 +159,6 @@ static void Halt(void)
 
 static void Close(void)
 {
-    sNext = NULL;
     Halt();
     GkChannel_Close();
 }

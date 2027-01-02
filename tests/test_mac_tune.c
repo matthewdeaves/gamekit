@@ -793,13 +793,17 @@ OSErr SndPlayDoubleBuffer(SndChannelPtr c, SndDoubleBufferHeader *head)
     return noErr;
 }
 
+/* Quiet alone ends only what sounds now: the next in the queue would go on. */
 OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what)
 {
+    static int flushed;
+
     CHECK(c->open && what->param1 == 0 && (what->cmd == flushCmd || what->cmd == quietCmd));
     if (what->cmd == quietCmd) {
         sQuiet++;
-        sWaiting = 0;
+        if (flushed) sWaiting = 0;
     }
+    flushed = what->cmd == flushCmd;
     return noErr;
 }
 

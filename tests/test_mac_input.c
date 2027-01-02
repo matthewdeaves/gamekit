@@ -541,6 +541,11 @@ static void Windows_And_Programs(void)
     CHECK(One(&e, 0) && e.what == GK_REDRAW && sUpdates == 2);
     Post(updateEvt, (unsigned long)&sTheirs, 0);
     CHECK(!One(&e, 0) && sUpdates == 2 && sBegun == 3 && sEnded == 3 && sMended == 2);
+    Post(mouseUp, 0, 0);
+    CHECK(!GkInput_Waits());            /* nobody waits for that one */
+    Post(keyDown, 'x', 0);
+    CHECK(GkInput_Waits());             /* behind it */
+    sWaiting = sTaken = 0;
     Post(osEvt, 1UL << 24, 0);
     CHECK(One(&e, 0) && e.what == GK_AWAY && sAway);
     Post(keyDown, 'x', 0);
