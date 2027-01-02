@@ -1,25 +1,22 @@
-/*
- * gk_tune.h -- Music: one piece at a time, under the sounds of gk_sound.h,
- * which always win. A Mac plays notes, a PC makes the same pieces richer before
- * they are wanted. CMake's gk_music() puts what the composer's program made
- * into a game (cmake/music.cmake), with a header music.h that numbers the pieces: MUSIC_TITLE ...
- * Call it from the game's loop alone, never from an interrupt.
+/* gk_tune.h -- Music: one piece at a time, under the sounds of gk_sound.h, which always win.
+ * A Mac plays notes, a PC makes the same pieces richer before they are wanted. CMake's
+ * gk_music() puts what the composer's program made into a game (cmake/music.cmake), with a
+ * header music.h that numbers the pieces: MUSIC_TITLE ... Call it from the game's loop alone,
+ * never from an interrupt.
  *
- * Every machine does the same with these calls; tests/tune_contract.h is played to
- * all of them. What Begin_At, Layers, Volume, Spare and On say holds until said
- * again, and also counts when it is said before GkTune_Open.
- */
+ * Every machine does the same with these calls; tests/tune_contract.h is played to all of
+ * them. What Begin_At, Layers, Volume, Spare and On say holds until said again, and also
+ * counts when it is said before GkTune_Open. */
 #ifndef GK_TUNE_H
 #define GK_TUNE_H
 
 #define GK_TUNE_MOST 64         /* pieces; more do not build: gk_music() */
 
-/* After GkSound_Open, before GkSound_Close; all the memory is taken here, some
- * 35 to 55 KB on a Mac. GK_TUNE_DEAR: a Mac SE, where one voice takes 12 to
- * 20 % of the time while it sounds, whatever GkTune_Spare says, and all of them 18 to 23. With
- * GK_SILENCE nothing of it runs. GK_TUNE_NONE, 0: no music here, the other calls do
- * nothing or give 0. There was too little memory, or it is a Mac II or later without Sound
- * Manager 3, as with System 7.0. */
+/* After GkSound_Open, before GkSound_Close; all the memory is taken here, some 35 to 55 KB on
+ * a Mac. GK_TUNE_DEAR: a Mac SE, where one voice takes 12 to 20 % of the time while it
+ * sounds, whatever GkTune_Spare says, and all of them 18 to 23. With GK_SILENCE nothing of it
+ * runs. GK_TUNE_NONE, 0: no music, and the other calls do nothing: too little memory, or a
+ * Mac II or later without Sound Manager 3, as with System 7.0. */
 enum { GK_TUNE_NONE, GK_TUNE_DEAR, GK_TUNE_FREE };
 int  GkTune_Open(void);
 void GkTune_Close(void);

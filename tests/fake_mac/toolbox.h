@@ -318,6 +318,14 @@ typedef struct {
     unsigned long length, sampleRate, loopStart, loopEnd;
     unsigned char encode, baseFrequency, sampleArea[1];
 } SoundHeader;
+typedef struct {
+    Ptr samplePtr;
+    unsigned long numChannels, sampleRate, loopStart, loopEnd;
+    unsigned char encode, baseFrequency;
+    unsigned long numFrames;
+    unsigned short sampleSize;
+} ExtSoundHeader;
+enum { extSH = 0xFF };
 typedef struct { unsigned short cmd; short param1; long param2; } SndCommand;
 typedef struct { unsigned char majorRev, minorRev; } NumVersion;
 typedef struct {

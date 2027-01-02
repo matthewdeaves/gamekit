@@ -124,6 +124,9 @@ What is new or other:
   `GkButtons`, `GkMoment` and `GkRecord` are in the layer `gk_pages`, which is there without a
   platform too. Whoever links `gk_extra` has it.
 - Tunes of format 2 play as they are: nothing need be composed again.
+- With Sound Manager 3 one channel plays all, music, sounds and the hum, in place of five.
+  Nothing to do. A game that plays sounds through channels of its own beside GameKit's
+  music drops them for `gk_sound`, or it pays for each.
 - `GkData_Into` is in `gk_into.h` of `gk_extra`.
 - `GkTune_Away(1)` and `GkSound_Away(1)` at `GK_AWAY`, both with 0 at `GK_BACK`. `GkTune_On` and
   `GkSound_On` are the player's own switch alone. A game drops the flag that kept the

@@ -105,6 +105,7 @@ static int Next(unsigned char *out, short last)
         Tune_Words(&sTune, out, last);
         return 1;
     }
+    if (sOff) return 0;                 /* only effects are wanted */
     was = GkTime_Micros();
     Obey();
     made = Tune_Tick(&sTune, out);

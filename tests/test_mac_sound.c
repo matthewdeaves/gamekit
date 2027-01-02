@@ -4,16 +4,16 @@
 #include "check.h"
 #include "gk_data.h"
 #include "gk_leave.h"
+#include "gk_mac.h"
 #include "gk_se.h"
 #include "gk_snd.h"
 #include "gk_sound.h"
+#include "gk_speaker.h"
 #include "gk_time.h"
+#include "gk_voice.h"
 #include "toolbox.h"
 
-struct SndChannel { int commands, quiet, flushed, plays, open, notes; Ptr last; const SoundHeader *loop; };
-
-static struct SndChannel sChannel[4];
-static int sChannels, sMostChannels = 4, sKills, sWrites, sLoaded;
+static int sChannels, sKills, sWrites, sLoaded;
 static ParamBlockRec *sRequest;
 static unsigned long sNow = 100;
 
@@ -122,36 +122,28 @@ NumVersion SndSoundManagerVersion(void)
 long Version_Long(void) { return (long)sManager << 24 | 0x208003; }
 #endif
 
-OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, SndCallBackUPP callback)
+/* gk_channel.c has a test of its own, test_mac_tune.c. */
+static const GkSnd *sMixed[4];
+static int sNoChannel, sMixes[4];
+
+int GkChannel_Open(short samples)
 {
-    CHECK(*c == NULL && synth == sampledSynth && init == initMono && !callback);
-    if (sChannels == sMostChannels) return -1;
-    *c = &sChannel[sChannels++];
-    (*c)->open = 1;
-    return noErr;
+    CHECK(samples == GK_SND_TICK);
+    if (sNoChannel) return 0;
+    sChannels++;
+    return 1;
 }
 
-OSErr SndDisposeChannel(SndChannelPtr c, Boolean now)
+void GkChannel_Close(void)
 {
-    CHECK(c->open && now);
-    c->open = 0;
-    sChannels--;
-    return noErr;
+    CHECK(--sChannels == 0 && !sMixed[0] && !sMixed[1] && !sMixed[2] && !sMixed[3]);
 }
 
-OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what)
+void GkChannel_Mix(short voice, const GkSnd *s)
 {
-    CHECK(c->open && what->param1 == 0);
-    if (what->cmd == bufferCmd) {
-        c->plays++;
-        c->last = (Ptr)what->param2;
-    }
-    if (what->cmd == soundCmd) c->loop = (const SoundHeader *)what->param2;
-    if (what->cmd == freqCmd) CHECK(c->loop && what->param2 == kMiddleC && ++c->notes == 1);
-    if (what->cmd == quietCmd) c->quiet++, c->notes = 0;
-    if (what->cmd == flushCmd) CHECK(++c->flushed == c->quiet);
-    c->commands++;
-    return noErr;
+    CHECK(sChannels == 1 && voice >= 0 && voice < 4);
+    sMixed[voice] = s;
+    sMixes[voice] += s != NULL;
 }
 
 OSErr PBWriteAsync(ParamBlockRec *p)
@@ -289,73 +281,67 @@ static void Play(void)
 static const unsigned char kOne[5] = { 1, 1, 1, 1, 1 };
 
 /* How many it began, on all three */
-static int Plays(void)
+static int Plays(void) { return sMixes[0] + sMixes[1] + sMixes[2]; }
+
+static int Hears(const signed char *loop, int halves)
 {
-    return sChannel[0].plays + sChannel[1].plays + sChannel[2].plays;
+    const GkSnd *s = sMixed[GK_VOICES];
+
+    return s && s->length == GK_SND_TICK + 1 && s->tick == GK_SND_TICK && s->at[GK_SND_TICK] == s->at[0]
+        && Right(s->at, loop, halves);
 }
 
 static void Hums(void)
 {
-    const struct SndChannel *c = &sChannel[3];
-    const unsigned char *at;
-    int commands;
+    const int *mixes = &sMixes[GK_VOICES];
 
-    CHECK(GkSound_Open(1000, NULL, 0) == 3 && sChannels == 3);  /* a game with a hum alone */
+    CHECK(GkSound_Open(1000, NULL, 0) == 3);    /* a game with a hum alone */
     GkSound_Close();
     Open(3);
-    CHECK(sChannels == 3);
     GkSound_Hum(NULL, 0);
-    CHECK(sChannels == 3);              /* no channel for nothing */
+    CHECK(*mixes == 0);
+    CHECK(GkSound_Hum(sHigh, 1) && Hears(sHigh, 1) && *mixes == 1);
     GkSound_Hum(sHigh, 1);
-    CHECK(sChannels == 4 && c->notes == 1 && c->loop);
-    if (!c->loop) return;
-    at = (const unsigned char *)c->loop->samplePtr;
-    CHECK(c->loop->length == GK_SND_TICK && c->loop->loopStart == 0 && c->loop->loopEnd == GK_SND_TICK);
-    CHECK(c->loop->sampleRate == rate11khz && c->loop->baseFrequency == kMiddleC && c->loop->encode == 0);
-    CHECK(Right(at, sHigh, 1));
-    commands = c->commands;
+    CHECK(*mixes == 1);
     GkSound_Hum(sLow, 2);
-    CHECK(Right(at, sLow, 2) && c->commands == commands);
+    CHECK(Hears(sLow, 2) && *mixes == 2);
     GkSound_Hum(sHigh, 0);
-    CHECK(Right(at, sHigh, 0) && c->commands == commands);
+    CHECK(Hears(sHigh, 0) && *mixes == 3);
     sHigh[1] = 9;                       /* one that is not looked at: the same loop */
     GkSound_Hum(sHigh, 0);
-    CHECK(at[1] == 128 - 49);
+    CHECK(*mixes == 3 && !Hears(sHigh, 0));
     sHigh[184] = 9;                     /* the last that is */
     GkSound_Hum(sHigh, 0);
-    CHECK(at[184] == 128 + 9 && at[1] == 128 + 9);
+    CHECK(*mixes == 4 && Hears(sHigh, 0));
     GkSound_Hum(sHigh, 1);
-    CHECK(Right(at, sHigh, 1));
     sHigh[1] = 80;
     GkSound_Hum(sHigh, 1);              /* as loud as before: the same */
-    CHECK(at[1] == 128 + 4);
+    CHECK(*mixes == 5);
     Make_Hums();
     GkSound_Hum(NULL, 0);
-    CHECK(c->quiet == 1 && c->notes == 0);
+    CHECK(!sMixed[GK_VOICES]);
     GkSound_Hum(sHigh, 0);
-    CHECK(c->notes == 1 && sChannels == 4);
+    CHECK(Hears(sHigh, 0));
 }
 
 static void Hums_And_Off(void)
 {
-    const struct SndChannel *c = &sChannel[3];
-
     GkSound_On(0);
-    CHECK(c->quiet == 2);
+    CHECK(!sMixed[GK_VOICES]);
     GkSound_Hum(sLow, 2);
-    CHECK(c->notes == 0);
+    CHECK(!sMixed[GK_VOICES]);
     GkSound_On(1);
-    CHECK(c->notes == 1 && Right((unsigned char *)c->loop->samplePtr, sLow, 2)); /* what was said meanwhile */
+    CHECK(Hears(sLow, 2));              /* what was said meanwhile */
     GkSound_Close();
-    CHECK(sChannels == 0 && c->quiet == 3 && !sUndo);
-    GkSound_Hum(sHigh, 0);
-    CHECK(sChannels == 0);
-    sMostChannels = 3;                  /* none left for it */
+    CHECK(sChannels == 0 && !sUndo);
+    CHECK(!GkSound_Hum(sHigh, 0));
     Open(3);
     GkSound_Hum(sHigh, 0);
-    GkSound_Hum(NULL, 0);
-    CHECK(sChannels == 3 && c->quiet == 3);
-    sMostChannels = 4;
+    GkSound_Play(1);
+    if (sUndo) (*sUndo)();              /* as when the program is ended */
+    CHECK(sChannels == 0 && !sUndo);
+    GkSpeaker_Close();                  /* once is enough */
+    GkSound_On(1);
     GkSound_Close();
 }
 
@@ -363,12 +349,13 @@ static void Play(void)
 {
     int i;
 
-    CHECK(sChannels == 3);
+    CHECK(sChannels == 1);
     GkSound_Play(1);
-    CHECK(sChannel[0].plays == 1 && sChannel[0].last == sSound[1].b + 42 - GK_SND_HEAD);
+    CHECK(sMixes[0] == 1 && sMixed[0] && sMixed[0]->at == (unsigned char *)sSound[1].b + 42
+          && sMixed[0]->length == SAMPLES);
     GkSound_Play(3);
     GkSound_Play(3);
-    CHECK(sChannel[1].plays == 1 && sChannel[2].plays == 1);
+    CHECK(sMixes[1] == 1 && sMixes[2] == 1);
     GkSound_Play(0);
     CHECK(Plays() == 3);
     sNow += 5;
@@ -376,15 +363,14 @@ static void Play(void)
     CHECK(Plays() == 3);
     sNow += 1;
     GkSound_Play(0);
-    CHECK(sChannel[0].plays == 2 && sChannel[0].last == sSound[0].b + 42 - GK_SND_HEAD);
+    CHECK(sMixes[0] == 2 && sMixed[0]->at == (unsigned char *)sSound[0].b + 42);
     GkSound_Play(2);                    /* no data; not in the list */
     GkSound_Play(4);
     GkSound_Play(5);
     GkSound_Play(-1);
     CHECK(Plays() == 4);
     GkSound_On(0);
-    CHECK(sChannel[0].quiet == 3 && sChannel[2].quiet == 2);
-    CHECK(sChannel[0].flushed == 3);
+    CHECK(!sMixed[0] && !sMixed[1] && !sMixed[2]);
     GkSound_Play(1);
     CHECK(Plays() == 4);
     GkSound_On(1);
@@ -402,12 +388,14 @@ static void Play(void)
     CHECK(Plays() == 8);
     Open(3);                            /* what played before is forgotten */
     for (i = 0; i < 3; i++) GkSound_Play(0);
-    CHECK(Plays() == 11 && sChannel[0].last == sSound[0].b + 42 - GK_SND_HEAD);
+    CHECK(Plays() == 11 && sMixed[0]->at == (unsigned char *)sSound[0].b + 42);
     GkSound_Close();
-    sMostChannels = 0;                  /* no channel to be had: silent */
+    sNoChannel = 1;                     /* none to be had: silent */
     CHECK(GkSound_Open(1000, kOne, 5) == 0);
     GkSound_Play(1);
-    sMostChannels = 4;                  /* fewer sounds than before */
+    CHECK(!GkSound_Hum(sHigh, 0));
+    GkSound_Close();
+    sNoChannel = 0;                     /* fewer sounds than before */
     CHECK(GkSound_Open(1000, kOne, 1) == 3);
     GkSound_Play(1);
     GkSound_Close();

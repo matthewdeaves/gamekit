@@ -70,6 +70,37 @@ static void Doubled(void)
     CHECK(wrong == 0 && words[740] == 99);
 }
 
+/* A tick for the Sound Manager, at the sound's own rate and at twice that */
+static void Mixed(void)
+{
+    static int sum[371];
+    static unsigned char in[GK_SND_TICK + 20];
+    GkSnd s;
+    int i, wrong = 0;
+
+    for (i = 0; i < GK_SND_TICK + 20; i++) in[i] = (unsigned char)(i * 7 + 1);
+    for (i = 0; i < 371; i++) sum[i] = 1000;
+    s.at = in;
+    s.length = GK_SND_TICK + 20;
+    s.tick = GK_SND_TICK;
+    CHECK(GkSnd_Mix(sum, GK_SND_TICK, &s) == GK_SND_TICK);
+    for (i = 0; i < GK_SND_TICK; i++) wrong += sum[i] != 1000 + (in[i] - 128) * 256;
+    CHECK(wrong == 0 && sum[GK_SND_TICK] == 1000);
+    for (i = 0; i < 371; i++) sum[i] = 0;
+    CHECK(GkSnd_Mix(sum, 2 * GK_SND_TICK, &s) == GK_SND_TICK);
+    for (i = 0; i < GK_SND_TICK; i++) {
+        wrong += sum[2 * i] != (in[i] - 128) * 256;
+        wrong += sum[2 * i + 1] != (in[i] + in[i + 1] - 256) * 128;
+    }
+    CHECK(wrong == 0 && sum[370] == 0);
+    s.length = GK_SND_TICK + 1;                 /* the last one has no next */
+    CHECK(GkSnd_Mix(sum, GK_SND_TICK, &s) == GK_SND_TICK + 1);
+    s.length = 3;
+    sum[0] = sum[1] = sum[2] = 0;
+    CHECK(GkSnd_Mix(sum, GK_SND_TICK, &s) == 3);
+    CHECK(sum[0] == (1 - 128) * 256 && sum[1] == (8 - 128) * 256 && sum[2] == 0);
+}
+
 static int Half(int v, int times)
 {
     while (times-- > 0) v = (v - (v & 1)) / 2;  /* down, also below 0 */
@@ -104,5 +135,6 @@ TESTS(Snd)
     CHECK(Length(5, 42) == -1 && Length(5, 3) == -1 && Length(5, 0) == -1);
     Words();
     Doubled();
+    Mixed();
     Softer();
 }

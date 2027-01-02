@@ -7,6 +7,7 @@
 
 #include <Sound.h>
 #include <Windows.h>
+#include "gk_snd.h"
 
 WindowPtr GkMac_Window(void);
 
@@ -38,6 +39,13 @@ long GkMac_Gestalt(OSType what);
 
 /* From gk_manager.c to the sounds and the music */
 int  GkMac_Manager(void);               /* Sound Manager 3 is here */
-void GkMac_Command(SndChannelPtr channel, unsigned short what, long at);        /* at once */
+
+/* From gk_channel.c: the one channel for sounds and music, with Sound Manager 3. Each who
+ * has opened it closes it, his sounds ended. The larger tick of two holds. 0: it is not there. */
+int  GkChannel_Open(short samples);
+void GkChannel_Close(void);
+/* In place of the voice's last sound. NULL: that one ends. The hum is voice GK_VOICES, a
+ * tick and its first sample once more: it goes round. */
+void GkChannel_Mix(short voice, const GkSnd *s);
 
 #endif

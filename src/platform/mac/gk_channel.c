@@ -1,34 +1,57 @@
-/*
- * gk_channel.c -- see gk_music.h. Music with Sound Manager 3: a channel of its
- * own and two buffers of four ticks. Behind each in the queue stands a
- * callBackCmd, at which the buffer that was played is filled again.
- */
+/* gk_channel.c -- see gk_mac.h and gk_music.h. All that is heard with Sound Manager 3, added
+ * up here: each channel more that plays costs a Power Mac as much as the music itself. Two
+ * buffers of a tick: a sound is heard at once if nothing sounds, else after one to two, 17 to
+ * 33 ms. Behind each in the queue stands a callBackCmd, at which the buffer that was played
+ * is filled again, while the other plays. */
 #include <Memory.h>
 #include <Sound.h>
-#include <string.h>
 #include "gk_mac.h"
 #include "gk_music.h"
+#include "gk_voice.h"
 
-#define TICKS 4
-#define MOST  370               /* samples a tick */
+#define BUFFERS 2
+#define MOST    370             /* samples a tick */
 
 static SndChannelPtr sChannel;
 static SndCallBackUPP sPlayed;
 static GkNextTick sNext;
-static SoundHeader sHead[2];
-static Ptr sAt;                 /* both; a Mac SE does without them */
-static short sSamples;
-static volatile short sRunning;
+static ExtSoundHeader sHead[BUFFERS];
+static Ptr sAt;                 /* all of them and sSum; a Mac SE does without */
+static short sUsers, sSamples, sLoud = 256;     /* sSamples: a tick; 256: as loud as an effect */
+static volatile short sRunning, sSilent;        /* sSilent: so many buffers, one after the other */
+static volatile GkSnd sEffect[GK_VOICES + 1];           /* the last one is the hum */
+static unsigned char sTick[MOST];
+static int *sSum;
 
-/* 0: nothing is left to be heard. */
-static int Make(short n)
+static int Effects(void)
 {
-    unsigned char *at = (unsigned char *)sHead[n].samplePtr;
-    int some = 0, i;
+    short i;
 
-    for (i = 0; i < TICKS; i++, at += sSamples)
-        if ((*sNext)(at, 0)) some = 1;
-    return some;
+    for (i = 0; i <= GK_VOICES; i++) if (sEffect[i].length > 0) return 1;
+    return 0;
+}
+
+static void Make(short n)
+{
+    short *to = (short *)sHead[n].samplePtr;
+    const int music = sNext && (*sNext)(sTick, 0);
+    int i;
+
+    sSilent = (short)(music || Effects() ? 0 : sSilent + 1);
+    for (i = 0; i < sSamples; i++) sSum[i] = music ? (sTick[i] - 128) * sLoud : 0;
+    for (i = 0; i <= GK_VOICES; i++) {
+        const GkSnd now = sEffect[i];
+        const long done = now.length > 0 ? GkSnd_Mix(sSum, sSamples, &now) : 0;
+
+        if (i == GK_VOICES) break;      /* the hum: this tick again and again */
+        sEffect[i].at += done;
+        sEffect[i].length -= done;
+    }
+    for (i = 0; i < sSamples; i++) {
+        const int s = sSum[i];
+
+        *to++ = (short)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+    }
 }
 
 static void Send(short n)
@@ -52,69 +75,114 @@ static pascal void Played(SndChannelPtr channel, SndCommand *c)
 
     (void)channel;
     if (!sRunning) return;
-    if (Make(n)) Send(n);
+    Make(n);
+    if (sSilent < BUFFERS) Send(n);
     else sRunning = 0;
 }
 
-static void Halt(void)
+static void Stop(void)
 {
+    SndCommand c = { flushCmd, 0, 0 };
+
     sRunning = 0;
-    GkMac_Command(sChannel, flushCmd, 0);
-    GkMac_Command(sChannel, quietCmd, 0);
+    (void)SndDoImmediate(sChannel, &c);
+    c.cmd = quietCmd;
+    (void)SndDoImmediate(sChannel, &c);
 }
 
-static void Close(void)
+/* All are made before the first is sent, or its callback could come while another is made. */
+static void Begin(void)
 {
-    Halt();
+    short i;
+
+    Stop();                     /* silent buffers may still be there */
+    sSilent = 0;
+    for (i = 0; i < BUFFERS; i++) Make(i);
+    sRunning = (short)(sSilent < BUFFERS);
+    for (i = 0; sRunning && i < BUFFERS; i++) Send(i);
+}
+
+/* Between any two of these lines an interrupt may come. */
+void GkChannel_Mix(short voice, const GkSnd *s)
+{
+    volatile GkSnd *e = &sEffect[voice];
+
+    e->length = 0;
+    if (s == NULL) return;
+    e->at = s->at;
+    e->tick = s->tick;
+    e->length = s->length;
+    if (!sRunning) Begin();
+}
+
+static int New_Channel(void)
+{
+    sAt = NewPtrClear((2L * BUFFERS + 4) * MOST);
+    if (sAt == NULL) return 0;
+    sSum = (int *)(void *)sAt;
+    sPlayed = NewSndCallBackUPP(Played);
+    sChannel = NULL;            /* else it takes this for memory to use */
+    if (sPlayed && SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) == noErr) return 1;
+    if (sPlayed) DisposeSndCallBackUPP(sPlayed);
+    DisposePtr(sAt);
+    return 0;
+}
+
+int GkChannel_Open(short samples)
+{
+    short i;
+
+    if (!GkMac_Manager() || (sUsers == 0 && !New_Channel())) return 0;
+    sUsers++;
+    if (samples <= sSamples) return 1;
+    Stop();                     /* from here on at the music's rate */
+    sSamples = samples;
+    for (i = 0; i < BUFFERS; i++) {
+        sHead[i].samplePtr = sAt + (2L * i + 4) * MOST;
+        sHead[i].numChannels = 1;
+        sHead[i].numFrames = (unsigned long)samples;
+        sHead[i].sampleRate = samples == MOST ? rate22khz : rate11khz;
+        sHead[i].encode = extSH;
+        sHead[i].baseFrequency = kMiddleC;
+        sHead[i].sampleSize = 16;
+    }
+    Begin();
+    return 1;
+}
+
+void GkChannel_Close(void)
+{
+    if (--sUsers > 0) return;
+    Stop();
+    sSamples = 0;
     (void)SndDisposeChannel(sChannel, true);
     DisposeSndCallBackUPP(sPlayed);
     DisposePtr(sAt);
 }
 
-static int Open(short samples)
-{
-    short i;
+/* ---- The music ---- */
 
-    if (!GkMac_Manager()) return 0;
-    sAt = NewPtr(2L * TICKS * samples);
-    if (sAt == NULL) return 0;
-    sPlayed = NewSndCallBackUPP(Played);
-    sChannel = NULL;            /* else it takes this for memory to use */
-    if (sPlayed == NULL || SndNewChannel(&sChannel, sampledSynth, initMono, sPlayed) != noErr) {
-        DisposePtr(sAt);
-        if (sPlayed) { DisposeSndCallBackUPP(sPlayed); }        /* nothing at all on a 68000 */
-        return 0;
-    }
-    sSamples = samples;
-    for (i = 0; i < 2; i++) {
-        sHead[i].samplePtr = sAt + i * TICKS * samples;
-        sHead[i].length = (unsigned long)(TICKS * samples);
-        sHead[i].sampleRate = samples == MOST ? rate22khz : rate11khz;
-        sHead[i].baseFrequency = kMiddleC;
-    }
-    return 1;
-}
-
-/* Both are made before the first is sent, or its callback could come while the
- * second is being made. */
 static void Go(GkNextTick next)
 {
-    Halt();                     /* the end of what played may still be there */
     sNext = next;
-    if (!Make(0)) return;
-    (void)Make(1);
-    sRunning = 1;
-    Send(0);
-    Send(1);
+    if (!sRunning) Begin();
 }
 
-static int Running(void) { return sRunning; }
+static int Running(void) { return sRunning && sNext; }
 
-static void Volume(short percent)
+/* While an effect sounds only the music ends, for sNext gives 0. */
+static void Halt(void)
 {
-    const long side = 256L * percent / 100;
-
-    GkMac_Command(sChannel, volumeCmd, side << 16 | side);
+    if (!Effects()) Stop();
 }
 
-const GkMusicOut kGkChannel = { Open, Close, Go, Halt, Running, Volume };
+static void Close(void)
+{
+    sNext = NULL;
+    Halt();
+    GkChannel_Close();
+}
+
+static void Volume(short percent) { sLoud = (short)(256L * percent / 100); }
+
+const GkMusicOut kGkChannel = { GkChannel_Open, Close, Go, Halt, Running, Volume };

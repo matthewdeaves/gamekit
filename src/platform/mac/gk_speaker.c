@@ -1,5 +1,5 @@
 /*
- * gk_speaker.c -- see gk_speaker.h. After FuseBots. With Sound Manager 3: three channels, bufferCmd. Before it, a Mac
+ * gk_speaker.c -- see gk_speaker.h. After FuseBots. With Sound Manager 3: gk_channel.c. Before it, a Mac
  * SE with System 6 above all: straight to the Sound Driver, one voice, an
  * asynchronous Write of a free-form record and KillIO to stop it. Where gk_se.c
  * knows the driver, as on an SE, that plays them for a quarter of the work.
@@ -16,12 +16,9 @@
 
 #define DRIVER (-4)             /* .Sound */
 
-static SndChannelPtr sChannel[GK_VOICES];
-static short sVoices, sDriver, sSe;
-static SndChannelPtr sHum;      /* one more, once there is something for it */
-static SoundHeader sHumHead;
-static unsigned char sLoop[GK_SND_TICK];
-static short sHums;
+static short sDriver, sSe, sOpen;       /* sOpen: gk_channel.c is */
+static unsigned char sLoop[GK_SND_TICK + 1];
+static const GkSnd kHum = { sLoop, GK_SND_TICK + 1, GK_SND_TICK };
 static ParamBlockRec sWrite;    /* the driver's one request */
 
 short GkSpeaker_Open(void)
@@ -32,12 +29,8 @@ short GkSpeaker_Open(void)
         sSe = (short)GkSe_Open();
         return 1;
     }
-    for (sVoices = 0; sVoices < GK_VOICES; sVoices++) {
-        sChannel[sVoices] = NULL;
-        if (SndNewChannel(&sChannel[sVoices], sampledSynth, initMono, NULL)
-            != noErr) break;
-    }
-    return sVoices;
+    sOpen = (short)GkChannel_Open(GK_SND_TICK);
+    return (short)(sOpen ? GK_VOICES : 0);
 }
 
 /* Changed by the driver at interrupt level. */
@@ -49,8 +42,7 @@ static int Writing(void)
 void GkSpeaker_Stop(short voice)
 {
     if (!sDriver) {
-        GkMac_Command(sChannel[voice], quietCmd, 0);
-        GkMac_Command(sChannel[voice], flushCmd, 0);
+        GkChannel_Mix(voice, NULL);
     } else if (sSe) {
         GkSe_Effect(NULL);
     } else if (Writing()) {
@@ -85,33 +77,24 @@ void GkSpeaker_Start(short voice, const GkSnd *s)
         GkSe_Effect(s);
         return;
     }
+    if (!sDriver) {
+        GkChannel_Mix(voice, s);
+        return;
+    }
     GkSpeaker_Stop(voice);
-    if (!sDriver) GkMac_Command(sChannel[voice], bufferCmd, (long)(s->at - GK_SND_HEAD));
-    else if (!Writing()) Write_Out(s);
+    if (!Writing()) Write_Out(s);
 }
 
-/* The Sound Manager repeats what lies between the loop's points while a note
- * plays. New samples are put where it reads, with no new command. Nobody has
- * heard this yet: the emulated Mac OS 9 has no loudspeaker. */
 int GkSpeaker_Hum(const unsigned char *loop)
 {
     if (sSe) GkSe_Hum(loop);
-    if (sDriver) return sSe;
-    if (loop == NULL) {
-        if (sHums) GkMac_Command(sHum, quietCmd, 0);
-        sHums = 0;
-        return 1;
+    if (!sOpen) return sSe;
+    if (loop) {
+        memcpy(sLoop, loop, GK_SND_TICK);
+        sLoop[GK_SND_TICK] = loop[0];
     }
-    memcpy(sLoop, loop, sizeof(sLoop));
-    if (sHums) return 1;
-    if (sHum == NULL && SndNewChannel(&sHum, sampledSynth, initMono, NULL) != noErr) return 0;
-    sHumHead.samplePtr = (Ptr)sLoop;
-    sHumHead.length = sHumHead.loopEnd = sizeof(sLoop);
-    sHumHead.sampleRate = rate11khz;
-    sHumHead.baseFrequency = kMiddleC;
-    GkMac_Command(sHum, soundCmd, (long)&sHumHead);
-    GkMac_Command(sHum, freqCmd, kMiddleC);
-    return sHums = 1;
+    GkChannel_Mix(GK_VOICES, loop ? &kHum : NULL);
+    return 1;
 }
 
 void GkSpeaker_Close(void)
@@ -125,8 +108,8 @@ void GkSpeaker_Close(void)
     }
     /* the request and the samples go away with the program: it must end first */
     while (sDriver && Writing()) (void)KillIO(DRIVER);
-    for (; sVoices > 0; sVoices--)
-        (void)SndDisposeChannel(sChannel[sVoices - 1], true);
-    if (sHum) (void)SndDisposeChannel(sHum, true);
-    sHum = NULL;                /* GkSound_Close has ended what hummed there */
+    if (!sOpen) return;
+    for (sOpen = 0; sOpen <= GK_VOICES; sOpen++) GkChannel_Mix(sOpen, NULL);
+    sOpen = 0;
+    GkChannel_Close();
 }

@@ -19,13 +19,3 @@ int GkMac_Manager(void)
 {
     return GkMac_Has(_SoundDispatch) && MANAGER_VERSION() >= 3;
 }
-
-void GkMac_Command(SndChannelPtr channel, unsigned short what, long at)
-{
-    SndCommand c;
-
-    c.cmd = what;
-    c.param1 = 0;               /* leave-out: the system does not look at it */
-    c.param2 = at;
-    (void)SndDoImmediate(channel, &c);
-}

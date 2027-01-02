@@ -24,7 +24,8 @@ void GkSound_Close(void);
  * One that finds no room for that stays as it is. Nothing changes on other Macs. */
 void GkSound_Quick(int on);
 
-/* Of several at once play those that matter most first. 0: it is not there, and more
+/* Of several at once play those that matter most first. With Sound Manager 3 it is heard
+ * 17 to 33 ms later if another sound or music plays, else at once. 0: it is not there, and more
  * memory for the game may bring it back. */
 int  GkSound_Play(short sound);
 /* What goes on and on, a motor: a loop of GK_SND_TICK signed samples at GK_SND_RATE,

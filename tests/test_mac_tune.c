@@ -4,12 +4,15 @@
  * in each vertical blank, and effects from the real gk_speaker.c.
  */
 #include <stdlib.h>
+#include <string.h>
 #include "check.h"
 #include "gk_data.h"
+#include "gk_mac.h"
 #include "gk_music.h"
 #include "gk_speaker.h"
 #include "gk_time.h"
 #include "gk_tune.h"
+#include "gk_voice.h"
 #include "tune.h"
 #include "tune_data.h"
 #include "toolbox.h"
@@ -185,11 +188,12 @@ static Ptr Room(long size)
     return (Ptr)calloc(1, (size_t)size);
 }
 
-Ptr NewPtr(long size)               /* the waves; what Sound Manager 3 plays */
+Ptr NewPtr(long size)               /* the waves */
 {
-    CHECK(size == 2 * 16 * 256 || size == 8 * 185 || size == 8 * 370);
+    CHECK(size == 2 * 16 * 256);
     return Room(size);
 }
+Ptr NewPtrClear(long size) { CHECK(size == 8 * 370); return Room(size); }
 void DisposePtr(Ptr p) { CHECK(p != NULL); sRoom--; free(p); }
 
 /* The other way to be heard */
@@ -200,10 +204,9 @@ static int Not_Here(short samples) { return samples < 0; }
 
 const GkMusicOut kGkChannel = { Not_Here, NULL, NULL, NULL, NULL, NULL };
 long Version_Long(void) { return 0; }
-OSErr SndNewChannel(SndChannelPtr *c, short synth, long init, SndCallBackUPP back)
-{ (void)c; (void)synth; (void)init; (void)back; return -1; }
-OSErr SndDisposeChannel(SndChannelPtr c, Boolean now) { (void)c; (void)now; return -1; }
-OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what) { (void)c; (void)what; return -1; }
+int GkChannel_Open(short samples) { return samples < 0; }
+void GkChannel_Close(void) {}
+void GkChannel_Mix(short voice, const GkSnd *s) { (void)voice; (void)s; }
 
 static union { long at; char b[0x40000]; } sRom;
 static unsigned char sWords[740], sLast;
@@ -746,20 +749,10 @@ TESTS(Mac_Tune)
 const GkMusicOut kGkSe = { Not_Here, NULL, NULL, NULL, NULL, NULL };
 
 static struct SndChannel { SndCallBackUPP back; int open; } sChannel;
-static SndCommand sIn[8];       /* the queue */
+static SndCommand sIn[6];       /* the queue */
 static int sNoManager, sWaiting, sQuiet, sNoChannel, sUpps, sCommands;
-static long sVolume;
 
 int GkMac_Manager(void) { return !sNoManager; }
-
-void GkMac_Command(SndChannelPtr channel, unsigned short what, long at)
-{
-    SndCommand c = { 0, 0, 0 };
-
-    c.cmd = what;
-    c.param2 = at;
-    (void)SndDoImmediate(channel, &c);
-}
 
 static int sNoUpp;
 
@@ -790,7 +783,7 @@ OSErr SndDisposeChannel(SndChannelPtr c, Boolean now)
 
 OSErr SndDoCommand(SndChannelPtr c, const SndCommand *what, Boolean now)
 {
-    CHECK(c->open && now && sWaiting < 4);
+    CHECK(c->open && now && sWaiting < 6);
     sIn[sWaiting++] = *what;
     sCommands++;
     return noErr;
@@ -801,34 +794,60 @@ OSErr SndDoImmediate(SndChannelPtr c, const SndCommand *what)
     CHECK(c->open && what->param1 == 0);
     if (what->cmd == flushCmd) sWaiting = 0;
     if (what->cmd == quietCmd) sQuiet++;
-    if (what->cmd == volumeCmd) sVolume = what->param2;
+    CHECK(what->cmd == flushCmd || what->cmd == quietCmd);
     return noErr;
 }
 
 static short sSamples;          /* expected: a tick */
-static unsigned char sHeard[4 * 370];
+static short sHeard[4 * 370];
 
-/* The Sound Manager plays a buffer and comes to the callback behind it; what
- * the buffer began with, or 999 if there was none. */
-static int Buffer(void)
+/* The Sound Manager plays a tick and comes to the callback behind it. 0: there was none. */
+static int One(short *to)
 {
     SndCommand buffer = sIn[0], back = sIn[1];
-    const SoundHeader *h = (const SoundHeader *)buffer.param2;
+    const ExtSoundHeader *h = (const ExtSoundHeader *)buffer.param2;
     int i;
 
-    if (!sWaiting) return 999;
+    if (!sWaiting) return 0;
     CHECK(sWaiting >= 2 && buffer.cmd == bufferCmd && !buffer.param1 && back.cmd == callBackCmd);
-    CHECK(h->length == 4UL * (unsigned long)sSamples && h->encode == 0);
+    CHECK(h->numFrames == (unsigned long)sSamples && h->encode == extSH);
+    CHECK(h->numChannels == 1 && h->sampleSize == 16);
     CHECK(h->sampleRate == (sSamples == 370 ? rate22khz : rate11khz));
     CHECK(h->baseFrequency == kMiddleC && h->loopStart == 0 && h->loopEnd == 0);
-    memcpy(sHeard, h->samplePtr, h->length);
+    memcpy(to, h->samplePtr, 2 * h->numFrames);
     sWaiting -= 2;
     for (i = 0; i < sWaiting; i++) sIn[i] = sIn[i + 2];
     (*sChannel.back)(&sChannel, &back);
-    return sHeard[0] - 128;
+    return 1;
 }
 
-static int Heard(int tick) { return sHeard[tick * sSamples] - 128; }
+static int Heard(int tick) { return sHeard[tick * sSamples] / 256; }
+
+static short sTick[370];
+
+/* What the next tick began with, or 999 */
+static int Tick(void) { return One(sTick) ? sTick[0] / 256 : 999; }
+
+static void Skip(int ticks) { while (ticks-- > 0) (void)Tick(); }
+
+/* So many ticks begin with this. */
+static int All(int ticks, int with)
+{
+    while (ticks > 0 && Tick() == with) ticks--;
+    return ticks == 0;
+}
+
+#define MADE 2                  /* ticks that an order finds ready */
+
+/* Four ticks; what the first began with, or 999 if nothing was there. */
+static int Buffer(void)
+{
+    int i, some = 0;
+
+    memset(sHeard, 0, sizeof(sHeard));
+    for (i = 0; i < 4; i++) some += One(sHeard + i * sSamples);
+    return some ? Heard(0) : 999;
+}
 
 static int Loudest(int ticks)
 {
@@ -906,69 +925,63 @@ static void Plays(void)
     GkTune_Play(64, 0);
     CHECK(sWaiting == 0);
     GkTune_Play(0, 0);
-    CHECK(sWaiting == 4);
-    CHECK(Buffer() == FIRST && Heard(1) == 105 && sWaiting == 4);
+    CHECK(sWaiting == 2 * MADE);
+    CHECK(Buffer() == FIRST && Heard(1) == 105 && sWaiting == 2 * MADE);
     CHECK(Buffer() == 105);
     CHECK(Buffer() == 105 && Buffer() == 41 && Heard(3) == 41);
     CHECK(Buffer() == 41 && Heard(2) == 51 + 41);
     CHECK(Buffer() == 51 + 41);
     CHECK(Buffer() == SECOND);
     GkTune_Volume(50);
-    CHECK(sVolume == (128L << 16 | 128));
+    Skip(MADE);
+    CHECK(Tick() == SECOND / 2);
+    GkTune_Volume(100);
 }
 
 /* Said while there was no music */
 static void Volume_Before(void)
 {
     GkTune_Volume(25);
-    CHECK(GkTune_Open() == GK_TUNE_FREE && sVolume == (64L << 16 | 64));
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
+    GkTune_Play(0, 0);
+    CHECK(Tick() == FIRST / 4);
     GkTune_Close();
     GkTune_Volume(100);
 }
 
-/* Two buffers of what was made before come first. */
 static void Orders(void)
 {
     GkTune_Play(GK_SILENCE, 100);
-    (void)Buffer();                             /* it fades now */
+    Skip(4);                                    /* it fades now */
     GkTune_Play(0, 100);
-    (void)Buffer();
+    Skip(4);
     GkTune_Begin_At(1);
     GkTune_Play(0, 4);
     GkTune_Begin_At(0);                         /* for the one after it */
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Buffer() != 999 && Heard(0) != SECOND);
-    CHECK(Heard(3) == SECOND);      /* the take after the fade */
+    Skip(MADE + 2);
+    CHECK(Tick() != SECOND);
+    Skip(1);
+    CHECK(Tick() == SECOND);                    /* the take after the fade */
     GkTune_Layers(1);
     GkTune_Play(0, 0);
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Buffer() == 64);                      /* the first layer alone */
+    Skip(MADE);
+    CHECK(Tick() == 64);                        /* the first layer alone */
     GkTune_Layers(255);                         /* from tick 12 on, a bar */
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Buffer() == 0 && Heard(3) == 0);
-    CHECK(Buffer() == 0 && Heard(2) == 51);
-    CHECK(Buffer() == 51 && Buffer() == 51);    /* the second comes in */
+    Skip(11);
+    CHECK(All(6, 0) && All(8, 51));             /* the second comes in */
     GkTune_Break(12);
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Buffer() == 0);
+    Skip(MADE);
+    CHECK(All(12, 0));
 }
 
 /* So many ticks and no more: the first voice's next note is at tick 18. */
 static void Break_In_Time(void)
 {
     GkTune_Play(0, 0);
-    (void)Buffer();
-    (void)Buffer();
-    (void)Buffer();
+    Skip(12);
     GkTune_Break(5);                            /* from tick 12 on */
-    (void)Buffer();
-    (void)Buffer();
-    CHECK(Buffer() == 0);
-    CHECK(Buffer() == 0 && Heard(1) == 0 && Heard(2) == 51);
+    Skip(MADE);
+    CHECK(All(6, 0) && Tick() == 51);
 }
 
 static void Ends(void)
@@ -976,14 +989,14 @@ static void Ends(void)
     int i;
 
     GkTune_Play(2, 0);
-    for (i = 0; i < 11; i++) CHECK(Buffer() != 999);
-    CHECK(Heard(3) == SECOND);
-    CHECK(Buffer() == 999 || Buffer() == 999);
+    Skip(MADE + 35);
+    CHECK(Tick() == SECOND);
+    CHECK(All(MADE - 1, 0) && Tick() == 999);
     GkTune_Play(2, 0);
-    while (sWaiting == 4) (void)Buffer();
-    CHECK(sWaiting == 2);  /* the last buffer, silent */
+    while (sWaiting == 2 * MADE) Skip(1);
+    CHECK(sWaiting == 2 * MADE - 2);            /* silent ones */
     GkTune_Play(0, 100);                        /* nothing to fade: at once */
-    CHECK(Buffer() == FIRST);
+    CHECK(Tick() == FIRST);
     GkTune_Play(GK_SILENCE, 0);
     for (i = 0; i < 3; i++) (void)Buffer();
     CHECK(Buffer() == 999);
@@ -997,14 +1010,14 @@ static void Off(void)
     GkTune_Play(0, 0);                          /* kept for later */
     CHECK(sWaiting == 0);
     GkTune_On(1);
-    CHECK(sWaiting == 4 && Buffer() == FIRST);
+    CHECK(sWaiting == 2 * MADE && Tick() == FIRST);
     quiet = sQuiet;
     GkTune_On(1);                               /* it plays already */
     CHECK(sQuiet == quiet);
     GkTune_On(0);
     CHECK(sWaiting == 0 && sQuiet == quiet + 1);
     GkTune_On(1);
-    CHECK(Buffer() == 41);                      /* where it was, 12 ticks on */
+    CHECK(Tick() == 105);                       /* where it was, 4 ticks on */
     GkTune_On(0);
     GkTune_Play(GK_SILENCE, 0);
     quiet = sQuiet;
@@ -1033,6 +1046,157 @@ static void Ways_Out(void)
     CHECK(sTrap == &sExit && sChannel.open == 0 && sLoaded == 0);
 }
 
+/* ---- Effects in the music's channel ---- */
+
+static unsigned char sHigh[2000], sLow[2000], sSoft[2000], sRamp[2000];
+
+static GkSnd Snd(unsigned char *at, long length)
+{
+    GkSnd s;
+
+    s.at = at;
+    s.length = length;
+    s.tick = GK_SND_TICK;
+    return s;
+}
+
+static void Make_Effects(void)
+{
+    int i;
+
+    memset(sHigh, 255, sizeof(sHigh));
+    memset(sLow, 0, sizeof(sLow));
+    memset(sSoft, 128 + 20, sizeof(sSoft));
+    for (i = 0; i < 2000; i++) sRamp[i] = (unsigned char)(i % 200 + 20);
+}
+
+/* Each sample, and halfway to the next; a last half tick, and no more */
+static void Effect_Alone(void)
+{
+    GkSnd s = Snd(sRamp, GK_SND_TICK + 101);
+    int i, wrong = 0;
+
+    GkChannel_Mix(0, &s);                           /* no music was ever asked for */
+    CHECK(sWaiting == 2 * MADE && One(sTick));
+    for (i = 0; i < GK_SND_TICK; i++) {
+        wrong += sTick[2 * i] != (sRamp[i] - 128) * 256;
+        wrong += sTick[2 * i + 1] != (sRamp[i] + sRamp[i + 1] - 256) * 128;
+    }
+    CHECK(wrong == 0 && One(sTick));
+    for (i = 0; i < 100; i++) wrong += sTick[2 * i] != (sRamp[GK_SND_TICK + i] - 128) * 256;
+    for (i = 200; i < 370; i++) wrong += sTick[i] != 0;
+    CHECK(wrong == 0 && All(MADE - 1, 0) && Tick() == 999);
+    s.tick = 370;                               /* one that has the music's rate */
+    GkChannel_Mix(0, &s);
+    CHECK(One(sTick) && sTick[1] == (sRamp[1] - 128) * 256 && sTick[284] && !sTick[285]);
+    GkChannel_Mix(0, NULL);
+    CHECK(All(MADE - 1, 0) && Tick() == 999);
+}
+
+/* The hum goes round, a tick long, and its seam leads to its beginning. */
+static void Hum_In_It(void)
+{
+    static unsigned char loop[GK_SND_TICK + 1];
+    GkSnd hum = Snd(loop, GK_SND_TICK + 1);
+    int i, round, wrong = 0;
+
+    for (i = 0; i < GK_SND_TICK; i++) loop[i] = (unsigned char)(28 + i);
+    loop[GK_SND_TICK] = loop[0];
+    GkChannel_Mix(GK_VOICES, &hum);
+    for (round = 0; round < 5; round++) {
+        CHECK(One(sTick));
+        for (i = 0; i < GK_SND_TICK; i++) wrong += sTick[2 * i] != (loop[i] - 128) * 256;
+        wrong += sTick[369] != (loop[184] + loop[0] - 256) * 128;
+    }
+    CHECK(wrong == 0);
+    GkChannel_Mix(GK_VOICES, NULL);
+    Skip(MADE);                                 /* what is made already */
+    CHECK(All(MADE - 1, 0) && Tick() == 999);
+}
+
+/* The music is as loud as without them, and their sum is cut off where the loudest is. */
+static void Effect_And_Music(void)
+{
+    GkSnd soft = Snd(sSoft, 3 * GK_SND_TICK + 1), high = Snd(sHigh, 2000), low = Snd(sLow, 2000);
+    int i;
+
+    GkTune_Play(0, 0);
+    CHECK(Tick() == FIRST && Tick() == 105);
+    GkChannel_Mix(2, &soft);
+    CHECK(All(MADE, 105) && All(3, 105 + 20) && Tick() == 105);
+    for (i = 0; i < 3; i++) GkChannel_Mix((short)i, &high);
+    Skip(MADE);
+    CHECK(One(sTick) && sTick[0] == 32767 && sTick[369] == 32767);
+    for (i = 0; i < 3; i++) GkChannel_Mix((short)i, &low);
+    Skip(MADE);
+    CHECK(One(sTick) && sTick[0] == -32768);
+    GkChannel_Mix(0, &soft);                        /* in place of that one */
+    GkChannel_Mix(1, NULL);
+    GkChannel_Mix(2, NULL);
+    Skip(MADE);
+    CHECK(Tick() > 20);
+}
+
+/* Sounds alone, then music at twice the rate, and sounds alone again. */
+static void Two_Users(void)
+{
+    GkSnd hum = Snd(sSoft, GK_SND_TICK + 1);
+
+    sSamples = 185;
+    CHECK(GkChannel_Open(GK_SND_TICK) && sChannel.open == 1 && sWaiting == 0);
+    GkChannel_Mix(GK_VOICES, &hum);
+    CHECK(Tick() == 20 && sTick[184] == 20 * 256 && sWaiting == 2 * MADE);
+    CHECK(GkTune_Open() == GK_TUNE_FREE && sChannel.open == 1);
+    sSamples = 370;                             /* it goes on at once */
+    CHECK(Tick() == 20 && sTick[369] == 20 * 256);
+    GkTune_Play(0, 0);
+    Skip(MADE + 1);
+    CHECK(Tick() == 105 + 20);
+    GkTune_Close();
+    CHECK(sChannel.open == 1);
+    Skip(MADE);                                 /* made already */
+    CHECK(Tick() == 20);
+    GkChannel_Mix(GK_VOICES, NULL);
+    Skip(MADE);
+    CHECK(All(MADE - 1, 0) && Tick() == 999);
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
+    GkTune_Play(0, 0);
+    GkTune_Close();
+    CHECK(sChannel.open == 1 && sWaiting == 0); /* nothing else sounded */
+    GkChannel_Close();
+    CHECK(sChannel.open == 0 && sRoom == 0);
+    CHECK(GkTune_Open() == GK_TUNE_FREE && GkChannel_Open(GK_SND_TICK));
+    GkTune_Play(0, 0);
+    CHECK(Tick() == FIRST);                     /* the larger tick stays */
+    GkChannel_Close();
+    CHECK(Tick() == 105);
+    GkTune_Close();
+}
+
+/* The player ends the music and not the click of his button. */
+static void Effect_And_Off(void)
+{
+    GkSnd soft = Snd(sSoft, 5 * GK_SND_TICK + 1);
+
+    GkTune_Play(0, 0);
+    Skip(MADE + 2);
+    GkChannel_Mix(1, &soft);
+    GkTune_On(0);
+    CHECK(sWaiting == 2 * MADE);
+    Skip(MADE);
+    CHECK(All(3, 20));
+    GkTune_On(1);                               /* it goes on, in the same stream */
+    Skip(MADE);
+    CHECK(Tick() == 105 && sWaiting == 2 * MADE);
+    GkChannel_Mix(1, &soft);
+    GkChannel_Mix(1, NULL);
+    GkTune_Close();
+    CHECK(sWaiting == 0);
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
+    GkTune_Play(0, 0);
+    CHECK(Tick() == FIRST);                     /* nothing is left of it */
+}
+
 TESTS(Mac_Tune)
 {
     Make_Bank();
@@ -1041,6 +1205,15 @@ TESTS(Mac_Tune)
 #ifdef MAC_68K
     Kinds();
 #endif
+    Make_Effects();
+    sSamples = 370;
+    CHECK(GkTune_Open() == GK_TUNE_FREE);
+    Effect_Alone();
+    Hum_In_It();
+    Effect_And_Music();
+    Effect_And_Off();
+    GkTune_Close();
+    Two_Users();
     Plays();
     Orders();
     Break_In_Time();
