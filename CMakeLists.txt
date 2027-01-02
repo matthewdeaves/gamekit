@@ -47,11 +47,14 @@ elseif(GAMEKIT_SDL)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 endif()
 
-# What several games have besides: in a program that links gk_extra, and in no other
+# What several games have besides: in a program that links them, and in no other. Pages
+# need no machine; GkRecord alone calls gk_file.h, which a test without one pretends.
+file(GLOB GK_PAGES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/*.c)
+gk_layer(gk_pages FROM ${GK_PAGES} SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/extra ON gk_core)
+target_include_directories(gk_pages PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/platform)
 if(TARGET gk_platform)
-    file(GLOB GK_EXTRA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/*.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/${GK_PLATFORM}/*.c)
-    gk_layer(gk_extra FROM ${GK_EXTRA} SEES ${CMAKE_CURRENT_SOURCE_DIR}/src/extra ON gk_platform)
+    file(GLOB GK_EXTRA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/extra/${GK_PLATFORM}/*.c)
+    gk_layer(gk_extra FROM ${GK_EXTRA} ON gk_pages gk_platform)
 endif()
 
 # Help for a game's tests: a pretended network, and whether a habit is worth more than

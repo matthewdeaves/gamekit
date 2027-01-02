@@ -1,7 +1,7 @@
 # The tests on a PC.   ctest --output-on-failure
 option(SANITIZE "The address and undefined sanitizers" OFF)
 if(SANITIZE)
-    foreach(layer gk_core gk_studio gk_platform gk_extra gk_help)
+    foreach(layer gk_core gk_studio gk_platform gk_pages gk_extra gk_help)
         if(TARGET ${layer})
             target_compile_options(${layer} PUBLIC -g -fsanitize=address,undefined
                 -fno-sanitize-recover=undefined
@@ -46,9 +46,9 @@ add_test(NAME text_not_a_pointer COMMAND ${CMAKE_C_COMPILER} -fsyntax-only -DA_P
 set_tests_properties(text_not_a_pointer PROPERTIES PASS_REGULAR_EXPRESSION "negative")
 gk_test(help ON gk_help)
 gk_test(net ON gk_help)
-gk_test(record FROM src/extra/gk_record.c SEES src/extra src/platform)
-gk_test(moment FROM src/extra/gk_moment.c SEES src/extra)
-gk_test(buttons FROM src/extra/gk_buttons.c SEES src/extra src/platform)
+gk_test(record ON gk_pages SEES src/platform)
+gk_test(moment ON gk_pages)
+gk_test(buttons ON gk_pages)
 gk_test(report FROM src/platform/gk_report.c SEES src/platform)
 
 # The Mac's own files over a pretended Toolbox (tests/fake_mac)

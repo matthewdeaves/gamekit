@@ -15,7 +15,7 @@ target_link_libraries(game_view PUBLIC gk_core)         # a plain layer
 ```
 
 Tests on Linux that draw nothing on a screen: `set(GAMEKIT_SDL OFF CACHE BOOL "")`
-before `add_subdirectory`.
+before `add_subdirectory`. `gk_core`, `gk_pages` and `gk_help` are there all the same.
 
 **One part, one commit, one bench.** The order that worked: cells and drawing
 (`gk_bits1`, `gk_pic`, `gk_font`), the screen, input and start, sound, then files,
@@ -45,7 +45,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | All of it in black, in colour | `GK_WHITE` is entry 0 of your list and `GK_BLACK` entry 1; a list of zeros is black |
 | A system error on a Mac with 1 MB, before anything is seen | too little memory for Retro68's own start: `gk_enter()` |
 | The game ends at once | `GkApp_Start` or `GkScreen_Open` gave 0: the first says why by itself, for the other show `GkScreen_Why()` with `GkApp_Say` |
-| No sound | one sound: too little memory for it, or its id is not in the program; `GkSound_Open` gave 0: none of them is there, or this Mac cannot play; the Mac's own volume is 0; `GkSound_On(0)`, or `GkSound_Away(1)` and no `GkSound_Away(0)` at `GK_BACK` |
+| No sound | one sound: too little memory for it in the game, or its id is not in the program; `GkSound_Open` gave 0: none of them is there, or this Mac cannot play, or the system itself has no memory left for a channel, whatever the game has free: other programs must quit; the Mac's own volume is 0; `GkSound_On(0)`, or `GkSound_Away(1)` and no `GkSound_Away(0)` at `GK_BACK` |
 | Some sounds, never this one | its rank is lower than what plays; a Mac SE has one voice |
 | No music | `GkTune_Open` gave 0: 35 to 55 KB are not there, or a Mac II or later has no Sound Manager 3 (System 7.0 and before); `GkTune_Open` before `GkSound_Open`; `GkTune_On(0)` or `GkTune_Away(1)`; a tune of another bank, which is not loaded: all of a folder comes from one run of `compose`; a beep of the system's on an old Mac: `GkTune_On(1)` |
 | Fewer voices than in the composer's | a slow Mac: `GkTune_Spare` |
@@ -97,8 +97,33 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 Whoever changes a call says so here, under the version, with what a game must do. The
 newest on top.
 
-**1.0**, not out yet:
+**1.0**, not out yet. What is gone, for it had one user or none, and that game has it
+itself:
 
+| Gone | Instead |
+|---|---|
+| `gk_clock.h`, `gk_stack.h`, `gk_moves1.h` (`GkKeep1`, `GkReady1`) | the game's own; the stack's size is `GkApp_Start`'s |
+| `GkBits1_Pack`, `GkBits1_Packed` | `GkBits1_Cell` |
+| `GkSnd_Add` | `GkSound_Hum`, which adds up its two loops |
+| `GkSound_Take` | `GkSound_Play` with a number that the game picks |
+| `GkTune_Take` | `GkTune_Begin_At` |
+| `GkTune_Playing`, `GkTune_Figure` | nothing: the game knows what it began |
+| `GkWire_PutText`, `GkWire_GetText` | `GkText_Copy` and the bytes one by one |
+| `GkMac_Desk` | nothing: `gk_input` sees to the desk accessories |
+
+What is new or other:
+
+- `GkInput_Meanwhile(work)`, for each game in a network: `work` is called while the player
+  holds a menu or drags a window. A game drops its own `LMSetMenuHook` and `LMSetDragHook`.
+- `gk_enter(Game)` in CMake: a start that also fits a Mac with 1 MB. A game takes its own
+  entry out. Then the least memory in the `SIZE` resource decides whether the
+  game starts: see that the number is true.
+- `GkInput_Keys` and `code` give the arrows of a Mac Plus as `GK_CODE_LEFT` and the others.
+  A game drops its own 0x46, 0x42, 0x4D and 0x48, and `SystemEdit` for the third menu.
+- `GkEvent` and the numbers of the keys are in `gk_event.h` of `gk_core`; `gk_input.h` brings it.
+  `GkButtons`, `GkMoment` and `GkRecord` are in the layer `gk_pages`, which is there without a
+  platform too. Whoever links `gk_extra` has it.
+- Tunes of format 2 play as they are: nothing need be composed again.
 - `GkData_Into` is in `gk_into.h` of `gk_extra`.
 - `GkTune_Away(1)` and `GkSound_Away(1)` at `GK_AWAY`, both with 0 at `GK_BACK`. `GkTune_On` and
   `GkSound_On` are the player's own switch alone. A game drops the flag that kept the

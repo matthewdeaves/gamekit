@@ -2,11 +2,12 @@
  * gk_record.h -- Settings, scores and names that stay from evening to evening: numbers of 0
  * to 65,535, one after the other in a file of gk_file.h. Of gk_extra.
  *
- *   static unsigned short sKept[4];
+ *   static unsigned short sKept[15];
  *   static const GkNumbers kKept[] = {
  *       { 3, 0, 9999, 0 },                     sKept[0] to [2]: three scores
  *       { 1, 1, 5, 2 },                        sKept[3]: the level, 1 to 5; 2 in a new game
- *       { 0, 0, 0, 0 }                         the end
+ *       { 11, ' ', 126, 0 },                   sKept[4] to [14]: a name, a letter in each
+       { 0, 0, 0, 0 }                         the end
  *   };
  *   static const GkRecord kRecord = { "Ball Scores", 1, kKept };
  *
