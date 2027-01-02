@@ -77,6 +77,7 @@ when another program comes or goes, and `GkMac_ToPicture` for a click. With
 | The Menu Manager holds the program while a menu is open, and one let go without a choice gives no event | the game's clock must catch up by itself. In a menu hook: no `GkInput`, no `GkScreen` |
 | The items of the menu bar cannot be greyed at the click | grey them when the page changes |
 | The third menu given to `GkApp_Start` is Edit | a game with other menus there puts an Edit before them |
+| Code behind `#ifdef __powerpc__` is in no Power Mac program, and nothing says so | Retro68's compiler defines `__ppc__`, `__PPC__` and `__POWERPC__`: ask for `__ppc__`. `gk_health` refuses other names |
 | The arrows of a Mac Plus have codes of their own | GameKit makes `GK_CODE_LEFT` and the others of them; a game with its own `GetKeys` must know 0x46, 0x42, 0x4D, 0x48 |
 | `Alert` and dialogs of the game's own | `GkFull_MenuBar(1)`, the dialog, `GkFull_MenuBar(0)`, `SetPort(GkMac_Window())`, draw all |
 | Sounds must have their header at byte 20 and 11127 Hz (`gk_snd.h`) | `gk_sounds()` makes them so from WAV files |

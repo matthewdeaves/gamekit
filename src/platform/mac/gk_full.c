@@ -19,7 +19,7 @@
 #include <Quickdraw.h>
 #include <Video.h>
 #include <Windows.h>
-#if defined(__POWERPC__) || defined(__ppc__)
+#ifdef __ppc__
 #include <CodeFragments.h>
 #define FROM_LIBRARY
 #endif

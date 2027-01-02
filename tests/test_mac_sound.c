@@ -42,7 +42,7 @@ static void (*sUndo)(void);
 void GkLeave_Do(void (*undo)(void)) { sUndo = undo; }
 void GkLeave_Forget(void (*undo)(void)) { CHECK(!sUndo || undo == sUndo); sUndo = NULL; }
 
-#ifndef __powerpc__
+#ifndef __ppc__
 static int sSe, sSeOpen;        /* this Mac has it */
 static const GkSnd *sSeEffect;
 static unsigned char sSeLoop[GK_SND_TICK];
@@ -109,7 +109,7 @@ long GetHandleSize(Handle h) { return h == &sMaster[2] ? 42 : (long)(42 + SAMPLE
 
 static int sManager = 3;        /* its version */
 
-#ifdef __powerpc__
+#ifdef __ppc__
 NumVersion SndSoundManagerVersion(void)
 {
     NumVersion v;

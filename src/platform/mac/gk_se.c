@@ -17,7 +17,7 @@
  * the composer's player/engine.c b82ce42). To start the driver takes 2 ms: it is
  * kept for a while after a sound, for the next.
  */
-#if defined(__powerpc__) || defined(__ppc__)
+#ifdef __ppc__
 typedef int GkNo_Se;            /* C wants something in a file */
 #else
 #include <Devices.h>

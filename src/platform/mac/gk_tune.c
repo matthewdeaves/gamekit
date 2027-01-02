@@ -79,7 +79,7 @@ static void Obey(void)
 
 /* Voices are lost where there is no time for them, but not on a PowerPC: a 603 of 75 MHz makes a
  * tick of all in 200 microseconds, 1.2 %, and to ask the clock twice took 110. No 68040 was measured. */
-#if defined(__powerpc__) || defined(__ppc__)
+#ifdef __ppc__
 #define Make(out) Tune_Tick(&sTune, out)
 #else
 static void Weigh(unsigned long spent)
@@ -132,7 +132,7 @@ static int Next(unsigned char *out, short last)
 /* Which of the three banks */
 static short Kind(void)
 {
-#if defined(__powerpc__) || defined(__ppc__)
+#ifdef __ppc__
     return 2;
 #else
     const long cpu = GkMac_Gestalt(gestaltProcessorType);
@@ -185,7 +185,7 @@ int GkTune_Open(void)
 
     if (Load(kind)) {
         if (kGkChannel.open(sBank.samples)) sOut = &kGkChannel;
-#if !defined(__powerpc__) && !defined(__ppc__)
+#ifndef __ppc__
         else if (kGkSe.open(sBank.samples)) {
             sOut = &kGkSe;
             sBank.words = 1;

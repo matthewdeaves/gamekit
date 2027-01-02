@@ -11,7 +11,9 @@
 #define pascal
 #define FOURWORDINLINE(a, b, c, d)
 #if !defined(OLD_MAC) && !defined(MAC_68K)
-#define __powerpc__
+#define __ppc__ 1               /* what Retro68's compiler defines, and no other name */
+#define __PPC__ 1
+#define __POWERPC__ 1
 #endif
 
 typedef char *Ptr;
@@ -352,7 +354,7 @@ typedef struct DCtl {
 void Call_Fill(Ptr fill);       /* in gk_se.c on a Mac */
 enum { quietCmd = 3, flushCmd = 4 };
 enum { sampledSynth = 5, initMono = 0x80 };
-#ifdef __powerpc__              /* it returns a struct: see gk_speaker.c */
+#ifdef __ppc__              /* it returns a struct: see gk_speaker.c */
 NumVersion SndSoundManagerVersion(void);
 #endif
 typedef void (*SndCallBackProcPtr)(SndChannelPtr c, SndCommand *what);

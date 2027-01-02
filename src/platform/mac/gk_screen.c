@@ -171,7 +171,7 @@ static const char *Hint(long quickdraw)
     if (quickdraw < gestalt32BitQD) return "Black and white: colours need System 7 or 32-Bit QuickDraw.";
     if (depth == 0) return "Black and white: colours need a screen of 640 x 480.";
     if (depth < 8) return "Set the monitor to 256 colours: now it shows fewer.";
-#if !defined(__powerpc__) && !defined(__ppc__)
+#ifndef __ppc__
     if (depth > 8) return "Set the monitor to 256 colours: that is much faster.";
 #endif
     return "";

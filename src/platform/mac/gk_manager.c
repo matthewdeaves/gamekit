@@ -8,7 +8,7 @@
  * the trap leaves on the stack as Pascal does, but which the compiler expects
  * at an address of its own: it leaves no room, and the trap then writes over
  * the first register the caller saved. The same four bytes as a long are safe. */
-#if defined(__powerpc__) || defined(__ppc__)
+#ifdef __ppc__
 #define MANAGER_VERSION() SndSoundManagerVersion().majorRev
 #else
 pascal long Version_Long(void) FOURWORDINLINE(0x203C, 0x000C, 0x0008, 0xA800);

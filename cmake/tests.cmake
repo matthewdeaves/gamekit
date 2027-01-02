@@ -60,7 +60,7 @@ function(gk_mac_test name)
         set(A_SOURCE ${name})
     endif()
     gk_test(${name} SOURCE ${A_SOURCE} FROM ${A_FROM} WITH ${A_WITH}
-        SEES tests/fake_mac src/platform src/platform/mac src/extra src/bench/mac)
+        SEES tests/fake_mac src/platform src/platform/mac src/extra)
 endfunction()
 gk_mac_test(mac_time SOURCE mac_time FROM gk_time.c gk_trap.c)
 gk_mac_test(old_mac_time SOURCE mac_time FROM gk_time.c gk_trap.c WITH OLD_MAC)
@@ -72,7 +72,7 @@ gk_mac_test(mac_enter FROM enter/gk_enter.c WITH _start=Retro_Start)
 gk_mac_test(mac_file FROM gk_file.c gk_trap.c)
 gk_mac_test(mac_into FROM ../../extra/mac/gk_into.c)
 gk_mac_test(mac_mem FROM ../../extra/mac/gk_mem.c)
-gk_mac_test(mac_stack FROM ../../bench/mac/gk_stack.c)
+gk_test(mac_stack FROM src/bench/mac/gk_stack.c SEES tests/fake_mac src/bench/mac)
 # it reads all of the stack, the sanitizer's marks too, which would else put locals on one
 # of its own
 set_source_files_properties(src/bench/mac/gk_stack.c PROPERTIES COMPILE_OPTIONS -fno-sanitize=address)
@@ -80,11 +80,11 @@ set_tests_properties(mac_stack PROPERTIES ENVIRONMENT ASAN_OPTIONS=detect_stack_
 gk_mac_test(mac_sound FROM ../gk_sound.c gk_speaker.c gk_manager.c gk_data.c gk_trap.c)
 gk_mac_test(mac_68k_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_manager.c gk_data.c gk_trap.c WITH MAC_68K)
 gk_mac_test(old_mac_sound SOURCE mac_sound FROM ../gk_sound.c gk_speaker.c gk_manager.c gk_data.c gk_trap.c WITH OLD_MAC)
-gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c WITH __ppc__)
+gk_mac_test(mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c)
 gk_mac_test(mac_68k_tune SOURCE mac_tune FROM gk_tune.c gk_channel.c gk_leave.c gk_trap.c WITH MAC_68K)
 gk_mac_test(old_mac_tune SOURCE mac_tune FROM gk_tune.c gk_se.c gk_se_words.c gk_leave.c gk_speaker.c gk_manager.c gk_trap.c
     WITH OLD_MAC)
-gk_mac_test(mac_screen FROM gk_screen.c gk_full.c gk_leave.c gk_trap.c WITH __ppc__)
+gk_mac_test(mac_screen FROM gk_screen.c gk_full.c gk_leave.c gk_trap.c)
 gk_mac_test(old_mac_screen SOURCE mac_screen FROM gk_screen.c gk_full.c gk_leave.c gk_trap.c WITH OLD_MAC)
 
 # The SDL platform, with either picture
@@ -107,6 +107,13 @@ if(TARGET gk_platform)
         set_tests_properties(sdl_${screen} PROPERTIES ENVIRONMENT "${env}")
     endforeach()
 endif()
+
+# A processor's name that no compiler of ours has
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/names/right.c "#if defined(__ppc__) || \\\n  defined(__mc68000__)\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/names/wrong.c "#if defined(__ppc__) || \\\n  defined(__powerpc__)\n")
+add_test(NAME cpu_names COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/cpu_names.sh names
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(cpu_names PROPERTIES PASS_REGULAR_EXPRESSION "^names/wrong.c:2: __powerpc__ is no name[^\n]*\n$")
 
 # The profiler for programs on an emulated Mac SE
 add_executable(seprof tools/seprof.c)

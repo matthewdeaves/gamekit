@@ -155,7 +155,7 @@ void GkApp_Check(short menu, short item, int on)
 
 int GkApp_Speed(void)
 {
-#if defined(__powerpc__) || defined(__ppc__)
+#ifdef __ppc__
     return GK_FAST;
 #else
     return GkMac_Gestalt(gestaltProcessorType) > gestalt68000 ? GK_68K : GK_68000;

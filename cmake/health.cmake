@@ -6,7 +6,7 @@
 # and cmake --build <dir> --target health: complexity 15, 80 lines a function, 7
 # parameters (as many as a copy between two pictures has); no function that nothing
 # calls, tests included; no finding of cppcheck, clang-tidy or shellcheck; no clone, a
-# .c against a .h too.
+# .c against a .h too; no processor's name that no compiler of ours defines.
 # More words for gk_health:
 #   SEES    -I... for cppcheck
 #   ALLOW   --suppress=... for cppcheck; say why beside it
@@ -15,6 +15,7 @@
 #   LEAVE   patterns of files that may repeat themselves
 #   FIRST   COMMAND ...    what this repo alone is measured by
 include_guard()
+set(GK_CPU_NAMES ${CMAKE_CURRENT_LIST_DIR}/../tools/cpu_names.sh CACHE INTERNAL "")
 
 # A file is looked at again when it or a header is another than the last time.
 function(gk_tidy)
@@ -53,6 +54,7 @@ function(gk_health)
     endif()
     add_custom_target(health DEPENDS ${tidied}
         ${A_FIRST}
+        COMMAND ${GK_CPU_NAMES} ${A_SOURCES}
         COMMAND lizard -l cpp -C 15 -L 80 -a 7 --warnings_only ${A_SOURCES}
         COMMAND ${check} --enable=unusedFunction -U__mc68000__ ${A_SOURCES}
         COMMAND ${check} --enable=warning,performance,portability ${A_SOURCES}

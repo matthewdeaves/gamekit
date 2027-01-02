@@ -9,7 +9,7 @@
 #include "gk_music.h"
 #include "gk_snd.h"
 
-#if defined(__powerpc__) || defined(__ppc__)
+#ifdef __ppc__
 #define GkSe_Open()    0
 #define GkSe_Close()   ((void)0)
 #define GkSe_Effect(s) ((void)(s))
