@@ -145,8 +145,8 @@ void GkScreen_Show_From(const GkPic *from, short x, short y, const GkArea *to)
     for (i = 0; i < to->h; i++)
         memcpy(sPic.bits + (long)(to->y + i) * sPic.rowBytes + to->x / dots,
                from->bits + (long)(y + i) * from->rowBytes + x / dots, (size_t)(to->w / dots));
-    GkDirty_Add(&sChanged, to->x, to->y, to->w, to->h);
-    GkScreen_Show();
+    Convert(to);
+    GkSdl_Exposed();
 }
 
 int GkScreen_Covered(void)

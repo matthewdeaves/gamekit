@@ -202,6 +202,15 @@ static void Shown_From(void)
     memcpy(was, sPic.bits, all);
     GkScreen_Show_From(&from, 48, 7, &to);
     CHECK(Seen());
+    GkPic_Fill(&sPic, 300, 200, 8, 8, GK_BLACK);
+    GkPic_Fill(&sPic, 308, 200, 8, 8, GK_WHITE);
+    GkScreen_Touched(300, 200, 16, 8);
+    GkScreen_Show_From(&from, 48, 7, &to);
+    CHECK(!Seen());                     /* the game has yet to show what it drew */
+    GkScreen_Show();
+    CHECK(Seen());
+    for (y = 200; y < 208; y++) memcpy(sPic.bits + y * sPic.rowBytes, was + y * sPic.rowBytes, (size_t)sPic.rowBytes);
+    GkScreen_Touched(300, 200, 16, 8);
     for (y = 0; y < 20; y++)
         for (x = 0; x < 32; x++) bad += Dot(&sPic, 64 + x, 50 + y) != Dot(&from, 48 + x, 7 + y);
     GkPic_Fill(&sPic, 64, 50, 32, 20, GK_WHITE);
